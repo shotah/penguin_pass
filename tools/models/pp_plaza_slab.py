@@ -1203,9 +1203,11 @@ def build_plaza_slab(mats: list[bpy.types.Material]) -> bpy.types.Object:
         uv_fn=_center_key_uv,
     )
 
-    # Consistent outward normals & default smooth shading
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Every face above was explicitly wound against `expected_n` via `add_face`;
+    # do NOT call `bmesh.ops.recalc_face_normals` on disconnected top quads, or
+    # Blender flips ~half of the paving top faces downward (backface-culled in Godot).
     for f in bm.faces:
+        f.normal_update()
         f.smooth = True
 
     mesh = bpy.data.meshes.new(ASSET_ID)
@@ -1443,6 +1445,19 @@ def verify_gltf(path: str) -> dict:
             total_tris += tri_count
             mat_name = doc["materials"][prim["material"]]["name"]
             surfaces.append((mat_name, tri_count))
+            for t in range(0, len(idx), 3):
+                p0, p1, p2 = pos[idx[t]], pos[idx[t + 1]], pos[idx[t + 2]]
+                if min(p0[1], p1[1], p2[1]) > 0.05:
+                    ax, ay, az = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+                    bx, by, bz = p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]
+                    nx = ay * bz - az * by
+                    ny = az * bx - ax * bz
+                    nz = ax * by - ay * bx
+                    nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
+                    if nlen > 1e-8 and abs(ny) / nlen > 0.5:
+                        assert ny > 0.0, (
+                            f"{mat_name}: inverted top paving face (ny={ny:.4f}) at {p0}"
+                        )
             for p in pos:
                 for k in range(3):
                     mn[k] = min(mn[k], p[k])

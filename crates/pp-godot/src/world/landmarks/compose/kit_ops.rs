@@ -22,6 +22,7 @@ use pp_world::landmark_layout::{
 
 use super::super::{probe_water_table_crossing_local_z, water_table_shoreline};
 use super::props::site_seed;
+use super::street;
 
 struct CatalogKitWallMeta<'a>(&'a crate::assets::Catalog);
 
@@ -199,6 +200,8 @@ pub(crate) fn execute_kit_ops(placer: &mut LandmarkPlacer<'_>, kit: &LandmarkKit
                 animals::spawn_herd(
                     placer.root,
                     placer.field,
+                    placer.ground_plan,
+                    placer.course.is_trail(),
                     placer.site,
                     placer.catalog,
                     seed,
@@ -396,6 +399,7 @@ pub(crate) fn execute_kit_ops(placer: &mut LandmarkPlacer<'_>, kit: &LandmarkKit
             KitOp::WillowGrove => execute_willow_grove(placer),
             KitOp::OasisPalms => execute_oasis_palms(placer),
             KitOp::Noop => {}
+            KitOp::Street(layout) => street::execute_street(placer, layout),
         }
     }
 }
@@ -448,10 +452,15 @@ fn execute_gondola_cableway(placer: &mut LandmarkPlacer<'_>) {
         1.0,
     );
     for (i, (lx, lz, yaw)) in pylons.into_iter().enumerate() {
+        let pylon_id = if i == 1 {
+            "pp_gondola_pylon"
+        } else {
+            "pp_gondola_pylon_bare"
+        };
         manifest_prop(
             placer,
             &format!("GondolaPylon{i}"),
-            "pp_gondola_pylon",
+            pylon_id,
             Vector3::new(lx, 0.0, lz),
             yaw,
             1.0,

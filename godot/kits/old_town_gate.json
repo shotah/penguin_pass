@@ -1,0 +1,9 @@
+{
+  "id": "old_town_gate",
+  "spans_road": true,
+  "snap_to_centerline": true,
+  "aliases": [],
+  "props": [
+    {"name": "OldTownGate", "id": "pp_oldtown_gate", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0}
+  ]
+}

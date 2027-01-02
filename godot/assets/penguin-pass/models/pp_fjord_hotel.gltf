@@ -1,0 +1,692 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "pp_fjord_hotel"
+  }
+ ],
+ "materials": [
+  {
+   "name": "Stone_Dry",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9,
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  },
+  {
+   "name": "Clad_White",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.807,
+     0.7913,
+     0.7305,
+     1.0
+    ],
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  },
+  {
+   "name": "Roof_Slate",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.107,
+     0.1221,
+     0.15,
+     1.0
+    ],
+    "baseColorTexture": {
+     "index": 2
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  },
+  {
+   "name": "Paint",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 3
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9,
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  },
+  {
+   "name": "Plaster",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 4
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9,
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  },
+  {
+   "name": "Stone_Ashlar",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 5
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9,
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "pp_fjord_hotel",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    },
+    {
+     "attributes": {
+      "POSITION": 10,
+      "NORMAL": 11,
+      "TEXCOORD_0": 12,
+      "COLOR_0": 13
+     },
+     "indices": 14,
+     "material": 2
+    },
+    {
+     "attributes": {
+      "POSITION": 15,
+      "NORMAL": 16,
+      "TEXCOORD_0": 17,
+      "COLOR_0": 18
+     },
+     "indices": 19,
+     "material": 3
+    },
+    {
+     "attributes": {
+      "POSITION": 20,
+      "NORMAL": 21,
+      "TEXCOORD_0": 22,
+      "COLOR_0": 23
+     },
+     "indices": 24,
+     "material": 4
+    },
+    {
+     "attributes": {
+      "POSITION": 25,
+      "NORMAL": 26,
+      "TEXCOORD_0": 27,
+      "COLOR_0": 28
+     },
+     "indices": 29,
+     "material": 5
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  },
+  {
+   "sampler": 0,
+   "source": 2
+  },
+  {
+   "sampler": 0,
+   "source": 3
+  },
+  {
+   "sampler": 0,
+   "source": 4
+  },
+  {
+   "sampler": 0,
+   "source": 5
+  }
+ ],
+ "images": [
+  {
+   "name": "stone_drystone_gneiss.png",
+   "uri": "../textures/stone_drystone_gneiss.png"
+  },
+  {
+   "name": "wood_cladding_nordic.png",
+   "uri": "../textures/wood_cladding_nordic.png"
+  },
+  {
+   "name": "roof_slate_nordic.png",
+   "uri": "../textures/roof_slate_nordic.png"
+  },
+  {
+   "name": "paint_nordic_swatches.png",
+   "uri": "../textures/paint_nordic_swatches.png"
+  },
+  {
+   "name": "plaster_fjord_lime.png",
+   "uri": "../textures/plaster_fjord_lime.png"
+  },
+  {
+   "name": "stone_fjord_ashlar.png",
+   "uri": "../textures/stone_fjord_ashlar.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 632,
+   "max": [
+    12.100000381469727,
+    1.1200000047683716,
+    5.099999904632568
+   ],
+   "min": [
+    -12.100000381469727,
+    -2,
+    -11.5
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 632,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 632,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 632,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 948,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 204,
+   "max": [
+    12,
+    18.5,
+    5
+   ],
+   "min": [
+    -12,
+    1,
+    -7.329999923706055
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 204,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 204,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 204,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 300,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 10,
+   "componentType": 5126,
+   "count": 204,
+   "max": [
+    12.920000076293945,
+    16.75,
+    5.900000095367432
+   ],
+   "min": [
+    -12.920000076293945,
+    3.799999952316284,
+    -7.699999809265137
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 11,
+   "componentType": 5126,
+   "count": 204,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 12,
+   "componentType": 5126,
+   "count": 204,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 13,
+   "componentType": 5123,
+   "count": 204,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 14,
+   "componentType": 5123,
+   "count": 300,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 15,
+   "componentType": 5126,
+   "count": 19754,
+   "max": [
+    12.9399995803833,
+    27,
+    6.037877559661865
+   ],
+   "min": [
+    -12.9399995803833,
+    1,
+    -7.400000095367432
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 16,
+   "componentType": 5126,
+   "count": 19754,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 17,
+   "componentType": 5126,
+   "count": 19754,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 18,
+   "componentType": 5123,
+   "count": 19754,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 19,
+   "componentType": 5123,
+   "count": 29388,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 20,
+   "componentType": 5126,
+   "count": 48,
+   "max": [
+    8.449999809265137,
+    16,
+    1.4500000476837158
+   ],
+   "min": [
+    -8.449999809265137,
+    12.600000381469727,
+    0.550000011920929
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 21,
+   "componentType": 5126,
+   "count": 48,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 22,
+   "componentType": 5126,
+   "count": 48,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 23,
+   "componentType": 5123,
+   "count": 48,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 24,
+   "componentType": 5123,
+   "count": 72,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 25,
+   "componentType": 5126,
+   "count": 176,
+   "max": [
+    8.529999732971191,
+    16.06999969482422,
+    1.5299999713897705
+   ],
+   "min": [
+    -8.529999732971191,
+    15.930000305175781,
+    0.4699999988079071
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 26,
+   "componentType": 5126,
+   "count": 176,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 27,
+   "componentType": 5126,
+   "count": 176,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 28,
+   "componentType": 5123,
+   "count": 176,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 29,
+   "componentType": 5123,
+   "count": 264,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 7584,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 7584,
+   "byteOffset": 7584,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 5056,
+   "byteOffset": 15168,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 5056,
+   "byteOffset": 20224,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1896,
+   "byteOffset": 25280,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2448,
+   "byteOffset": 27176,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2448,
+   "byteOffset": 29624,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1632,
+   "byteOffset": 32072,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1632,
+   "byteOffset": 33704,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 600,
+   "byteOffset": 35336,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2448,
+   "byteOffset": 35936,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2448,
+   "byteOffset": 38384,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1632,
+   "byteOffset": 40832,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1632,
+   "byteOffset": 42464,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 600,
+   "byteOffset": 44096,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 237048,
+   "byteOffset": 44696,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 237048,
+   "byteOffset": 281744,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 158032,
+   "byteOffset": 518792,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 158032,
+   "byteOffset": 676824,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 58776,
+   "byteOffset": 834856,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 576,
+   "byteOffset": 893632,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 576,
+   "byteOffset": 894208,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 384,
+   "byteOffset": 894784,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 384,
+   "byteOffset": 895168,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 144,
+   "byteOffset": 895552,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2112,
+   "byteOffset": 895696,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2112,
+   "byteOffset": 897808,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1408,
+   "byteOffset": 899920,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1408,
+   "byteOffset": 901328,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 528,
+   "byteOffset": 902736,
+   "target": 34963
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 903264,
+   "uri": "pp_fjord_hotel.bin"
+  }
+ ]
+}

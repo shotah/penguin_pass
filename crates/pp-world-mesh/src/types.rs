@@ -5,9 +5,9 @@ use std::sync::Arc;
 use pp_course::Course;
 use pp_routegen::EndlessRoute;
 use pp_theme::{ScatterLayer, Theme};
-use pp_world::{ChunkCoord, Field, GroundPlan, PlacedLandmark};
+use pp_world::{ChunkCoord, Field, GroundPlan, PlacedLandmark, ScatterSite};
 
-use crate::scenery::ScatterReport;
+use crate::scenery::{CourseScatterRules, ScatterReport};
 
 /// Landmark pads and `field.set_pads` before the ground mesh is built (Godot `landmarks::prepare`).
 pub type PrepareLandmarksFn = fn(&Course, &mut Field, &Theme) -> Vec<PlacedLandmark>;
@@ -21,6 +21,86 @@ pub struct MeshData {
     pub uvs: Vec<[f32; 2]>,
     pub tangents: Vec<f32>,
     pub indices: Vec<i32>,
+}
+
+impl MeshData {
+    /// Triangle count: indexed meshes use `indices.len() / 3`, else `positions.len() / 3`.
+    #[must_use]
+    pub fn triangle_count(&self) -> i32 {
+        if !self.indices.is_empty() {
+            (self.indices.len() / 3) as i32
+        } else {
+            (self.positions.len() / 3) as i32
+        }
+    }
+}
+
+/// Wall-time per closed-course bake stage, in milliseconds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BakeTimings {
+    /// [`prepare_closed_world_prefix`] through the ground plan.
+    pub ground_ms: u64,
+    /// Far mesh, horizon, and volcano planning.
+    pub backdrop_ms: u64,
+    /// Main and branch road ribbon meshes.
+    pub road_ms: u64,
+    /// Rivers, bridges, galleries, guard rails, arch, posts, and furniture.
+    pub scenery_ms: u64,
+    /// Start-window scatter only.
+    pub scatter_ms: u64,
+    /// Sightline table bake.
+    pub sightline_ms: u64,
+    /// Fitted 8 m corridor-proxy heights.
+    pub proxy_fit_ms: u64,
+    /// Sum of the stage fields above.
+    pub total_ms: u64,
+}
+
+impl BakeTimings {
+    #[must_use]
+    pub fn from_stages(
+        ground_ms: u64,
+        backdrop_ms: u64,
+        road_ms: u64,
+        scenery_ms: u64,
+        scatter_ms: u64,
+        sightline_ms: u64,
+        proxy_fit_ms: u64,
+    ) -> Self {
+        let total_ms = ground_ms
+            .saturating_add(backdrop_ms)
+            .saturating_add(road_ms)
+            .saturating_add(scenery_ms)
+            .saturating_add(scatter_ms)
+            .saturating_add(sightline_ms)
+            .saturating_add(proxy_fit_ms);
+        Self {
+            ground_ms,
+            backdrop_ms,
+            road_ms,
+            scenery_ms,
+            scatter_ms,
+            sightline_ms,
+            proxy_fit_ms,
+            total_ms,
+        }
+    }
+
+    /// `PENGUIN_PASS_BAKE total_ms=… ground_ms=… backdrop_ms=… road_ms=… scenery_ms=… scatter_ms=… sightline_ms=… proxy_fit_ms=…`
+    #[must_use]
+    pub fn log_line(&self) -> String {
+        format!(
+            "PENGUIN_PASS_BAKE total_ms={} ground_ms={} backdrop_ms={} road_ms={} scenery_ms={} scatter_ms={} sightline_ms={} proxy_fit_ms={}",
+            self.total_ms,
+            self.ground_ms,
+            self.backdrop_ms,
+            self.road_ms,
+            self.scenery_ms,
+            self.scatter_ms,
+            self.sightline_ms,
+            self.proxy_fit_ms,
+        )
+    }
 }
 
 /// Centreline sample without Godot vectors.
@@ -72,8 +152,12 @@ pub enum RoadRunKind {
 pub struct PreparedRoadRun {
     pub kind: RoadRunKind,
     pub mesh: MeshData,
+    /// Distant ribbon for this slice. Empty for branch, endless, and trough runs.
+    pub far_mesh: MeshData,
     pub index: usize,
     pub is_branch: bool,
+    pub travel_start_m: f64,
+    pub travel_end_m: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -143,12 +227,6 @@ pub struct PreparedMassif {
 }
 
 #[derive(Clone, Debug)]
-pub struct PreparedHut {
-    pub position: [f32; 3],
-    pub yaw: f32,
-}
-
-#[derive(Clone, Debug)]
 pub struct PreparedArch {
     pub origin: [f32; 3],
     pub aim: [f32; 3],
@@ -158,6 +236,7 @@ pub struct PreparedArch {
 pub struct PreparedPost {
     pub position: [f32; 3],
     pub kind: &'static str,
+    pub distance_m: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -165,7 +244,16 @@ pub struct PreparedFurniture {
     pub prop_id: &'static str,
     pub position: [f32; 3],
     pub yaw: f32,
+    pub roll: f32,
     pub scale: f32,
+    pub distance_m: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct PreparedGuardRail {
+    pub mesh: MeshData,
+    pub travel_start_m: f64,
+    pub travel_end_m: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -178,6 +266,8 @@ pub struct PreparedGalleryPiece {
     pub scale_z: f32,
     /// Authored travel distance used when the piece was placed (gallery centre or portal).
     pub distance_m: f64,
+    /// True only for cliff-crease rocks from [`crate::gallery::plan_cliff_crease_placements`].
+    pub is_cliff: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,8 +292,9 @@ pub struct PreparedClosedWorld {
     pub placed: Vec<PlacedLandmark>,
     pub textured: bool,
     pub trail: bool,
-    pub chunks: Vec<PreparedChunkMesh>,
     pub far: Option<(MeshData, i32)>,
+    /// Resident scenery when the course is built on an authored trough.
+    pub trough: Option<Box<crate::trough::PreparedTrough>>,
     pub horizon: Option<MeshData>,
     pub mount_penguin: Option<PreparedMountPenguin>,
     pub volcano_mesh: Option<MeshData>,
@@ -212,14 +303,38 @@ pub struct PreparedClosedWorld {
     pub rivers: Vec<PreparedRiver>,
     pub bridges: Vec<PreparedBridge>,
     pub galleries: Vec<PreparedGalleryPiece>,
-    pub hut: Option<PreparedHut>,
-    pub guard_rails: Option<MeshData>,
+    pub guard_rails: Vec<PreparedGuardRail>,
+    pub crowds: Vec<crate::scenery::PreparedCrowd>,
     pub arch: Option<PreparedArch>,
     pub posts: Vec<PreparedPost>,
     pub furniture: Vec<PreparedFurniture>,
+    /// Streaming groups for [`Self::galleries`]. Non-cliff pieces stay single.
+    pub gallery_groups: Vec<crate::batching::RouteGroup>,
+    /// Streaming groups for [`Self::posts`], keyed by post kind.
+    pub post_groups: Vec<crate::batching::RouteGroup>,
+    /// Streaming groups for [`Self::furniture`], keyed by `prop_id`.
+    pub furniture_groups: Vec<crate::batching::RouteGroup>,
     pub scatter_layers: Vec<ScatterLayer>,
+    pub scatter_sites: Vec<ScatterSite>,
+    pub scatter_rules: CourseScatterRules,
     pub scatter_chunks: Vec<PreparedScatterChunk>,
     pub scatter_report: ScatterReport,
+    /// Terrain sightlines baked after scenery. Empty on trough courses.
+    pub sightlines: pp_world::SightlineTable,
+    /// Fitted 8 m corridor-proxy heights. Empty on trough courses.
+    pub proxy_fits: Vec<crate::terrain::ProxyFit>,
+    pub bake_timings: BakeTimings,
+}
+
+impl PreparedClosedWorld {
+    /// Sum of [`MeshData::triangle_count`] over all [`PreparedRoadRun`] meshes.
+    #[must_use]
+    pub fn road_triangle_count(&self) -> i32 {
+        self.road_runs
+            .iter()
+            .map(|run| run.mesh.triangle_count())
+            .sum()
+    }
 }
 
 pub struct PreparedEndlessWorld {
@@ -244,3 +359,27 @@ const _: () = {
     const fn assert_send<T: Send + 'static>() {}
     let _ = assert_send::<PreparedWorld>;
 };
+
+#[cfg(test)]
+mod mesh_data_tests {
+    use super::MeshData;
+
+    #[test]
+    fn triangle_count_indexed() {
+        let mesh = MeshData {
+            positions: vec![[0.0, 0.0, 0.0]; 6],
+            indices: vec![0, 1, 2, 3, 4, 5],
+            ..MeshData::default()
+        };
+        assert_eq!(mesh.triangle_count(), 2);
+    }
+
+    #[test]
+    fn triangle_count_unindexed() {
+        let mesh = MeshData {
+            positions: vec![[0.0, 0.0, 0.0]; 9],
+            ..MeshData::default()
+        };
+        assert_eq!(mesh.triangle_count(), 3);
+    }
+}

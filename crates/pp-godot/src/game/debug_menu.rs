@@ -57,6 +57,7 @@ impl super::Game {
         match self.shell.screen() {
             Screen::Pause => self.shell.set_pause_index(index),
             Screen::NetRiders => self.shell.set_net_riders_index(index),
+            Screen::Course => self.shell.hover(index),
             _ => {}
         }
         let together = self.session().together();
@@ -71,7 +72,7 @@ impl super::Game {
         self.refresh_screens(&together);
     }
 
-    fn shell_row_labels(&self) -> Vec<String> {
+    fn shell_row_labels(&mut self) -> Vec<String> {
         let snap = menu_snapshot(self.session());
         let net = ShellNet {
             in_group: snap.in_group,
@@ -98,6 +99,16 @@ impl super::Game {
                 .iter()
                 .map(|row| row.label.clone())
                 .collect(),
+            Screen::Course => {
+                let cards = self.course_cards();
+                let course_label = self.session().active_course_label_with_direction();
+                self.shell
+                    .view(&course_label, &trainer, "", &cards, "", &heart)
+                    .rows
+                    .into_iter()
+                    .map(|row| row.label)
+                    .collect()
+            }
             _ => Vec::new(),
         }
     }

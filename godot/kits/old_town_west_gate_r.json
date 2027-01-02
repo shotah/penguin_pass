@@ -1,0 +1,37 @@
+{
+  "id": "old_town_west_gate_r",
+  "skip_terrain_pad": true,
+  "ops": [
+    {
+      "op": "street",
+      "paving": [
+        {"from": -34.0, "to": -27.4, "inner": 2.4, "outer": 2.4, "outer_end": 3.34, "surface": "paving_granite"},
+        {"from": -27.4, "to": -24.2, "inner": 2.4, "outer": 3.0, "surface": "paving_granite"},
+        {"from": -27.4, "to": -24.2, "inner": 3.0, "outer": 3.34, "lift": 0.0, "lift_end": 0.12, "surface": "paving_granite"},
+        {"from": -24.2, "to": 35.0, "inner": 2.4, "outer": 3.15, "surface": "paving_granite"},
+        {"from": -24.2, "to": -20.8, "inner": 3.0, "outer": 4.15, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]},
+        {"from": -20.8, "to": 35.0, "inner": 3.0, "outer": 13.8, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]},
+        {"from": 18.7, "to": 23.3, "inner": 3.0, "outer": 28.0, "lift": 0.09, "surface": "road_cobble", "tint": [0.76, 0.74, 0.7]}
+      ],
+      "props": [
+        {"name": "AlleyWall0", "id": "pp_stone_wall_continuous", "along": 21.0, "out": 25.0},
+        {"name": "AlleyTree0", "id": "pp_broadleaf_1", "along": 24.6, "out": 21.8, "turn_deg": 18.0, "footprint": [0.7, 0.7]},
+        {"name": "CurtainWall0", "id": "pp_stone_wall", "along": -21.0, "out": 10.8, "turn_deg": 90.0},
+        {"name": "CurtainWing0", "id": "pp_stone_wall_mossy", "along": -21.0, "out": 16.4, "turn_deg": 90.0},
+        {"name": "GateTree0", "id": "pp_broadleaf_2", "along": -28.0, "out": 16.5, "turn_deg": -18.0, "footprint": [0.7, 0.7]},
+        {"name": "GateMaple0", "id": "pp_broadleaf_4", "along": -33.5, "out": 21.0, "turn_deg": 22.0, "footprint": [0.7, 0.7]},
+        {"name": "House10", "id": "pp_house_1", "along": -9.487, "out": 9.04},
+        {"name": "TerraceB0", "id": "pp_oldtown_terrace_b", "along": -2.025, "out": 9.6, "footprint": [3.2, 4.3]},
+        {"name": "Arcade0", "id": "pp_oldtown_arcade", "along": 5.375, "out": 9.95, "footprint": [4.0, 4.5]},
+        {"name": "House20", "id": "pp_house_2", "along": 12.813, "out": 10.08},
+        {"name": "AlleyCorner0", "id": "pp_house_2", "along": 28.5, "out": 9.93},
+        {"name": "Lamp0", "id": "pp_street_lamp", "along": 7.0, "out": 3.55},
+        {"name": "Lamp1", "id": "pp_street_lamp", "along": 28.0, "out": 3.55}
+      ],
+      "fans": [
+        [-9.0, 4.4],
+        [11.0, 4.3]
+      ]
+    }
+  ]
+}

@@ -384,9 +384,12 @@
           <h3 class="section-title">In-repo agents versus outside contributors</h3>
           <p class="section-lead">
             Inside this repository, <code>docs/blender-assets.md</code> and
-            <code>.cursor/rules/visual-gemini-only.mdc</code> require <strong>only <code>gemini-4-neon-high</code></strong> to author or revise 3D models
-            (<code>tools/models/*.py</code>), textures for those meshes, and visual judgement of
-            <code>./x shots</code> / <code>./x course-shots</code> for model work.
+            <code>.cursor/rules/visual-work-models.mdc</code> assign in-repo visual work to
+            <strong><code>grok-5-beta-high</code></strong>: 3D models
+            (<code>tools/models/*.py</code>, including <code>pp_riders.py</code>,
+            <code>pp_people_base.py</code>, <code>pp_fans_base.py</code>, and related
+            <code>pp_rider_*</code> / <code>pp_bike_*</code> / <code>pp_fan_*</code>), textures, and visual judgement of
+            <code>./x shots</code> / <code>./x course-shots</code>.
           </p>
           <p class="section-lead">
             <strong>Outside contributors may use any assistant</strong> to draft Blender Python. PRs are still reviewed against

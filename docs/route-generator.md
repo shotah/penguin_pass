@@ -137,7 +137,7 @@ Those road fingerprints are unchanged by the trail ride kind.
 
 ## Trail ride kind
 
-`RouteSpec` defaults to a paved **road**. [`RouteSpec::trail`](crate::RouteSpec::trail)
+`RouteSpec` defaults to a paved **road**. `RouteSpec::trail`
 sets `CourseKind::Trail`. A trail keeps the terrain preset’s grades and
 theme, but the horizontal path **weaves**: one start/finish straight stays
 flat (about 150 m total across the seam) for the grade profile; everywhere
@@ -226,7 +226,7 @@ field or set `"closed": true`. A closed course still must close in
 position, heading, net elevation, and grade. An open course skips those
 checks; distance clamps at the ends instead of wrapping.
 
-[`PathSample`](../../crates/pp-course/src/path.rs) is the sampling trait
+[`PathSample`](../crates/pp-course/src/path.rs) is the sampling trait
 for ride integration: `Course` wraps when `closed` is true;
 `EndlessRoute` reports no length and never wraps. [`Ride::on_path`]
 builds a ride on any `Arc<dyn PathSample>`.
@@ -242,8 +242,8 @@ so the join at `i * 2000` is the same point from both sides. Heading stays
 inside about ±0.95 rad of east, so x is strictly increasing and the road
 cannot cross itself. Elevation stays between roughly 50 m and 900 m for
 any distance. `position_at`, `tangent_at`, `elevation_at`, and
-`grade_pct_at` use the same axis convention as `Course` (x east, y up,
-z north, heading 0 toward +x). Negative or non-finite distances sample
+`grade_pct_at` use the same axis convention as `Course` (y up, heading 0
+toward +x; see [coordinates.md](coordinates.md)). Negative or non-finite distances sample
 the start. They do not wrap.
 
 Open-road plumbing in `pp-course`:
@@ -253,9 +253,9 @@ Open-road plumbing in `pp-course`:
 2. **`PathSample` + `Ride::on_path`** — geometry and integration use the
    trait; lap wrapping follows `wraps()` and `length_m()`.
 3. **`EndlessRoute: PathSample`** — seed-stable sampling with no lap length.
-4. **World streaming** — `pp-world` [`ChunkPlanner`](../../crates/pp-world/src/planner.rs)
-   with [`Route`](../../crates/pp-world/src/route.rs) for `EndlessRoute`.
-   Godot (`pp-godot` [`EndlessWorld`](../../crates/pp-godot/src/world/stream.rs))
+4. **World streaming** — `pp-world` [`ChunkPlanner`](../crates/pp-world/src/planner.rs)
+   with [`Route`](../crates/pp-world/src/route.rs) for `EndlessRoute`.
+   Godot (`pp-godot` [`EndlessWorld`](../crates/pp-godot/src/world/stream.rs))
    primes and updates chunks each frame; the sliding field uses a short
    `use_relief_reach` bake (~1 km pad) and the theme snow line. Field refresh
    is every 768 m along the road; the road ribbon refreshes every 256 m.
@@ -264,7 +264,7 @@ Open-road plumbing in `pp-course`:
 
 The session catalog includes **Endless Road** (`CourseChoice::Endless { seed }`).
 Settings save it as `[course]` with `endless = true` and `seed`. The ride uses
-[`Ride::on_path_at`](../../crates/pp-course/src/ride.rs) at **512 m**
+[`Ride::on_path_at`](../crates/pp-course/src/ride.rs) at **512 m**
 (`ENDLESS_START_M`) so the HUD odometer stays at 0 while world streaming
 has asphalt behind the start (no lap, no reverse, solitary / no bots). The picker previews
 the first 10 km for map and profile. Multiplayer does not offer endless yet.
@@ -291,20 +291,20 @@ cargo run -p pp-routegen --example generate -- \
 
 ## Organic routes, compound easements, and blueprints
 
-v1 [`generate`](../../crates/pp-routegen/src/generate.rs) remains permanently
+v1 [`generate`](../crates/pp-routegen/src/generate.rs) remains permanently
 byte-for-byte locked so existing shared seeds keep their exact JSON. New course
 authoring and non-robotic generated routes use three additive modules built
 against [course-design.md](course-design.md):
 
-- **Compound corner easements (`easement`)** — [`apply_easements`](../../crates/pp-routegen/src/easement.rs)
-  and [`solve_compound_arc`](../../crates/pp-routegen/src/easement.rs) upgrade
+- **Compound corner easements (`easement`)** — [`apply_easements`](../crates/pp-routegen/src/easement.rs)
+  and [`solve_compound_arc`](../crates/pp-routegen/src/easement.rs) upgrade
   tight circular bends (`R < 120 m`) into symmetric 3-arc compound curves
   (`R_e -> R_a -> R_e`, default `R_e = 2.2 * R_a`, `18%` transition sweep per
   side). Exact tangent shortening `Δt` on flanking straights (or exact
   zero-shortening in-place solving for `180°` hairpins) preserves entry/exit
   tangents and loop closure to `< 1e-6 m` and eliminates `corner-easement`
   linter warnings.
-- **Declarative course blueprint compiler (`blueprint`)** — [`Blueprint`](../../crates/pp-routegen/src/blueprint.rs)
+- **Declarative course blueprint compiler (`blueprint`)** — [`Blueprint`](../crates/pp-routegen/src/blueprint.rs)
   compiles either an arbitrary non-convex closed 2D waypoint polygon
   (`Blueprint::from_waypoints`) or high-level [`BlueprintStep`] macros
   (`Straight`, `Bend`, `Meander`, `SwitchbackCluster`, `ClosureA`, `ClosureB`,
@@ -314,7 +314,7 @@ against [course-design.md](course-design.md):
   `>= 100 m` crest breather, ease uphill tight bends (`R < 75 m`) by
   `~3.0 pp`, and pre-ease tight descents (`R < 55 m`) above `-7.0%` starting
   `>= 60 m` before entry.
-- **Organic route generator (`generate_organic`)** — [`generate_organic`](../../crates/pp-routegen/src/organic.rs)
+- **Organic route generator (`generate_organic`)** — [`generate_organic`](../crates/pp-routegen/src/organic.rs)
   accepts the same [`RouteSpec`] (all distance presets, `Terrain::Custom`, and
   `CourseKind::Trail`) and produces deterministic, non-convex closed routes.
   The course picker **Random closed loop** card builds with `generate_organic` and stores
@@ -332,5 +332,5 @@ against [course-design.md](course-design.md):
     only with zero linter errors, zero `anti-comb` findings, and zero
     `corner-easement` warnings on paved roads.
   - The preset × distance × seed lint matrix lives in
-    [`organic_properties.rs`](../../crates/pp-routegen/tests/organic_properties.rs)
+    [`organic_properties.rs`](../crates/pp-routegen/tests/organic_properties.rs)
     and runs with `./x test-integration`. It is not part of `./x test-unit`.

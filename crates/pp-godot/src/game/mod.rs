@@ -80,6 +80,7 @@ pub struct Game {
     music: Option<Gd<MusicPlayer>>,
     music_dialog: Option<Gd<godot::classes::FileDialog>>,
     music_scene: MusicScene,
+    music_zones: pp_view::music::ZoneMusicTracker,
     music_report: String,
     last_announced: Option<String>,
     play_step: u32,
@@ -134,6 +135,10 @@ pub struct Game {
     /// real time, not a handful of uncapped frames, to drop playbacks.
     quit_at_ms: u64,
     sound: Option<Gd<crate::sound::SoundPlayer>>,
+    sound_emitter_timer_s: f64,
+    cached_sound_emitters: Option<crate::sound::WorldEmitters>,
+    cached_crowd_sites: Vec<Vector3>,
+    cached_crowd_revision_key: (u64, u64, u64),
     /// Announcer locked for the active ride (`male` / `female` variants).
     voice_ride_announcer: Option<String>,
     voice_hairpin_distances_m: Vec<f64>,
@@ -163,6 +168,8 @@ pub struct Game {
     mouse_look_drag: bool,
     endless_world: Option<world::stream::EndlessWorld>,
     closed_world: Option<world::stream::ClosedWorld>,
+    banner_crowd_seat_pending: bool,
+    crowd_seat_world_revision: u64,
     pending_screenshots: VecDeque<PendingScreenshot>,
     tv_cast: crate::tv_cast::TvCastRig,
     boost_visual: pp_view::arcade::BoostVisualState,

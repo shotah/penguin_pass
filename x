@@ -60,6 +60,7 @@ run_cargo() {
 
 usage() {
     echo "usage: ./x {toolbox|build|test|test-unit|test-integration|fmt|clippy|lint|typecheck|smoke|shots|course-shots|trailer|run|scan|controllers|course-check|route-centerline|fetch|play|export|package|licenses|release}" >&2
+    echo "fmt: ./x fmt | ./x fmt fix [-- <file.rs>...]" >&2
     echo "course-check: ./x course-check [--built-in] [--strict] [--json] [--report-dir DIR] [<route.json>...]" >&2
     echo "route-centerline: ./x route-centerline [--write] [--built-in] [<route.json|id>...]" >&2
     echo "course-shots: ./x course-shots <penguin_pass|lonely_road|route_id|path/to/route.json> [DIR]" >&2
@@ -142,12 +143,99 @@ cmd_test_integration() {
     fi
 }
 
-cmd_fmt() {
-    if [[ -n "$CRATE" ]]; then
-        run_cargo fmt -p "$CRATE" --check
-    else
-        run_cargo fmt --all --check
+fmt_edition() {
+    awk '
+        /^\[workspace.package\]/ { in_pkg = 1; next }
+        /^\[/ { in_pkg = 0 }
+        in_pkg && /^edition = "/ {
+            gsub(/"/, "", $3)
+            print $3
+            exit
+        }
+    ' "$ROOT/Cargo.toml"
+}
+
+# rustfmt on explicit paths. cargo fmt owns package edition, so pass the
+# workspace edition here; a bare rustfmt run defaults to 2015.
+run_rustfmt() {
+    local edition
+    edition=$(fmt_edition)
+    [[ -n "$edition" ]] || {
+        echo "fmt: no edition under [workspace.package] in Cargo.toml" >&2
+        exit 1
+    }
+    if [[ "${PP_NATIVE:-}" == 1 ]]; then
+        rustfmt --edition "$edition" "$@"
+        return
     fi
+    if ! podman image exists "$IMAGE"; then
+        echo "error: toolbox image '$IMAGE' is not built. Run ./x toolbox" >&2
+        exit 1
+    fi
+    podman run --rm \
+        -v "$ROOT:/src" \
+        -w /src \
+        "$IMAGE" \
+        rustfmt --edition "$edition" "$@"
+}
+
+# ./x fmt           cargo fmt --check (CRATE= optional)
+# ./x fmt fix       cargo fmt, rewriting files
+# ./x fmt [--] F…   rustfmt --check on those paths
+# ./x fmt fix [--] F…  rustfmt those paths
+cmd_fmt() {
+    local write=0
+    local -a files=()
+    local arg rel
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            fix)
+                if [[ "$write" -eq 1 || ${#files[@]} -gt 0 ]]; then
+                    echo "fmt: unexpected argument: $1" >&2
+                    usage
+                fi
+                write=1
+                ;;
+            --)
+                shift
+                files+=("$@")
+                break
+                ;;
+            -*)
+                echo "fmt: unknown flag: $1" >&2
+                usage
+                ;;
+            *)
+                files+=("$1")
+                ;;
+        esac
+        shift
+    done
+    if [[ ${#files[@]} -gt 0 ]]; then
+        local -a rustfmt_args=()
+        if [[ "$write" -eq 0 ]]; then
+            rustfmt_args+=(--check)
+        fi
+        for arg in "${files[@]}"; do
+            rel=$arg
+            if [[ "${PP_NATIVE:-}" != 1 && "$arg" == "$ROOT/"* ]]; then
+                rel=${arg#"$ROOT/"}
+            fi
+            rustfmt_args+=("$rel")
+        done
+        run_rustfmt "${rustfmt_args[@]}"
+        return
+    fi
+    local -a cargo_args=()
+    if [[ -n "$CRATE" ]]; then
+        cargo_args+=(-p "$CRATE")
+    else
+        cargo_args+=(--all)
+    fi
+    if [[ "$write" -eq 0 ]]; then
+        cargo_args+=(--check)
+    fi
+    run_cargo fmt "${cargo_args[@]}"
 }
 
 cmd_clippy() {
@@ -1166,8 +1254,14 @@ cmd_release() {
     release_git "$new" "$notes"
 }
 
-# scan forwards its remaining arguments to pp-scan. Every other command
-# still takes exactly one word.
+# scan, fmt, and the other multi-word commands forward remaining arguments.
+# Every other command still takes exactly one word.
+if [[ "${1:-}" == "fmt" ]]; then
+    shift
+    cmd_fmt "$@"
+    exit $?
+fi
+
 if [[ "${1:-}" == "scan" ]]; then
     shift
     cmd_scan "$@"
@@ -1230,7 +1324,6 @@ case "$1" in
     test) cmd_test ;;
     test-unit) cmd_test_unit ;;
     test-integration) cmd_test_integration ;;
-    fmt) cmd_fmt ;;
     clippy) cmd_clippy ;;
     lint) cmd_lint ;;
     typecheck) cmd_typecheck ;;

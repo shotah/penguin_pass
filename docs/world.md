@@ -1,5 +1,8 @@
 # World ground
 
+For a short overview of how a world is built and what an author controls,
+start with [world-pipeline.md](world-pipeline.md).
+
 Biome palettes, sky and haze rules, and the transition off photoreal textures
 are in [art-direction.md](art-direction.md).
 
@@ -31,14 +34,27 @@ tread whose outer skirt tucks into the sunk grass bed without a deep trench.
 `Field::height` itself stays the bank-top bed. Road courses are unchanged. Past 192 m it is a baked sample of the same formula. The
 fade between them depends only on position.
 
+**Authored troughs.** A course with a `trough` object takes its ground from
+[`TroughLand`](../crates/pp-ground/src/trough.rs) and
+[`TroughGround`](../crates/pp-ground/src/trough_road.rs) in place of
+procedural relief. [`pp-world-mesh/src/trough/`](../crates/pp-world-mesh/src/trough/)
+bakes the whole landform, its water, far forest, roadside furniture, and props
+once, and [`world/trough.rs`](../crates/pp-godot/src/world/trough.rs) draws
+them with the `godot/shaders/trough_*` shaders. `ground_style: "fjord_turf"`
+gives the asphalt Norwegian markings. See [trough.md](trough.md).
+
 **Base map.** [`Field::base_map_height`](../crates/pp-ground/src/heightfield.rs) and
 [`relief::base_map_height`](../crates/pp-ground/src/relief.rs) answer land height at `(x, z)`
 from theme [`Relief`](../crates/pp-theme), field seed, and zone `cut_bias` only. Vertical
 zero is [`relief::BASE_MAP_DATUM_M`](../crates/pp-ground/src/relief.rs) (`0.0` m), not
-centreline sample Y. Rivers, pads, notches, galleries, cliffs, branch roads,
-village terrace, and the road bed live on [`Field::height`](../crates/pp-ground/src/heightfield.rs).
+centreline sample Y. Optional theme `relief.valley_floor_m` and
+`relief.foothill_rise_m` shape both the pre-road base map and live relief: a flat alluvial plain at
+the floor elevation, then a gradual transition through rolling foothills into
+full mountain relief as height rises above the floor by the rise distance.
+Rivers, pads, notches, galleries, cliffs, branch roads, village terrace, and
+the road bed live on [`Field::height`](../crates/pp-ground/src/heightfield.rs).
 Ride height and grade come from the stored `[x, y, z]` centreline; see
-[course-height.md](course-height.md).
+[course-height.md](course-height.md). No shipped generator reads the base map.
 
 Corridor chunks cover the road. Outside them there is one far mesh: a 64 m
 grid out to about 1.2 km past the course, then a 256 m grid out to about 5.6
@@ -55,7 +71,9 @@ The occluder is a child of the chunk group, so unload `queue_free` drops
 it with the terrain. Scatter MultiMeshes stay occludees and are not
 occluders. The road ribbon, rider meshes, start arch, hut, posts,
 furniture, galleries, and guard rails set `ignore_occlusion_culling` so a
-coarse hill cannot hide the ride. The HUD is 2D.
+coarse hill cannot hide the ride. Closed loops also keep a whole-ride
+`FarRoad` coarse ribbon per main-road slice; full-detail slices swap in over
+it as the rider approaches. The HUD is 2D.
 
 `godot/project.godot` leaves
 `rendering/occlusion_culling/use_occlusion_culling` off. A Penguin Pass
@@ -143,7 +161,10 @@ On smooth asphalt only, `smoothed_road_bank_rad` tilts the ribbon cross-section
 from boxed `signed_curvature_at` samples (faded to level within 16 m of bridge
 crossings and 12 m of overhead galleries). The bank is then slew-limited to
 about 0.5° per metre so bend entries, exits, and S-bends ease instead of
-stepping at each sample. The banked ribbon inserts rings about every 0.25 m
+stepping at each sample. Closed loops run at most four smoothing passes; if
+the profile has not settled by then, it finishes as the average of a lower
+and an upper envelope, so the build cost stays fixed. The banked ribbon inserts
+rings about every 0.25 m
 and shades from the local mesh frame, so the paved surface stays continuous
 through those joints. Asphalt grain uses smooth noise rather than hard
 half-metre cells. Tyre contact, bots, and the ribbon
@@ -173,13 +194,12 @@ skips those doorway quads so stray dirt triangles do not cross the stone mouth.
 `tile_m` 2.0 m and 2.2 m) with single-line centre wear and noise-feathered verge
 edges, distinct from the 7.2 m `road_gravel` and `road_dirt` road textures.
 
-**Penguin Pass** (`penguin_pass`) omits `water_table_y`. The bilateral resort
-`village-lane` terrace sits over deep natural hollows north and south of the
-wooden creek bridge; a flat valley lake at village height would flood the
-chalets and hard canal banks. The world-length sloped `village_creek` ribbon
-skirts the shallower shoulders, stays monotonically downhill through resolve,
-and crosses under the existing deck as a dry-bank channel—not a subdivided lake
-plane.
+**Penguin Pass** (`penguin_pass`) omits `water_table_y`. Alpine theme relief
+uses `valley_floor_m` for a shallow meadow alluvial plain around the resort;
+`village-lane` terraces and the wooden creek bridge sit on that floor. The
+world-length `village_creek` ribbon slopes gently onto and across the plain,
+stays monotonically downhill through resolve, and crosses under the deck as a
+shallow meadow channel—not a subdivided lake plane.
 
 **Millbrook Crossing** (`millbrook_crossing`) ships a valley alpine lake on a flat
 water table (`water_table_y: -2.40 m`) paired with three world-length
@@ -277,6 +297,72 @@ entry roads (`road_cobble_material`), and rural/riverside sites (`watermill`,
 `river_dock`, `farmhouse`/`farmstead`, `winery`/`mill`, and `village`) link to
 the main road with `3.8–4.0 m` gravel lanes (`road_gravel_material`).
 
+**Road-following `street` kit op.** For a curved or long town frontage, one kit
+may hold a single `street` op in `ops` instead of rigid `sidewalk_strip` /
+`plaza_pad` chords. Pin the kit with `side: "left"` or `"right"`,
+`parallel_to_road: false`, and `skip_terrain_pad: true`; `road_m` only anchors
+the site—paving and props are authored in road coordinates and follow centreline
+bend exactly. The frame uses `along` (metres from the pin along site-local +X;
+on the rider's right +along is forward, on the left backward, wrapping the
+start/finish seam on closed loops), `out` (metres from the centreline on the
+pinned side, always positive), and `turn_deg` (`0` = glTF +Z faces the road,
+same sense as kit yaw; layout is unchanged when the course is ridden in reverse).
+Carriageway is flat for |out| ≤ 2.4 m; riders use |out| ≤ 2.05 m; the ribbon
+shoulder slopes from 2.4 to 3.6 m. Example:
+
+```json
+{
+  "id": "old_town_example",
+  "skip_terrain_pad": true,
+  "ops": [{
+    "op": "street",
+    "paving": [{"from": -30, "to": 30, "inner": 2.4, "outer": 14, "surface": "road_cobble"}],
+    "props": [{"name": "House0", "id": "pp_house_2", "along": -20, "out": 11, "turn_deg": 0}],
+    "fans": [[-10, 5.0], [4, 5.5]]
+  }]
+}
+```
+
+`paving`, `props`, and `fans` are all optional. **Paving** (`from` < `to`):
+`inner` defaults to 2.4 (clamped); `outer` at `from`; `outer_end` defaults to
+`outer` (linear across the band); `taper` narrows each end to zero width;
+`lift` raises the top above the road deck (`0` flush; ~`0.12` with `inner` ≥
+3.0 for a raised footway); optional `lift_end` ramps lift smoothly from `from`
+to `to` (shader `band_lift` is the max of the two ends); overlapping bands
+should differ in `lift` by ≥ 0.015 m; `outer` or `outer_end` may equal `inner`
+at one end for a one-sided taper to a point, but not both ends; `surface` is a
+manifest texture id (`road_cobble`, `road_brick`, …);
+`tint` is an RGB multiplier. The top never dips below terrain; skirt geometry
+drops stone edges into the ground; flush inner at 2.4 m hides the grassy
+shoulder. **Props**: `name`, `id`, `along`, `out`, optional `turn_deg`, `y`,
+`scale`, and `footprint` `[half_x, half_z]` override. The origin sits on the
+highest paving top under it, else terrain. Oriented footprint samples must stay
+≥ 3.0 m from the road centreline; otherwise the planner pushes outward up to
+3.0 m, then drops the prop. `./x course-check` reports a `road-model` error if
+any street prop was pushed or dropped. **Fans**: `[along, out]`; spectators face
+the road on paving tops, with out ≥ 3.6 m. Pair authored town zones with
+`"furniture": "paved-street"` and keep `"enclosure": "village-lane"` for flat
+ground—see [course.md](course.md). That furniture skips automatic lamps,
+reflector posts, milestones, guard rails, and automatic roadside/start crowds,
+and clears automatic scatter within 30 m of the centreline; cobble and brick
+road ribbons drop their painted edge kerb only where a flush `street` gutter
+band actually covers that roadside edge, so kerb paint stays outside unfinished
+approaches. Road-spanning
+gatehouses use a separate kit with `"spans_road": true`,
+`snap_to_centerline: true`, pinned `side: "span"` (model spans local X; keep ≥
+7.5 m clear width and ≥ 6.5 m clear height). Planning and the road frame live
+in [`pp-place/src/street.rs`](../crates/pp-place/src/street.rs); paving grid
+meshing in
+[`pp-world-mesh/src/street_paving.rs`](../crates/pp-world-mesh/src/street_paving.rs);
+`road-model` lint in
+[`pp-world-mesh/src/street_lint.rs`](../crates/pp-world-mesh/src/street_lint.rs);
+Godot upload, props, and street fans in
+[`world/landmarks/compose/street.rs`](../crates/pp-godot/src/world/landmarks/compose/street.rs);
+band shading in
+[`godot/shaders/street_paving.gdshader`](../godot/shaders/street_paving.gdshader)
+(UV along × out metres, manifest surface bind, kerb/gutter/grate cues, weather
+with the road).
+
 A course crossing cuts the ground under its span down to the deck drop. The
 notch sits centred under the bridge along terrain-driven flow (42 m samples on
 each side of the road pick the downhill direction, outside the crossing cut).
@@ -332,17 +418,19 @@ densely vegetated without a hard tree cutoff line. Midground granite cliff ribs
 (`pp_cliff_granite_a`/`b`) extend to `260 m` (`900 m` visibility with a `160 m`
 fade margin) to punctuate steep alpine slopes, and `farmland.json` scatters
 sparse distant broadleaf woodlots (`pp_forest_clump_broadleaf_a`) out to
-`520 m`. Every scatter kind (`tree`, `bush`, `rock`, `cactus`, `grass`,
-`flower`, `wheat`, and any other theme scatter kind) casts shadows inside
-a `72 m` horizontal radius of the rider. Each of those MultiMeshes is
-split into a near ring (shadows on) and a far ring (shadows off);
-membership refreshes when the rider moves about `12 m`. A distant forest
-clump instance casts when it sits inside that radius. Landmark kit
-meshes cast. The road ribbon, water, and horizon peaks stay shadowless
-and still receive shadows. The rider still casts a shadow. The sun uses
-two parallel splits, a `4096` map, and the theme `shadow_distance`
+`520 m`. Every scatter kind, small props, signs, guard rails, crowds, and
+herds cast shadows within a `72 m` horizontal radius of the rider.
+Buildings, structures, and props `4 m` or taller cast out to the theme
+`shadow_distance`. The road ribbon, paving, water, and distant stand-ins
+do not cast and still receive shadows. Scatter layers get a near
+`MultiMesh` only while in range; membership refreshes when the rider
+moves about `12 m`. A distant forest clump instance casts when it sits
+inside that radius. The rider still casts a shadow. The sun uses two
+parallel splits, a `4096` map, and the theme `shadow_distance`
 (`280–360 m`). The radius stays close to the rider so the shadow pass
-stays bounded. The owner verified this look in game. For `tree` layers whose road-distance span
+stays bounded. The owner verified this look in game. The full shadow rule
+for every kind of object is in
+[performance-decisions.md](performance-decisions.md#shadows). For `tree` layers whose road-distance span
 exceeds `30 m`, `pp_scatter::plan_chunk` applies a deterministic
 noise-warped organic outer taper over the outer 35% of the span (shifting the
 effective edge by `±18%` with ~90 m world-space grove noise) so forest tongues
@@ -412,7 +500,10 @@ piece; two pairs need more), and runs the normal countryside auto pass afterward
 Authored pins on built-in or player routes skip that synthesis entirely. When a
 course
 pins `"village"` or `"hut"`, the legacy Penguin Pass fallback hooks step aside
-so the authored site is never duplicated. Every non-spanning landmark child prop
+so the authored site is never duplicated. When a site spawns,
+`LandmarkPlacer` records each prop and flushes batches: four or more copies
+of the same mesh in one site become one `MultiMesh` per 64 m cell, and props
+with children stay separate nodes. Every non-spanning landmark child prop
 enforces a hard world-space road-corridor clearance rule in
 `world/landmarks/placer.rs`:
 `road_segment_distance(wx, wz) >= clearance_m + footprint_radius_m * scale`
@@ -426,18 +517,32 @@ badlands composers (`adobe_row`, `adobe_square`, `mission_church`, `sandstone_ar
 `desert_watertower`, `desert_windmill`, `lookout_tower`, and shoreline `oasis_palms`)
 place the Redrock Caldera kit from the same manifest with buried skirts and
 `URBAN_CORRIDOR_CLEARANCE_M` ride-through clearance. Authored
-`CourseZone.furniture` (`stone-wall`, `wood-fence`, `parapet`, `quay-wall`,
-`town-lamps`; `guardrail` stays on the steep-bend builder) is planned in
+`CourseZone.furniture` (`stone-wall`, `wood-fence`, `parapet`, `pass-bollards`,
+`timber-rail`, `snow-fence`, `snow-poles`, `quay-wall`, `town-lamps`, `paved-street`;
+`guardrail` stays on the steep-bend builder) is planned in
 `bake::plan_zone_furniture` and drawn as grouped `MultiMeshInstance3D` props under
 `ZoneFurniture`, respecting zone enclosure, crossings, galleries, river water,
-and landmark frontage clearance. `plan_zone_furniture` skips a verge piece when
+and landmark frontage clearance. `paved-street` opts out: landmark kits own lamps,
+props, and spectators while the bake skips automatic zone furniture, reflector posts,
+guardrails, crowds, and scatter within 30 m of the centreline. `plan_zone_furniture` skips a verge piece when
 it sits on the same side of the road as a non-spanning landmark, lies between
 the asphalt and that site’s pin (closer to the road than the landmark), and its
 along-track distance is within the site’s `footprint_m`, with a small 5 m pin
 radius still clearing pieces that land on the pad itself; spanning ids (`arch`,
 `bunting`, `sandstone_arch`) do not open a gap. Pastures, meadows, barns, and hay yards use wooden
 fences (`pp_fence` + `pp_fence_post`), while village lanes and stone courtyards
-use `pp_stone_wall`. Kit `stone_wall_run`, `fence_run`, `tiled_run`, and
+use `pp_stone_wall`. Each `pp_fence` and `pp_fence_gate` tile in a kit
+`fence_run` or `fence_pen` rests both ends on the drawn terrain mesh
+(`pp_world_mesh::terrain::drawn_terrain_ramp`), and `pp_fence_post` ends sit on that same surface. The
+tile is sheared vertically, so rails ramp continuously up a hill and meet at
+every joint while posts stay plumb. Each `pp_fence` tile has one joint post
+centred on its local `-X` end and a matching middle post, so chained tiles
+share a single post per joint and posts stand every 2 m. Fence variants keep
+`allow_flip_180` off, and kit runs and `plan_zone_furniture` add a
+`pp_fence_post` wherever a tile's bare `+X` end has no neighbour. When part of a `fence_pen` would fall
+inside the road corridor, `LandmarkKit::fit_pen_off_road` turns the site to
+face the road and shifts it outward just far enough for the whole pen to
+spawn closed. Kit `stone_wall_run`, `fence_run`, `tiled_run`, and
 `village_wall_run` ops still list every tile in JSON, but spawn and occupancy
 skip a tile when it sits in a door corridor in front of a kit building (Godot
 spawn reads manifest `building` / `hut` kinds from `Catalog`; occupancy and tests
@@ -449,19 +554,31 @@ walls stay intact while doors and driveways reach the lane. Alpine meadows/herds
 farmland pastures, barns, farmsteads, and hay yards spawn live animated herds
 (`pp_world::Herd` driving `PastureHerd` nodes with `pp_cow_holstein`,
 `pp_cow_brown`, `pp_sheep`, and `pp_pig`) that graze, wander within obstacle-free
-walkable pasture bounds, follow the terrain slope, and look toward passing
-riders while distance-culling ticks beyond 165 m. Roadside cheering fan crowds
-(`pp_world::Crowd` driving `CrowdGroup` nodes across ten spectator archetypes:
-`pp_fan_alpine`, `pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`,
-`pp_fan_casual`, `pp_fan_photographer`, `pp_fan_villager`, `pp_fan_kid`,
-`pp_fan_cyclist_offbike`, and `pp_fan_tourist`) line the
-start/finish arch, segment finish arches, village lanes, and sprinkled roadside
-cheer pockets along climbs and crests, waving, clapping, and tracking passing
-riders while distance-culling ticks beyond 165 m. Each fan stands on the drawn
-terrain chunk triangle from `pp_world_mesh::terrain::drawn_terrain_y` (the same
-split and near-road subdivisions as `build_chunk_mesh`, including trail tread
-sink), with soles sunk about `3 cm` below that surface; fans stay upright and
-are not tilted to match slope. A vista sits ahead of a bend, on the outside, past the
+walkable pasture bounds, keep near their own kind, follow the terrain slope,
+and look toward passing riders while distance-culling ticks beyond 115 m (see
+[animals.md](animals.md)). Roadside cheering fan crowds
+(`pp_world::Crowd` driving `CrowdGroup` nodes, one skinned `pp_fan_*` person per
+`FanVariant`) line the start/finish arch, segment finish arches, village lanes,
+and sprinkled roadside cheer pockets along climbs and crests. Each person plays
+their own `Idle`, `Wave`, and `Cheer` loops: idle while the road is empty,
+waving as a rider approaches, cheering up close, with head and torso turned
+toward the rider. Animation ticks run every frame within 65 m of the group,
+at 20 Hz out to 165 m, and stop beyond. Course crowds are planned in the
+bake (`plan_course_crowds` in `pp-world-mesh/src/scenery/crowds.rs`); each
+group streams on its own course distance through
+[`StreamSelector`](../crates/pp-world/src/stream_select.rs) with landmarks and
+other roadside scenery. In-repo crowd and fan figure
+look work goes to `grok-5-beta-high` ([art-direction.md](art-direction.md),
+[people-style.md](people-style.md)).
+Each fan stands on the drawn terrain chunk triangle from
+`pp_world_mesh::terrain::drawn_terrain_y` (the same split and near-road
+subdivisions as `build_chunk_mesh`, including trail tread sink), with soles sunk
+about `3 cm` below that surface, unless the spot lies on a spawned paving slab
+from landmark `sidewalk_strip`, `plaza_pad`, or `paving_prop` ops, or on a
+road-following band from a `street` op (including kit-authored `fans`)—in that
+case soles rest on the slab or paved walk surface,
+whether the crowd or the landmark streamed in first. Fans stay upright and are
+not tilted to match slope. A vista sits ahead of a bend, on the outside, past the
 apex. A roadside site is 13 to 26 m from the centreline. A crest site is what
 the road climbs toward. Something that spans the road (`arch` in desert) stands
 on the centreline, past the first 700 m, so the rider goes through it. Trees,
@@ -551,7 +668,9 @@ and appear only when [`valley_cloud_opacity`] is above 0.35. An antisolar
 post-rain rainbow arch (triggered both by `Auto` after rain and when switching
 manually out of rain during daylight) sits beside road wetness and snow
 shoulders, a headlight, and rain, snow, or desert dust as `GPUParticles3D`
-under `Atmosphere`. The CPU sets emitting, amount ratio, colour, and
+under `Atmosphere`. Road, trail, and street paving materials register with
+`register_weather_material` and take the current wetness and snow at once
+(trails take snow only). The CPU sets emitting, amount ratio, colour, and
 visibility from the eased weather state, emitting from ceiling/upwind slabs so
 particles fill the rider-ahead volume evenly without underground or off-center
 loss. Rain, snow, and dust hide while the rider is in an avalanche gallery, a

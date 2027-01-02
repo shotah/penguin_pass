@@ -1,6 +1,6 @@
 # Penguin Pass game
 
-The playable scene is a Godot 4.7 project whose only authored scene is
+The playable scene is a Godot 4.8 project whose only authored scene is
 `godot/main.tscn`: one node, the Rust class `Game`. Everything else is
 created in `Game.ready`. The `Game` implementation lives under
 `crates/pp-godot/src/game/`: `mod.rs` owns the node type; `node.rs` runs the
@@ -20,7 +20,7 @@ ride-together glue in `together_glue.rs`; HUD/menu view adapters in
 `Game` struct so godot-rust keeps `#[derive(GodotClass)]` and `#[godot_api]` in
 one module.
 
-On a stored segment record, `present.rs` ticks [`PrCelebration`](../../crates/pp-view/src/celebrate.rs) and [`PrCelebrate`](../../crates/pp-godot/src/celebrate.rs) follows the active ride camera each frame so the overlay stays in front of the lens.
+On a stored segment record, `present.rs` ticks [`PrCelebration`](../crates/pp-view/src/celebrate.rs) and [`PrCelebrate`](../crates/pp-godot/src/celebrate.rs) follows the active ride camera each frame so the overlay stays in front of the lens.
 
 **Endless Road** keeps the same `World` node but `rebuild_world` calls
 `build_endless` instead of `build_course`: the ride starts at 512 m along
@@ -208,6 +208,7 @@ bakes pure-Rust meshes, then the main thread uploads into a detached
 one frame. The title Course row and footer match the loaded course on that
 swap frame. The title and pause menus stay live while loading; `PENGUIN_PASS_WORLD_LOAD`
 logs bake and upload timings, and `PENGUIN_PASS_WORLD` still logs triangle counts at swap.
+Startup and async installs also print `PENGUIN_PASS_BAKE` (per-stage bake ms) and mid-ride streaming prints `PENGUIN_PASS_STREAM` when chunks or scenery change.
 Upload percent on the footer follows completed upload steps. A Lonely Road
 pick from Endless Road stays in that budgeted upload; it does not wait on a
 full Endless `Field` rebuild each frame.

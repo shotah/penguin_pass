@@ -1,0 +1,32 @@
+{
+  "id": "old_town_church_close_l",
+  "skip_terrain_pad": true,
+  "ops": [
+    {
+      "op": "street",
+      "paving": [
+        {"from": -29.0, "to": 29.0, "inner": 2.4, "outer": 3.15, "surface": "paving_granite"},
+        {"from": -19.0, "to": 29.0, "inner": 3.0, "outer": 18.0, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]},
+        {"from": -29.0, "to": -19.0, "inner": 3.0, "outer": 13.8, "outer_end": 18.0, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]}
+      ],
+      "props": [
+        {"name": "Church0", "id": "pp_church", "along": -7.0, "out": 15.6},
+        {"name": "ChurchWall0", "id": "pp_stone_wall", "along": 23.0, "out": 6.0},
+        {"name": "ChurchWall1", "id": "pp_stone_wall_continuous", "along": 16.8, "out": 6.0},
+        {"name": "ChurchWall2", "id": "pp_stone_wall_continuous", "along": 10.6, "out": 6.0},
+        {"name": "ChurchWall3", "id": "pp_stone_wall", "along": 4.4, "out": 6.0},
+        {"name": "ChurchWall4", "id": "pp_stone_wall", "along": -17.5, "out": 6.0},
+        {"name": "ChurchWall5", "id": "pp_stone_wall_mossy", "along": -23.7, "out": 6.0},
+        {"name": "ChurchTree0", "id": "pp_harbour_lime_1", "along": 14.0, "out": 21.5, "turn_deg": 10.0, "footprint": [0.7, 0.7]},
+        {"name": "ChurchTree1", "id": "pp_broadleaf_1", "along": -22.5, "out": 17.5, "turn_deg": -18.0, "footprint": [0.7, 0.7]},
+        {"name": "Bench0", "id": "pp_bench_planter", "along": 7.0, "out": 4.5},
+        {"name": "Lamp0", "id": "pp_street_lamp", "along": 1.0, "out": 3.55},
+        {"name": "Lamp1", "id": "pp_street_lamp", "along": -16.0, "out": 3.55}
+      ],
+      "fans": [
+        [-2.0, 4.6],
+        [-10.0, 4.6]
+      ]
+    }
+  ]
+}

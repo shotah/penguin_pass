@@ -9,19 +9,19 @@ use pp_world::{ClimbCue, ClimbCueKind, Field, GroundPlan, plan_climb_cues};
 
 use crate::assets::Catalog;
 use crate::road::flat_right;
+use crate::signs::{self, SignMeshSet};
 use crate::world::terrain::crossing_travel_spans;
-
-/// Clearance around bridge crossings where climb cue markers are omitted.
-const CROSSING_EXCLUSION_M: f64 = 15.0;
 
 /// Banner arches and climb micro-goal signs for one course.
 pub struct Banners {
     root: Gd<Node3D>,
     key: String,
+    revision: u64,
     start_mesh: Option<Gd<Mesh>>,
     finish_mesh: Option<Gd<Mesh>>,
     milestone_mesh: Option<Gd<Mesh>>,
     milestone_lift: f32,
+    sign_meshes: SignMeshSet,
     fans: crate::world::crowds::FanMeshSet,
 }
 
@@ -37,24 +37,34 @@ impl Banners {
         Self {
             root,
             key: String::new(),
+            revision: 0,
             start_mesh: catalog.prop("pp_segment_arch").map(|p| p.mesh),
             finish_mesh: catalog.prop("pp_finish_arch").map(|p| p.mesh),
             milestone_mesh,
             milestone_lift,
+            sign_meshes: SignMeshSet::from_catalog(catalog),
             fans: crate::world::crowds::FanMeshSet::from_catalog(catalog),
         }
     }
 
+    #[must_use]
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
     /// Rebuild when the segment list changes. Laps have no arch.
+    /// Returns `false` when the course/segment/terrain key is unchanged.
     pub fn sync(
         &mut self,
         segments: &[SegmentInfo],
         course: &pp_course::Course,
         terrain: Option<(&Field, &GroundPlan)>,
-    ) {
+    ) -> bool {
         let terrain_ready = u8::from(terrain.is_some());
         let key = format!(
-            "{}:{}:{}:{}",
+            "{}:{}:{}:{}:{}:{}",
+            course.name(),
+            course.signs().len(),
             course.theme(),
             course.is_reversed(),
             terrain_ready,
@@ -74,7 +84,7 @@ impl Banners {
                 .join("|")
         );
         if key == self.key {
-            return;
+            return false;
         }
         self.key = key;
         let children = self.root.get_children();
@@ -121,11 +131,15 @@ impl Banners {
             ) {
                 continue;
             }
-            if near_crossing(cue.distance_m, &crossings, course) {
+            if signs::near_crossing(cue.distance_m, &crossings, course) {
                 continue;
             }
             self.climb_cue_sign(course, cue, idx);
         }
+
+        signs::spawn_roadside_signs(&mut self.root, course, &self.sign_meshes, terrain);
+        self.revision = self.revision.wrapping_add(1);
+        true
     }
 
     fn arch(
@@ -165,6 +179,7 @@ impl Banners {
             instance.set_name("Gantry");
             instance.set_mesh(mesh);
             node.add_child(&instance);
+            crate::world::shadows::apply(&mut instance, pp_world::ShadowKind::Structure);
         }
 
         if !chequer && let Some(text) = name {
@@ -237,6 +252,7 @@ impl Banners {
             instance.set_mesh(mesh);
             instance.set_position(Vector3::new(0.0, self.milestone_lift, 0.0));
             node.add_child(&instance);
+            crate::world::shadows::apply(&mut instance, pp_world::ShadowKind::Prop);
         }
 
         let tint = match cue.kind {
@@ -269,27 +285,6 @@ fn add_cue_label(parent: &mut Gd<Node3D>, text: &str, tint: Color) {
     label.set_outline_modulate(crate::ui_style::INK);
     label.set_outline_size(8);
     parent.add_child(&label);
-}
-
-fn near_crossing(distance_m: f64, spans: &[(f64, f64)], course: &pp_course::Course) -> bool {
-    let lap = course.length_m();
-    let closed = course.is_closed();
-    spans.iter().any(|&(start, end)| {
-        let lo = start - CROSSING_EXCLUSION_M;
-        let hi = end + CROSSING_EXCLUSION_M;
-        if distance_m >= lo && distance_m <= hi {
-            return true;
-        }
-        if closed && lap > 0.0 {
-            if lo < 0.0 && distance_m >= lap + lo {
-                return true;
-            }
-            if hi > lap && distance_m <= hi - lap {
-                return true;
-            }
-        }
-        false
-    })
 }
 
 fn add_sign_label(parent: &mut Gd<Node3D>, node_name: &str, text: &str, y: f32, z: f32, yaw: f32) {

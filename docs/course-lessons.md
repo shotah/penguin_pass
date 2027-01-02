@@ -194,6 +194,9 @@ add new findings at the end of every course build.
 
 ## 5. Startup & Heightfield Performance Budget (`./x smoke`)
 
+[performance-decisions.md](performance-decisions.md) holds the full set of
+loading, streaming, and per-frame rules.
+
 - **`Field::height` is the hottest loop at startup:** On the shipped
   16.5 km Penguin Pass flagship (`16 501.2 m`; `1,099` chunks, `837k` terrain
   tris, `36k` scatter instances), `Field::height` runs millions of times
@@ -207,7 +210,7 @@ add new findings at the end of every course build.
   chunks pay zero overhead.
 - **Keep `pp-view` and `pp-world` optimized in dev builds:** Both crates are
   pure terrain/view math and stay at `opt-level = 3` in `[profile.dev.package.*]`
-  in `Cargo.toml`; `godot/tests/smoke.gd` still allows `30000 ms` for
+  in `Cargo.toml`; `godot/tests/smoke.gd` still allows `20000 ms` for
   `Game::_ready` while debug world build times vary.
 - **Cap auto-placed landmarks:** Uncapped ride-time pacing once spawned `52`
   auto landmarks and pushed the world build to `16.8 s`. `place_landmarks`
@@ -238,11 +241,14 @@ add new findings at the end of every course build.
   `target/shots/water-verify/` frames go stale. Rebuild the GDExtension after
   regenerating `godot/routes/<id>/route.json` because built-in routes are
   `include_str!` into the library.
+- **Short passes, then discuss:** Show the user a rough map, profile, or a
+  few shots early, before dressing and polishing ([`.cursor/rules/do-the-work.mdc`](../.cursor/rules/do-the-work.mdc)).
 - **One focused slice per subagent:** Never bundle multiple unrelated fixes
-  (e.g., water-table carving + tunnel portals + sidewalk placement) or multiple
-  3D models into one worker prompt. Only `gemini-4-neon-high` may take UI
-  look, images, visual, 3D modeling, terrain, shader, landmark, and
-  course-layout work. Grok and Composer stay off those slices. Keep
+  (e.g., water-table carving + tunnel portals + sidewalk placement) into one
+  worker prompt. A family of related 3D models may share one pass. `grok-5-beta-high` takes all visual work,
+  including UI look, images, 3D modeling, terrain, shaders, landmarks,
+  course-layout, riders, humans, and crowds. Composer and every other model
+  that is not the assigned one stay off those slices. Keep
   `composer-2.5-fast` strictly for small, mechanical non-visual Rust/test slices.
 
 ---
@@ -475,17 +481,15 @@ that made those rules necessary.
   `scatter_density`, `crowds`, `furniture`), pinned `landmarks`,
   `named_segments`, `horizon_bearing_rad`, `rivers`, `water_table_y`,
   `galleries`, and `branch_roads` on the course. `Field::set_course_zones`
-  honours directed `cut_side`. When a course pins `"village"` or `"hut"`,
-  the legacy Penguin Pass fallback hooks step aside so the authored site is
-  never duplicated.
+  honours directed `cut_side`. Terrain has no name-based fallback sites.
 - **Pace auto landmarks by 200 W ride-time, not a flat `400 m` grid:** A
   uniform metre spacing felt sparse on a `12 km/h` climb and cramped on a
   `70 km/h` descent. `place_landmarks` uses `MIN_BEAT_GAP_S = 55 s` and
   `MIN_SPATIAL_GAP_M = 160 m` (see [world.md](world.md) and
   [course-design.md](course-design.md) *Ride-time beat cadence*).
-- **Registration still lives in Rust for the shipped built-in loops:** See
-  [course-isolation.md](course-isolation.md) for the ordered slices that move
-  catalog, records, and multiplayer wiring onto `route.json` packs.
+- **Registration lives in `route.json`:** `catalog`, `records_key`,
+  `badge_id`, and `layout_seed` on the pack drive the picker, records, and
+  arcade layout. See [course-isolation.md](course-isolation.md).
 
 ---
 
@@ -541,12 +545,13 @@ Binding mesh, texture, winding, and sub-stair rules live in
 [blender-assets.md](blender-assets.md) and [art-direction.md](art-direction.md).
 The course builds taught these process failures:
 
-- **Author one model, one pass, per worker:** Pass 1 is a dimensioned
-  blockout with a Cycles draft preview. Pass 2 adds smooth shading,
-  recessed depth, linear `COLOR_0 >= 0.27`, shared `mat_*.png` textures,
-  and a per-shell signed-volume winding audit (`0` inverted closed
-  shells). Bundling several models into one worker mixed unfinished
-  drafts with finished exports.
+- **Draft first, finish after approval:** Pass 1 is a quick blockout with a
+  preview for the user. Pass 2 starts once the user approves it and adds
+  smooth shading, recessed depth, linear `COLOR_0 >= 0.27`, shared
+  `mat_*.png` textures, and a per-shell signed-volume winding audit (`0`
+  inverted closed shells). Bundling unrelated models once mixed unfinished
+  drafts with finished exports. A related family built on one shared helper
+  kit, such as `tools/models/pp_fjord_kit.py`, works well in a single pass.
 - **Register family manifests after Pass 2:** Parallel workers may edit
   different files under `godot/assets/manifests/`; two workers still must not
   edit the same family file (the game used to collide on one
@@ -659,6 +664,13 @@ The course builds taught these process failures:
   the asphalt while breaking curb and driveway probes; reserve
   `parallel_to_road: true` for deep side-street layouts (such as `village`)
   set well back from the road.
+- **On bends, use the `street` op instead of straight sidewalk slabs:** Rigid
+  `pp_sidewalk_slab` strips and curb props laid as kit `sidewalk_strip` chords
+  cut across curvature—the inner edge can drop bollards and furniture into the
+  carriageway while outer ends swing into grass. A continuous town on a curved
+  centreline should use one `street` op per side (`along`, `out`, `turn_deg`),
+  curve-following `paving` bands, and props kept ≥ 3.0 m from the road (see
+  [world.md](world.md)). Set matching zones to `"furniture": "paved-street"`.
 
 ## 22. Rivers and crevasses must outrun the road view
 
@@ -704,7 +716,7 @@ The course builds taught these process failures:
 
 Retrospective from re-authoring `village_creek` and the Millbrook / Redrock
 inlet–outlet planforms. Spatial layout, sightlines, and river planforms are
-`gemini-4-neon-high` work—coding agents stay off spatial course edits.
+`grok-5-beta-high` work—coding agents stay off spatial course edits.
 
 - **Author rivers on the valley floor, not with a tracer.** A
   heading-search, compass-ray, degree-flip, or ruler-straight walk is not a
@@ -740,9 +752,6 @@ inlet–outlet planforms. Spatial layout, sightlines, and river planforms are
 - **Still open** (record as open, not done):
   - World-length **crevasse/gorge** carving (E8 remainder).
   - Optional **river mesh hole** (E6) if dirt still covers water after the cut.
-  - **Tunnel continuity** (E9): fill plus continuous terrain around the
-    authored tube, meeting the wing-walls. Hole stays leftover for the
-    doorway.
   - **Course-authored cliff placement** (E10 remainder): wiring from
     optional `cliffs` in course JSON to `set_cliffs` is done. A draft
     face sits on Penguin Pass `cliff-cut-traverse`; visual review of
@@ -796,3 +805,39 @@ inlet–outlet planforms. Spatial layout, sightlines, and river planforms are
   test in `pp-theme` asserting that every scatter, horizon, water, audio loop,
   and kit id resolves to an existing manifest entry and file on disk so Godot
   never falls back to placeholder meshes or silent ambient beds.
+
+---
+
+## 26. Author the Landform Before the Road (Fjord Shelf rebuild)
+
+- **Cliffs are terrain.** Rows of cliff meshes along a road read as props
+  however many are placed, and relief grown out from the road cannot make a
+  fjord. Describe the landform in world space first (`trough` in
+  `route.json`), then fit the road to its contours. See
+  [trough.md](trough.md) and [courses/fjord-shelf.md](courses/fjord-shelf.md).
+- **Bend the land before cutting it.** Spreading the mismatch between road and
+  land over a wide, soft correction leaves only a modest cutting or
+  embankment at the edge. A second, tighter pass takes up what the first
+  leaves. Take a tunnel through a spur of the hillside; driving it across a
+  ridge leaves a deep trench at both portals.
+- **Match `drop_m` to the bridge mesh.** A drop deeper than the mesh leaves
+  piers hanging over a pit. Hold the ground under the deck at the foot of the
+  piers, fade stream gullies out near bridges, and let a deep opening run out
+  as a widening gorge. Pass water through an arch beside the viaduct's central
+  pier. Sizes are in [bridges.md](bridges.md).
+- **Let the ground choose the side for barriers.** The authored side is wrong
+  wherever the cross fall reverses. Guardrails belong only where the ground
+  really drops away. A quay should run unbroken through the start line and
+  past signs, and segment arches should stand clear of its ends.
+- **Settle buildings against the finished ground.** Search for a spot that is
+  dry, gentle, and clear of the road, then level a pad under it. A mill on a
+  stream bank needs its pad to hold back the gully, or the gully buries it.
+  Fill low ground behind a shoreline road with a `fill_only` terrace so the
+  road does not cross open water on a causeway.
+- **Keep a long valley resident.** When other legs of the route and the far
+  shore stay in view, stream only near scatter and keep terrain, water, and
+  road loaded. An adaptive mesh, fine at the road and coarse on far peaks,
+  keeps that affordable.
+- **Review from the saddle and from the air.** Chase frames show the ride;
+  free cameras across the water and beside each bridge show floating piers,
+  buried buildings, and flooded road.

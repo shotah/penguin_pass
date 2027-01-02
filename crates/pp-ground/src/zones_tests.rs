@@ -1,7 +1,14 @@
 use super::*;
 use pp_course::Course;
 use pp_routegen::{RouteSpec, Terrain, TerrainPreset, generate};
-use pp_theme::Theme;
+use pp_theme::{Relief, Theme};
+
+/// Shipped alpine relief without the alluvial floor — isolates cut-bias mechanics.
+fn relief_without_valley_floor() -> Relief {
+    let mut r = Theme::builtin().relief.clone();
+    r.valley_floor_m = None;
+    r
+}
 
 #[test]
 fn course_zones_direct_left_right_and_canyon_relief_without_steps() {
@@ -35,10 +42,11 @@ fn course_zones_direct_left_right_and_canyon_relief_without_steps() {
     // Calling set_course_zones BEFORE use_relief vs AFTER use_relief must agree.
     let mut before = Field::new(&raw, 7);
     before.set_course_zones(&course);
-    before.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+    let relief = relief_without_valley_floor();
+    before.use_relief_reach(relief.clone(), 7, 512.0);
 
     let mut after = Field::new(&raw, 7);
-    after.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+    after.use_relief_reach(relief, 7, 512.0);
     after.set_course_zones(&course);
 
     for x in [300.0_f32, 900.0, 1500.0] {
@@ -78,7 +86,7 @@ fn course_zones_direct_left_right_and_canyon_relief_without_steps() {
     let rev = course.reversed();
     let mut rev_field = Field::new(&raw, 7);
     rev_field.set_course_zones(&rev);
-    rev_field.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+    rev_field.use_relief_reach(relief_without_valley_floor(), 7, 512.0);
     for x in [300.0_f32, 900.0, 1500.0] {
         for z in [-70.0_f32, 70.0] {
             let fwd_h = after.height(x, z);
@@ -137,8 +145,9 @@ fn curved_road_raises_inside_mountain_spur_and_drops_outside_valley() {
         let z = radius * theta.sin();
         raw.push([x, 100.08, z]);
     }
+    let relief = relief_without_valley_floor();
     let mut field = Field::new(&raw, 7);
-    field.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+    field.use_relief_reach(relief.clone(), 7, 512.0);
 
     let mut inside_sum = 0.0_f32;
     let mut outside_sum = 0.0_f32;
@@ -163,7 +172,7 @@ fn curved_road_raises_inside_mountain_spur_and_drops_outside_valley() {
     let mut rev_raw = raw.clone();
     rev_raw.reverse();
     let mut rev_field = Field::new(&rev_raw, 7);
-    rev_field.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+    rev_field.use_relief_reach(relief, 7, 512.0);
     for i in 0..8 {
         let theta = (i as f32 / 8.0) * std::f32::consts::TAU;
         let ix = (radius - 60.0) * theta.cos();
@@ -221,16 +230,17 @@ fn explicit_course_zone_overrides_automatic_curvature_bias() {
     let right_x = mid_p[0] + rx * 65.0;
     let right_z = mid_p[2] + rz * 65.0;
 
+    let relief = relief_without_valley_floor();
     // Without set_course_zones, automatic curvature raises the inside of the arc.
     let mut auto_only = Field::new(&raw, 7);
-    auto_only.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+    auto_only.use_relief_reach(relief.clone(), 7, 512.0);
     let auto_left = auto_only.height(left_x, left_z);
     let auto_right = auto_only.height(right_x, right_z);
 
     // With set_course_zones, explicit CutSide::Left takes full priority over auto curvature.
     let mut overridden = Field::new(&raw, 7);
     overridden.set_course_zones(&course);
-    overridden.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+    overridden.use_relief_reach(relief, 7, 512.0);
     let ov_left = overridden.height(left_x, left_z);
     let ov_right = overridden.height(right_x, right_z);
 

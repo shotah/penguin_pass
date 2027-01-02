@@ -5,7 +5,7 @@
     { "name": "House0_R", "id": "pp_house_2", "x": 12.5, "y": 0.0, "z": -21.0, "yaw": -1.5707964, "scale": 1.0 },
     { "name": "House1_L", "id": "pp_farmhouse", "x": -12.5, "y": 0.0, "z": -7.0, "yaw": 1.6107964, "scale": 1.0 },
     { "name": "House1_R", "id": "pp_winery", "x": 12.5, "y": 0.0, "z": -7.0, "yaw": -1.6107964, "scale": 1.0 },
-    { "name": "House2_L", "id": "pp_house_1", "x": -12.5, "y": 0.0, "z": 7.0, "yaw": 1.6507964, "scale": 1.0 },
+    { "name": "House2_L", "id": "pp_house_3", "x": -12.5, "y": 0.0, "z": 7.0, "yaw": 1.6507964, "scale": 1.0 },
     { "name": "House2_R", "id": "pp_house_2", "x": 12.5, "y": 0.0, "z": 7.0, "yaw": -1.6507964, "scale": 1.0 },
     { "name": "House3_L", "id": "pp_farmhouse", "x": -12.5, "y": 0.0, "z": 21.0, "yaw": 1.6907964, "scale": 1.0 },
     { "name": "House3_R", "id": "pp_winery", "x": 12.5, "y": 0.0, "z": 21.0, "yaw": -1.6907964, "scale": 1.0 },

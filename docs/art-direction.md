@@ -21,6 +21,33 @@ long-session eye comfort, and clear rider/road hierarchy remain non-negotiable.
 owns the Blender-to-Godot mesh pipeline. This document owns how the 3D world
 looks.
 
+## Who authors the look
+
+This assignment applies to **in-repo agents** only. Outside contributors may
+still use any assistant; maintainers review previews and verify shots the same
+way.
+
+**Grok 5 (`grok-5-beta-high`)** designs, authors, revises, and visually judges:
+
+- UI look, images, buildings, landmarks, terrain, foliage, rocks, water,
+  shaders, course-layout sightlines, animals/herds (`pp_animals.py`), fish,
+  arches, `tools/models/*.py`, meshes, and textures
+- Rider look: `pp-rider`, `pp_rider_*`, `pp_bike_*`, `tools/models/pp_riders.py`,
+  rider preview look, character riders (penguin, goblin, orc, yeti, cyber)
+- Humans: human figures and human anatomy/silhouettes
+- Crowds: roadside fans `pp_fan_*`, `tools/models/pp_people_base.py`,
+  `tools/models/pp_fans_base.py`, crowd figure look
+
+Composer and every other slug that is not the assigned model hand visual slices
+off. They do not author these themselves. An agent already on Grok 5 does
+visual passes itself and hands only separate pieces to a `grok-5-beta-high` worker. If the
+assigned visual model is unavailable, Grok 4.7 may be used in its place. Grok 5
+may capture `./x shots` and run lint, tests, and typecheck itself.
+
+See [`.cursor/rules/visual-work-models.mdc`](../.cursor/rules/visual-work-models.mdc).
+Work goes in short passes: draft, show the user, discuss, then finish
+([`.cursor/rules/do-the-work.mdc`](../.cursor/rules/do-the-work.mdc)).
+
 ## Visual targets
 
 These files are **2D mood, palette, and atmospheric composition targets, not
@@ -384,11 +411,10 @@ authorized to unlock:
 - **Current baseline:**
   - `crates/pp-godot/src/assets.rs` (`tune_prop_materials`) currently forces
     `SpecularMode::DISABLED`, `metallic = 0.0`, `specular = 0.0`, and
-    `roughness >= 0.96` on loaded static and multi-part props (`load_gltf` /
-    `part_prop`). Hero bike/rider loads (`rider_part_prop`) already preserve
+    `roughness >= 0.96` on loaded static props (`load_gltf`). Hero bike/rider loads (`rider_part_prop`) already preserve
     Blender PBR roughness and metallic.
   - `crates/pp-godot/src/world/terrain.rs` (`TERRAIN_SHADER`) currently declares
-    `specular_disabled`. `crates/pp-godot/src/world/shaders/river_water.gdshader`
+    `specular_disabled`. `godot/shaders/river_water.gdshader`
     uses `specular_schlick_ggx`, roughness `0.12–0.30`, animated ripple normals,
     distance-faded sun glints, calm depth-gated `SCREEN_TEXTURE` shallow
     refraction with damp-bank darkening, and Mobile `DEPTH` shoreline bands and
@@ -457,7 +483,7 @@ bike frame classes) is scoped in [rider-direction.md](rider-direction.md).
 | Area | Current status | Next step to reach craft target |
 | --- | --- | --- |
 | UI ([ui.md](ui.md)) | Aligned (`ink` / `snow` / `sun` palette) | None for 3D world polish |
-| Rider (`pp-rider`) | Aligned silhouette and PBR highlights (`rider_part_prop` preserves roughness/metallic) | Expand builds, character riders, and frame variants per [rider-direction.md](rider-direction.md) |
+| Rider (`pp-rider`) | Aligned silhouette and PBR highlights (`rider_part_prop` preserves roughness/metallic) | Expand builds, character riders, and frame variants per [rider-direction.md](rider-direction.md); rider look work goes to Grok 5 (`grok-5-beta-high`) |
 | Prop material pipeline (`assets.rs` `tune_prop_materials`) | Currently clamps all non-rider props to `SpecularMode::DISABLED`, `metallic = 0`, `roughness >= 0.96` | Lift blanket matte clamp to honour authored glTF roughness, metallic, and normal maps with anti-plastic floors |
 | Architecture & landmarks (`pp_hut`, `pp_bridge`, village/arroyo/jungle kits) | Grounded silhouettes and buried plinths; authored under the old full-matte lock | Upgrade material differentiation (iron, glass, timber, roof tile, damp stone), normal relief, and lived-in secondary trim on revision passes |
 | Foliage & trees (`pp_pines`, `pp_redwoods`, `pp_foliage`, `pp_jungle`, shrubs) | Solid opaque buried-root silhouettes with zero alpha-card shimmer | Enrich secondary branching, bark/crown surface breakup, and sunlit/shaded canopy depth |
@@ -471,8 +497,9 @@ bike frame classes) is scoped in [rider-direction.md](rider-direction.md).
 
 ## Asset and scene review checklist
 
-Apply to every Blender preview and `./x shots` frame before adding a row to the
-matching family file under `godot/assets/manifests/` or a theme JSON.
+Apply to the finished Blender preview and `./x shots` frame before adding a row
+to the matching family file under `godot/assets/manifests/` or a theme JSON.
+A first draft shown to the user does not need to pass it.
 
 1. **Silhouette & secondary form:** reads boldly at thumbnail size and at
    1280×800 in motion, and holds up close to the rider with genuine secondary

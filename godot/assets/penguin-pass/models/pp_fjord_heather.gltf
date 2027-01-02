@@ -1,0 +1,260 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "pp_fjord_heather"
+  }
+ ],
+ "materials": [
+  {
+   "name": "Foliage_Juniper",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.0762,
+     0.1441,
+     0.0648,
+     1.0
+    ],
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  },
+  {
+   "name": "Foliage_Heather",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.2705,
+     0.1746,
+     0.2159,
+     1.0
+    ],
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "pp_fjord_heather",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 0
+  }
+ ],
+ "images": [
+  {
+   "name": "foliage_nordic_leaf.png",
+   "uri": "../textures/foliage_nordic_leaf.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 298,
+   "max": [
+    0.4189472496509552,
+    0.5291554927825928,
+    0.5497773885726929
+   ],
+   "min": [
+    -0.8182615041732788,
+    -0.11047075688838959,
+    -0.7288156151771545
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 298,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 298,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 298,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 300,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 536,
+   "max": [
+    0.8661627173423767,
+    0.518002986907959,
+    0.7277963757514954
+   ],
+   "min": [
+    -0.660685658454895,
+    -0.13672944903373718,
+    -0.8728276491165161
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 536,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 536,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 536,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 540,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 3576,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 3576,
+   "byteOffset": 3576,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2384,
+   "byteOffset": 7152,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2384,
+   "byteOffset": 9536,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 600,
+   "byteOffset": 11920,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 6432,
+   "byteOffset": 12520,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 6432,
+   "byteOffset": 18952,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 4288,
+   "byteOffset": 25384,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 4288,
+   "byteOffset": 29672,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1080,
+   "byteOffset": 33960,
+   "target": 34963
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 35040,
+   "uri": "pp_fjord_heather.bin"
+  }
+ ]
+}

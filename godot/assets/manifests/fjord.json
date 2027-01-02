@@ -511,6 +511,2346 @@
         }
       ],
       "notes": "Nordic fjord quay harbour beacon lighthouse (+14.8 m finial, battered octagonal ashlar plinth & sub-stairs to -1.6 m, whitewashed shaft with red coastal daymark band, cantilevered iron gallery, glowing Fresnel glass lantern, glass_harbour_lamp.png). tools/models/pp_harbour_light.py."
+    },
+    {
+      "id": "pp_fjord_farmhouse",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_farmhouse.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4296,
+      "height_m": 13.31,
+      "footprint_radius_m": 11.348,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -7.04,
+        -1.8,
+        -8.9
+      ],
+      "aabb_size_m": [
+        14.08,
+        13.31,
+        13.14
+      ],
+      "notes": "White two-storey Norwegian farmhouse with porch. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_house_red",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_house_red.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2708,
+      "height_m": 11.81,
+      "footprint_radius_m": 9.951,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -5.49,
+        -1.8,
+        -8.3
+      ],
+      "aabb_size_m": [
+        10.98,
+        11.81,
+        12.443
+      ],
+      "notes": "Falu-red timber house with cross gable. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_house_ochre",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_house_ochre.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3240,
+      "height_m": 13.81,
+      "footprint_radius_m": 9.585,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.799,
+        -1.8,
+        -8.8
+      ],
+      "aabb_size_m": [
+        7.598,
+        13.81,
+        14.34
+      ],
+      "notes": "Tall ochre merchant house, gable to the front. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_cottage_blue",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_cottage_blue.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1752,
+      "height_m": 9.51,
+      "footprint_radius_m": 7.872,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -4.29,
+        -1.8,
+        -6.6
+      ],
+      "aabb_size_m": [
+        8.58,
+        9.51,
+        10.043
+      ],
+      "notes": "Blue timber cottage with dormer. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_cottage_sage",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_cottage_sage.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1752,
+      "height_m": 9.51,
+      "footprint_radius_m": 7.872,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -4.29,
+        -1.8,
+        -6.6
+      ],
+      "aabb_size_m": [
+        8.58,
+        9.51,
+        10.043
+      ],
+      "notes": "Sage timber cottage with red roof. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_barn",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_barn.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2716,
+      "height_m": 17,
+      "footprint_radius_m": 16.998,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -9.64,
+        -2,
+        -14
+      ],
+      "aabb_size_m": [
+        19.28,
+        17,
+        19.341
+      ],
+      "notes": "Red l\u00e5ve barn on a stone byre with hay ramp. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_stabbur",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_stabbur.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2328,
+      "height_m": 9.01,
+      "footprint_radius_m": 6.866,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.152,
+        -1.4,
+        -6.1
+      ],
+      "aabb_size_m": [
+        6.303,
+        9.01,
+        9.14
+      ],
+      "notes": "Raised log storehouse with turf roof. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_cabin",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_cabin.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2256,
+      "height_m": 8.91,
+      "footprint_radius_m": 9.127,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 8,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -4.74,
+        -1.8,
+        -7.8
+      ],
+      "aabb_size_m": [
+        9.48,
+        8.91,
+        11.351
+      ],
+      "notes": "Turf-roofed log cabin with veranda. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_seter",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_seter.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1556,
+      "height_m": 7.69,
+      "footprint_radius_m": 7.005,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -2.756,
+        -1.8,
+        -6.44
+      ],
+      "aabb_size_m": [
+        5.511,
+        7.69,
+        9.58
+      ],
+      "notes": "Summer-farm log hut with turf roof. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_hay_barn",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_hay_barn.gltf",
+      "license": "CC0-1.0",
+      "triangles": 540,
+      "height_m": 6.33,
+      "footprint_radius_m": 4.524,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -2.74,
+        -1.55,
+        -3.6
+      ],
+      "aabb_size_m": [
+        5.48,
+        6.33,
+        6.134
+      ],
+      "notes": "Weathered grey field hay barn. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_stave_church",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_stave_church.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2960,
+      "height_m": 28.4,
+      "footprint_radius_m": 14.418,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -5.8,
+        -2,
+        -13.2
+      ],
+      "aabb_size_m": [
+        11.6,
+        28.4,
+        23.4
+      ],
+      "notes": "Tiered stave church with dragon heads. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_church",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_church.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3360,
+      "height_m": 29,
+      "footprint_radius_m": 17.028,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -5.246,
+        -2,
+        -16.2
+      ],
+      "aabb_size_m": [
+        10.493,
+        29,
+        28.89
+      ],
+      "notes": "White wooden parish church with copper spire. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_hotel",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_hotel.gltf",
+      "license": "CC0-1.0",
+      "triangles": 10424,
+      "height_m": 29,
+      "footprint_radius_m": 17.312,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -12.94,
+        -2,
+        -11.5
+      ],
+      "aabb_size_m": [
+        25.88,
+        29,
+        17.538
+      ],
+      "notes": "Grand white fjord hotel with tower and verandas. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_lodge",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_lodge.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1772,
+      "height_m": 10.41,
+      "footprint_radius_m": 12.075,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 9,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -8.05,
+        -3,
+        -9
+      ],
+      "aabb_size_m": [
+        16.1,
+        10.41,
+        17.4
+      ],
+      "notes": "Viewpoint caf\u00e9 with glass front and cantilevered terrace. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_mill",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_mill.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2408,
+      "height_m": 8.366,
+      "footprint_radius_m": 10.2,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.14,
+        -2,
+        -9
+      ],
+      "aabb_size_m": [
+        7.94,
+        8.366,
+        11.863
+      ],
+      "notes": "Log stream mill with overshot wheel on +X. tools/models/pp_fjord_houses.py."
+    },
+    {
+      "id": "pp_fjord_rorbu",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_rorbu.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1924,
+      "height_m": 13.71,
+      "footprint_radius_m": 6.843,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 8,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.1,
+        -5,
+        -6.1
+      ],
+      "aabb_size_m": [
+        6.2,
+        13.71,
+        10.3
+      ],
+      "notes": "Red fisherman's cabin on piles; waterline at 0, deck toward the water. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_rorbu_ochre",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_rorbu_ochre.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1924,
+      "height_m": 13.71,
+      "footprint_radius_m": 6.843,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 8,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.1,
+        -5,
+        -6.1
+      ],
+      "aabb_size_m": [
+        6.2,
+        13.71,
+        10.3
+      ],
+      "notes": "Ochre fisherman's cabin on piles; waterline at 0. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_naust",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_naust.gltf",
+      "license": "CC0-1.0",
+      "triangles": 712,
+      "height_m": 8.647,
+      "footprint_radius_m": 9.606,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.359,
+        -3,
+        -9
+      ],
+      "aabb_size_m": [
+        6.719,
+        8.647,
+        13.54
+      ],
+      "notes": "Stone and timber boathouse with slipway; waterline at 0. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_brygge",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fjord_brygge.gltf",
+      "license": "CC0-1.0",
+      "triangles": 8692,
+      "height_m": 20.68,
+      "footprint_radius_m": 14.026,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -10.5,
+        -5,
+        -9.3
+      ],
+      "aabb_size_m": [
+        21.0,
+        20.68,
+        16.34
+      ],
+      "notes": "Row of gabled wharf warehouses; waterline at 0. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_pier",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_pier.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1116,
+      "height_m": 9.849,
+      "footprint_radius_m": 16.978,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -4,
+        -5,
+        -16.5
+      ],
+      "aabb_size_m": [
+        8,
+        9.849,
+        19.0
+      ],
+      "notes": "Timber T-jetty running out along -Z; waterline at 0. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_ferry_quay",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_ferry_quay.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1788,
+      "height_m": 18.2,
+      "footprint_radius_m": 48.189,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -6.3,
+        -7,
+        -47.441
+      ],
+      "aabb_size_m": [
+        14.759,
+        18.2,
+        53.441
+      ],
+      "notes": "Ferry berth with linkspan; deck 3 m above the waterline. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_light",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_light.gltf",
+      "license": "CC0-1.0",
+      "triangles": 600,
+      "height_m": 11,
+      "footprint_radius_m": 3.588,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -2.6,
+        -3,
+        -2.473
+      ],
+      "aabb_size_m": [
+        5.2,
+        11,
+        4.945
+      ],
+      "notes": "Small red and white harbour light on a cairn. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_rowboat",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_rowboat.gltf",
+      "license": "CC0-1.0",
+      "triangles": 530,
+      "height_m": 1.25,
+      "footprint_radius_m": 2.743,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.876,
+        -0.3,
+        -2.6
+      ],
+      "aabb_size_m": [
+        1.751,
+        1.25,
+        5.2
+      ],
+      "notes": "Clinker f\u00e6ring rowboat. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_rowboat_green",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_rowboat_green.gltf",
+      "license": "CC0-1.0",
+      "triangles": 530,
+      "height_m": 1.25,
+      "footprint_radius_m": 2.743,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.876,
+        -0.3,
+        -2.6
+      ],
+      "aabb_size_m": [
+        1.751,
+        1.25,
+        5.2
+      ],
+      "notes": "Green clinker rowboat. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_sjark",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_sjark.gltf",
+      "license": "CC0-1.0",
+      "triangles": 772,
+      "height_m": 8.2,
+      "footprint_radius_m": 5.837,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.955,
+        -1.2,
+        -5.5
+      ],
+      "aabb_size_m": [
+        3.911,
+        8.2,
+        11.0
+      ],
+      "notes": "White coastal fishing boat. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_sjark_blue",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_sjark_blue.gltf",
+      "license": "CC0-1.0",
+      "triangles": 772,
+      "height_m": 8.2,
+      "footprint_radius_m": 5.837,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.955,
+        -1.2,
+        -5.5
+      ],
+      "aabb_size_m": [
+        3.911,
+        8.2,
+        11.0
+      ],
+      "notes": "Blue coastal fishing boat. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_ferry",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_ferry.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2416,
+      "height_m": 19.5,
+      "footprint_radius_m": 25.267,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -6.18,
+        -2.5,
+        -24.5
+      ],
+      "aabb_size_m": [
+        12.36,
+        19.5,
+        49.0
+      ],
+      "notes": "Double-ended car ferry. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_steamer",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_steamer.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2056,
+      "height_m": 29.029,
+      "footprint_radius_m": 45.814,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -8.6,
+        -4,
+        -45
+      ],
+      "aabb_size_m": [
+        17.2,
+        29.029,
+        90
+      ],
+      "notes": "Coastal express ship. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_sailboat",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_sailboat.gltf",
+      "license": "CC0-1.0",
+      "triangles": 588,
+      "height_m": 15.3,
+      "footprint_radius_m": 5.264,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.647,
+        -0.8,
+        -5
+      ],
+      "aabb_size_m": [
+        3.293,
+        15.3,
+        10
+      ],
+      "notes": "Sloop under sail. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_longship",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_longship.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1818,
+      "height_m": 13.8,
+      "footprint_radius_m": 11.882,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -5.28,
+        -0.8,
+        -10.644
+      ],
+      "aabb_size_m": [
+        10.56,
+        13.8,
+        21.288
+      ],
+      "notes": "Clinker longship with striped sail. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_kayak",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_kayak.gltf",
+      "license": "CC0-1.0",
+      "triangles": 324,
+      "height_m": 0.595,
+      "footprint_radius_m": 2.618,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.25,
+        -0.12,
+        -2.3
+      ],
+      "aabb_size_m": [
+        2.5,
+        0.595,
+        4.6
+      ],
+      "notes": "Sea kayak. tools/models/pp_fjord_harbour.py."
+    },
+    {
+      "id": "pp_fjord_spruce",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_fjord_spruce.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2260,
+      "height_m": 17.2,
+      "footprint_radius_m": 5.069,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.563,
+        -1.2,
+        -3.569
+      ],
+      "aabb_size_m": [
+        7.163,
+        17.2,
+        6.897
+      ],
+      "notes": "Norway spruce with drooping whorls. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_spruce_tall",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_fjord_spruce_tall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2188,
+      "height_m": 20.2,
+      "footprint_radius_m": 4.549,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.149,
+        -1.2,
+        -2.777
+      ],
+      "aabb_size_m": [
+        6.482,
+        20.2,
+        5.873
+      ],
+      "notes": "Tall narrow Norway spruce. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_spruce_young",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_fjord_spruce_young.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1324,
+      "height_m": 7.2,
+      "footprint_radius_m": 2.762,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.843,
+        -1.2,
+        -1.943
+      ],
+      "aabb_size_m": [
+        3.805,
+        7.2,
+        3.805
+      ],
+      "notes": "Young Norway spruce. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_pine",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_fjord_pine.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1646,
+      "height_m": 17.112,
+      "footprint_radius_m": 6.882,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.95,
+        -1.2,
+        -4.317
+      ],
+      "aabb_size_m": [
+        9.31,
+        17.112,
+        8.362
+      ],
+      "notes": "Scots pine with a flat clumped crown. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_birch",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_fjord_birch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2176,
+      "height_m": 13.728,
+      "footprint_radius_m": 5.391,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.891,
+        -1.002,
+        -3.73
+      ],
+      "aabb_size_m": [
+        6.812,
+        13.728,
+        6.751
+      ],
+      "notes": "Downy birch. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_birch_multi",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_fjord_birch_multi.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2128,
+      "height_m": 11.279,
+      "footprint_radius_m": 5.395,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.959,
+        -1.008,
+        -3.666
+      ],
+      "aabb_size_m": [
+        7.389,
+        11.279,
+        6.84
+      ],
+      "notes": "Multi-stem mountain birch. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_alder",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_fjord_alder.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2072,
+      "height_m": 11.748,
+      "footprint_radius_m": 5.75,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.91,
+        -1.014,
+        -4.052
+      ],
+      "aabb_size_m": [
+        7.415,
+        11.748,
+        8.268
+      ],
+      "notes": "Grey alder. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_rowan",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_fjord_rowan.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1624,
+      "height_m": 8.071,
+      "footprint_radius_m": 4.302,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.097,
+        -1.002,
+        -2.218
+      ],
+      "aabb_size_m": [
+        5.578,
+        8.071,
+        5.204
+      ],
+      "notes": "Rowan in berry. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_juniper",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_fjord_juniper.gltf",
+      "license": "CC0-1.0",
+      "triangles": 972,
+      "height_m": 2.249,
+      "footprint_radius_m": 1.971,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.381,
+        -0.6,
+        -1.396
+      ],
+      "aabb_size_m": [
+        2.772,
+        2.249,
+        2.75
+      ],
+      "notes": "Juniper scrub. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_willow",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_fjord_willow.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1204,
+      "height_m": 3.234,
+      "footprint_radius_m": 2.908,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.896,
+        -0.637,
+        -1.86
+      ],
+      "aabb_size_m": [
+        3.555,
+        3.234,
+        4.065
+      ],
+      "notes": "Willow thicket. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_fern",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_fjord_fern.gltf",
+      "license": "CC0-1.0",
+      "triangles": 396,
+      "height_m": 0.734,
+      "footprint_radius_m": 1.129,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.817,
+        -0.061,
+        -0.779
+      ],
+      "aabb_size_m": [
+        1.622,
+        0.734,
+        1.548
+      ],
+      "notes": "Bracken fern. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_grass",
+      "pack": "penguin-pass",
+      "kind": "grass",
+      "path": "res://assets/penguin-pass/models/pp_fjord_grass.gltf",
+      "license": "CC0-1.0",
+      "triangles": 224,
+      "height_m": 0.697,
+      "footprint_radius_m": 0.915,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.552,
+        -0.08,
+        -0.654
+      ],
+      "aabb_size_m": [
+        1.145,
+        0.697,
+        1.351
+      ],
+      "notes": "Meadow grass tuft. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_lupins",
+      "pack": "penguin-pass",
+      "kind": "flower",
+      "path": "res://assets/penguin-pass/models/pp_fjord_lupins.gltf",
+      "license": "CC0-1.0",
+      "triangles": 490,
+      "height_m": 1.138,
+      "footprint_radius_m": 0.873,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.569,
+        -0.101,
+        -0.652
+      ],
+      "aabb_size_m": [
+        1.15,
+        1.138,
+        1.184
+      ],
+      "notes": "Garden lupins gone wild. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_fireweed",
+      "pack": "penguin-pass",
+      "kind": "flower",
+      "path": "res://assets/penguin-pass/models/pp_fjord_fireweed.gltf",
+      "license": "CC0-1.0",
+      "triangles": 436,
+      "height_m": 1.648,
+      "footprint_radius_m": 0.782,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.511,
+        -0.101,
+        -0.592
+      ],
+      "aabb_size_m": [
+        0.994,
+        1.648,
+        1.164
+      ],
+      "notes": "Rosebay willowherb. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_meadow_flowers",
+      "pack": "penguin-pass",
+      "kind": "flower",
+      "path": "res://assets/penguin-pass/models/pp_fjord_meadow_flowers.gltf",
+      "license": "CC0-1.0",
+      "triangles": 392,
+      "height_m": 0.675,
+      "footprint_radius_m": 1.029,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.846,
+        -0.08,
+        -0.586
+      ],
+      "aabb_size_m": [
+        1.491,
+        0.675,
+        1.123
+      ],
+      "notes": "Buttercups and daisies. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_heather",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_fjord_heather.gltf",
+      "license": "CC0-1.0",
+      "triangles": 280,
+      "height_m": 0.666,
+      "footprint_radius_m": 1.23,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.818,
+        -0.137,
+        -0.873
+      ],
+      "aabb_size_m": [
+        1.684,
+        0.666,
+        1.601
+      ],
+      "notes": "Heather cushions. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_boulder",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_fjord_boulder.gltf",
+      "license": "CC0-1.0",
+      "triangles": 320,
+      "height_m": 2.94,
+      "footprint_radius_m": 2.376,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.744,
+        -0.956,
+        -1.488
+      ],
+      "aabb_size_m": [
+        3.596,
+        2.94,
+        2.734
+      ],
+      "notes": "Mossy glacial boulder. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_boulder_slab",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_fjord_boulder_slab.gltf",
+      "license": "CC0-1.0",
+      "triangles": 320,
+      "height_m": 2.162,
+      "footprint_radius_m": 3.06,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -2.253,
+        -0.768,
+        -1.733
+      ],
+      "aabb_size_m": [
+        4.775,
+        2.162,
+        3.367
+      ],
+      "notes": "Low glacial slab. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_boulder_group",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_fjord_boulder_group.gltf",
+      "license": "CC0-1.0",
+      "triangles": 320,
+      "height_m": 1.863,
+      "footprint_radius_m": 2.712,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.468,
+        -0.626,
+        -1.609
+      ],
+      "aabb_size_m": [
+        3.651,
+        1.863,
+        3.219
+      ],
+      "notes": "Group of glacial stones. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_erratic",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_fjord_erratic.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1280,
+      "height_m": 6.707,
+      "footprint_radius_m": 5.367,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.81,
+        -1.774,
+        -3.266
+      ],
+      "aabb_size_m": [
+        8.068,
+        6.707,
+        6.365
+      ],
+      "notes": "Large glacial erratic. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_log",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_fjord_log.gltf",
+      "license": "CC0-1.0",
+      "triangles": 140,
+      "height_m": 1.072,
+      "footprint_radius_m": 3.077,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.011,
+        -0.14,
+        -0.634
+      ],
+      "aabb_size_m": [
+        6.019,
+        1.072,
+        0.954
+      ],
+      "notes": "Fallen weathered trunk. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_stump",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_fjord_stump.gltf",
+      "license": "CC0-1.0",
+      "triangles": 100,
+      "height_m": 1.14,
+      "footprint_radius_m": 0.842,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.564,
+        -0.5,
+        -0.591
+      ],
+      "aabb_size_m": [
+        1.164,
+        1.14,
+        1.182
+      ],
+      "notes": "Cut stump. tools/models/pp_fjord_nature.py."
+    },
+    {
+      "id": "pp_fjord_hesje",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_hesje.gltf",
+      "license": "CC0-1.0",
+      "triangles": 912,
+      "height_m": 2.9,
+      "footprint_radius_m": 6.317,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -6.311,
+        -0.6,
+        -0.26
+      ],
+      "aabb_size_m": [
+        12.622,
+        2.9,
+        0.52
+      ],
+      "notes": "Hay drying rack. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_bales",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_bales.gltf",
+      "license": "CC0-1.0",
+      "triangles": 492,
+      "height_m": 2.592,
+      "footprint_radius_m": 2.666,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.697,
+        -0.04,
+        -1.299
+      ],
+      "aabb_size_m": [
+        3.026,
+        2.592,
+        2.064
+      ],
+      "notes": "Stack of wrapped silage bales. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_bale",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_bale.gltf",
+      "license": "CC0-1.0",
+      "triangles": 164,
+      "height_m": 1.342,
+      "footprint_radius_m": 0.95,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.62,
+        -0.04,
+        -0.72
+      ],
+      "aabb_size_m": [
+        1.24,
+        1.342,
+        1.44
+      ],
+      "notes": "Wrapped silage bale. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_flag",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_flag.gltf",
+      "license": "CC0-1.0",
+      "triangles": 472,
+      "height_m": 10.78,
+      "footprint_radius_m": 2.287,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.35,
+        -0.6,
+        -0.35
+      ],
+      "aabb_size_m": [
+        2.61,
+        10.78,
+        0.7
+      ],
+      "notes": "Norwegian flag on a pole. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_cairn",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_cairn.gltf",
+      "license": "CC0-1.0",
+      "triangles": 908,
+      "height_m": 3.1,
+      "footprint_radius_m": 1.39,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.961,
+        -0.449,
+        -0.991
+      ],
+      "aabb_size_m": [
+        1.935,
+        3.1,
+        1.984
+      ],
+      "notes": "Stone waymarking cairn. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_fish_rack",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_fish_rack.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1028,
+      "height_m": 4.757,
+      "footprint_radius_m": 4.708,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -4.4,
+        -0.529,
+        -1.675
+      ],
+      "aabb_size_m": [
+        8.8,
+        4.757,
+        3.335
+      ],
+      "notes": "Stockfish drying rack. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_bench",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_bench.gltf",
+      "license": "CC0-1.0",
+      "triangles": 132,
+      "height_m": 1.32,
+      "footprint_radius_m": 0.969,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.9,
+        -0.4,
+        -0.23
+      ],
+      "aabb_size_m": [
+        1.8,
+        1.32,
+        0.59
+      ],
+      "notes": "Bench. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_picnic",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_picnic.gltf",
+      "license": "CC0-1.0",
+      "triangles": 144,
+      "height_m": 1.19,
+      "footprint_radius_m": 1.312,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1,
+        -0.42,
+        -0.85
+      ],
+      "aabb_size_m": [
+        2,
+        1.19,
+        1.7
+      ],
+      "notes": "Picnic table. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_lamp",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_lamp.gltf",
+      "license": "CC0-1.0",
+      "triangles": 128,
+      "height_m": 5.1,
+      "footprint_radius_m": 0.423,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.32,
+        -0.5,
+        -0.277
+      ],
+      "aabb_size_m": [
+        0.64,
+        5.1,
+        0.554
+      ],
+      "notes": "Street lamp. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_crates",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_crates.gltf",
+      "license": "CC0-1.0",
+      "triangles": 704,
+      "height_m": 1.023,
+      "footprint_radius_m": 2.696,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.33,
+        -0.063,
+        -0.414
+      ],
+      "aabb_size_m": [
+        3.813,
+        1.023,
+        1.464
+      ],
+      "notes": "Fish crates, barrels, and net. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_lifebuoy",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_lifebuoy.gltf",
+      "license": "CC0-1.0",
+      "triangles": 180,
+      "height_m": 2.5,
+      "footprint_radius_m": 0.462,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.4,
+        -0.6,
+        -0.231
+      ],
+      "aabb_size_m": [
+        0.8,
+        2.5,
+        0.293
+      ],
+      "notes": "Lifebuoy post. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_woodpile",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_woodpile.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1512,
+      "height_m": 2.48,
+      "footprint_radius_m": 1.897,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.8,
+        -0.6,
+        -0.6
+      ],
+      "aabb_size_m": [
+        3.6,
+        2.48,
+        1.2
+      ],
+      "notes": "Stacked firewood. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_skigard",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_fjord_skigard.gltf",
+      "license": "CC0-1.0",
+      "triangles": 368,
+      "height_m": 2.3,
+      "footprint_radius_m": 3.05,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.047,
+        -0.8,
+        -0.14
+      ],
+      "aabb_size_m": [
+        6.094,
+        2.3,
+        0.27
+      ],
+      "notes": "Roundpole fence, 6 m along X. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_mailbox",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_mailbox.gltf",
+      "license": "CC0-1.0",
+      "triangles": 268,
+      "height_m": 2.05,
+      "footprint_radius_m": 1.02,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1,
+        -0.6,
+        -0.2
+      ],
+      "aabb_size_m": [
+        2,
+        2.05,
+        0.4
+      ],
+      "notes": "Row of rural mailboxes. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_bus_stop",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_bus_stop.gltf",
+      "license": "CC0-1.0",
+      "triangles": 124,
+      "height_m": 3.42,
+      "footprint_radius_m": 2.869,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.9,
+        -0.8,
+        -1
+      ],
+      "aabb_size_m": [
+        4.55,
+        3.42,
+        2.1
+      ],
+      "notes": "Timber bus shelter. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_viewpoint",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_viewpoint.gltf",
+      "license": "CC0-1.0",
+      "triangles": 532,
+      "height_m": 4.475,
+      "footprint_radius_m": 6.816,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.1,
+        -3,
+        -6.07
+      ],
+      "aabb_size_m": [
+        6.2,
+        4.475,
+        9.27
+      ],
+      "notes": "Cantilevered lookout deck reaching toward -Z. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_tent",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_tent.gltf",
+      "license": "CC0-1.0",
+      "triangles": 104,
+      "height_m": 1.15,
+      "footprint_radius_m": 1.803,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1,
+        -0.05,
+        -1.5
+      ],
+      "aabb_size_m": [
+        2,
+        1.15,
+        2.9
+      ],
+      "notes": "Orange tent. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_tent_green",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_tent_green.gltf",
+      "license": "CC0-1.0",
+      "triangles": 104,
+      "height_m": 1.15,
+      "footprint_radius_m": 1.803,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1,
+        -0.05,
+        -1.5
+      ],
+      "aabb_size_m": [
+        2,
+        1.15,
+        2.9
+      ],
+      "notes": "Green tent. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_tractor",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_tractor.gltf",
+      "license": "CC0-1.0",
+      "triangles": 572,
+      "height_m": 2.409,
+      "footprint_radius_m": 1.978,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.09,
+        0.011,
+        -1.65
+      ],
+      "aabb_size_m": [
+        2.18,
+        2.409,
+        3.2
+      ],
+      "notes": "Farm tractor. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_car",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_car.gltf",
+      "license": "CC0-1.0",
+      "triangles": 460,
+      "height_m": 1.52,
+      "footprint_radius_m": 2.423,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.96,
+        0,
+        -2.225
+      ],
+      "aabb_size_m": [
+        1.92,
+        1.52,
+        4.45
+      ],
+      "notes": "Parked estate car. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_car_white",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_car_white.gltf",
+      "license": "CC0-1.0",
+      "triangles": 460,
+      "height_m": 1.52,
+      "footprint_radius_m": 2.423,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.96,
+        0,
+        -2.225
+      ],
+      "aabb_size_m": [
+        1.92,
+        1.52,
+        4.45
+      ],
+      "notes": "Parked white car. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_car_red",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_car_red.gltf",
+      "license": "CC0-1.0",
+      "triangles": 460,
+      "height_m": 1.52,
+      "footprint_radius_m": 2.423,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.96,
+        0,
+        -2.225
+      ],
+      "aabb_size_m": [
+        1.92,
+        1.52,
+        4.45
+      ],
+      "notes": "Parked red car. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_camper",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_camper.gltf",
+      "license": "CC0-1.0",
+      "triangles": 368,
+      "height_m": 2.9,
+      "footprint_radius_m": 3.394,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.13,
+        0,
+        -3.2
+      ],
+      "aabb_size_m": [
+        2.26,
+        2.9,
+        6.4
+      ],
+      "notes": "Camper van. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_hedge",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_fjord_hedge.gltf",
+      "license": "CC0-1.0",
+      "triangles": 560,
+      "height_m": 1.564,
+      "footprint_radius_m": 3.916,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -3.855,
+        -0.185,
+        -0.625
+      ],
+      "aabb_size_m": [
+        7.686,
+        1.564,
+        1.313
+      ],
+      "notes": "Garden hedge, 7 m along X. tools/models/pp_fjord_props.py."
+    },
+    {
+      "id": "pp_fjord_planter",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fjord_planter.gltf",
+      "license": "CC0-1.0",
+      "triangles": 240,
+      "height_m": 1.28,
+      "footprint_radius_m": 0.934,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.844,
+        -0.4,
+        -0.4
+      ],
+      "aabb_size_m": [
+        1.649,
+        1.28,
+        0.8
+      ],
+      "notes": "Flower planter. tools/models/pp_fjord_props.py."
     }
   ]
 }

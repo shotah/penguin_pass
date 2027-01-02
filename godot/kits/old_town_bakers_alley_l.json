@@ -1,0 +1,38 @@
+{
+  "id": "old_town_bakers_alley_l",
+  "skip_terrain_pad": true,
+  "ops": [
+    {
+      "op": "street",
+      "paving": [
+        {"from": -40.0, "to": 40.0, "inner": 2.4, "outer": 3.15, "surface": "paving_granite"},
+        {"from": -40.0, "to": 40.0, "inner": 3.0, "outer": 13.8, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]},
+        {"from": 11.7, "to": 16.3, "inner": 3.0, "outer": 28.0, "lift": 0.09, "surface": "road_cobble", "tint": [0.76, 0.74, 0.7]}
+      ],
+      "props": [
+        {"name": "AlleyWall0", "id": "pp_stone_wall_continuous", "along": 14.0, "out": 25.0},
+        {"name": "AlleyTree0", "id": "pp_broadleaf_4", "along": 17.6, "out": 21.8, "turn_deg": 18.0, "footprint": [0.7, 0.7]},
+        {"name": "TerraceB0", "id": "pp_oldtown_terrace_b", "along": 36.223, "out": 9.85, "footprint": [3.2, 4.3]},
+        {"name": "Arcade0", "id": "pp_oldtown_arcade", "along": 29.064, "out": 9.95, "footprint": [4.0, 4.5]},
+        {"name": "House20", "id": "pp_house_2", "along": 21.84, "out": 9.78},
+        {"name": "House21", "id": "pp_house_2", "along": 7.825, "out": 10.88},
+        {"name": "Arcade1", "id": "pp_oldtown_arcade", "along": 1.07, "out": 10.9, "footprint": [4.0, 4.5]},
+        {"name": "TerraceB1", "id": "pp_oldtown_terrace_b", "along": -5.603, "out": 9.9, "footprint": [3.2, 4.3]},
+        {"name": "TerraceA0", "id": "pp_oldtown_terrace_a", "along": -11.255, "out": 9.6, "footprint": [3.0, 4.3]},
+        {"name": "Arcade2", "id": "pp_oldtown_arcade", "along": -17.659, "out": 9.95, "footprint": [4.0, 4.5]},
+        {"name": "TerraceB2", "id": "pp_oldtown_terrace_b", "along": -24.244, "out": 9.65, "footprint": [3.2, 4.3]},
+        {"name": "TerraceA1", "id": "pp_oldtown_terrace_a", "along": -29.841, "out": 9.85, "footprint": [3.0, 4.3]},
+        {"name": "Arcade3", "id": "pp_oldtown_arcade", "along": -36.19, "out": 9.95, "footprint": [4.0, 4.5]},
+        {"name": "Lamp0", "id": "pp_street_lamp", "along": 36.0, "out": 3.55},
+        {"name": "Lamp1", "id": "pp_street_lamp", "along": 8.0, "out": 3.55},
+        {"name": "Lamp2", "id": "pp_street_lamp", "along": -22.0, "out": 3.55}
+      ],
+      "fans": [
+        [26.0, 4.3],
+        [-8.0, 4.3],
+        [-30.0, 4.3],
+        [-33.0, 4.6]
+      ]
+    }
+  ]
+}

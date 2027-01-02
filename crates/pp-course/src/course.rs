@@ -384,6 +384,12 @@ pub enum RoadFurniture {
     SnowFence,
     /// Orange-and-black alpine winter snow-depth marker poles along the verge.
     SnowPoles,
+    /// Granite coping with pass-safety bollards along the open valley edge.
+    PassBollards,
+    /// Forged-iron and larch timber guardrail along the open valley edge.
+    TimberRail,
+    /// Kit-authored town street: no automatic zone furniture, posts, guardrails, crowds, or scatter near the road.
+    PavedStreet,
 }
 
 fn default_scatter_density() -> f32 {
@@ -414,6 +420,9 @@ pub struct CourseZone {
     /// Roadside furniture or barrier style.
     #[serde(default)]
     pub furniture: RoadFurniture,
+    /// Optional ride-music palette override for this zone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub music: Option<String>,
 }
 
 /// Which side of the road a [`PinnedLandmark`] stands on.
@@ -472,6 +481,89 @@ pub struct PinnedLandmark {
     pub parallel_to_road: bool,
 }
 
+/// Biome-matched roadside signboard material variant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SignStyle {
+    /// Weathered timber welcome board.
+    Wood,
+    /// Lashed bamboo plaque.
+    Bamboo,
+    /// Chiselled stone stele.
+    Rock,
+    /// Driftwood coastal plank.
+    Coast,
+    /// Directional arrow wayfinder post.
+    Wayfinder,
+}
+
+impl SignStyle {
+    /// Parse a style slug from route JSON or theme defaults.
+    #[must_use]
+    pub fn from_str_opt(s: &str) -> Option<Self> {
+        match s.trim() {
+            "wood" => Some(Self::Wood),
+            "bamboo" => Some(Self::Bamboo),
+            "rock" => Some(Self::Rock),
+            "coast" => Some(Self::Coast),
+            "wayfinder" => Some(Self::Wayfinder),
+            _ => None,
+        }
+    }
+
+    /// Kebab-case slug for manifests and theme JSON.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Wood => "wood",
+            Self::Bamboo => "bamboo",
+            Self::Rock => "rock",
+            Self::Coast => "coast",
+            Self::Wayfinder => "wayfinder",
+        }
+    }
+}
+
+fn default_sign_yaw_deg() -> f32 {
+    12.0
+}
+
+/// Course-authored roadside sign copy pinned to a centerline distance.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RoadSign {
+    /// Distance along the stored forward centerline in metres.
+    pub distance_m: f64,
+    /// Shoulder side in the forward direction of travel.
+    #[serde(default)]
+    pub side: LandmarkSide,
+    /// Board material override; `None` inherits the course theme default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<SignStyle>,
+    /// Primary rider-facing line.
+    pub title: String,
+    /// Optional second line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subtitle: Option<String>,
+    /// Opposite-face primary line for reverse travel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub back_title: Option<String>,
+    /// Opposite-face second line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub back_subtitle: Option<String>,
+    /// Forward centerline target for a live distance countdown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_distance_m: Option<f64>,
+    /// Lateral offset from the road centerline in metres; spawner defaults when `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub road_m: Option<f32>,
+    /// Inward toe-in toward the approaching rider in degrees.
+    #[serde(default = "default_sign_yaw_deg")]
+    pub yaw_deg: f32,
+    /// When `true`, hide the sign on a reversed course.
+    #[serde(default)]
+    pub one_way: bool,
+}
+
 /// Whether an authored [`NamedSegment`] is a timed climb or sprint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -498,6 +590,9 @@ pub struct NamedSegment {
     /// Optional climb category label (e.g. `"HC"`, `"Cat 1"`, `"Cat 2"`, `"Cat 3"`, `"Cat 4"`).
     #[serde(default)]
     pub category: Option<String>,
+    /// Optional ride-music palette override for this segment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub music: Option<String>,
 }
 
 fn default_gallery_open_side() -> LandmarkSide {
@@ -660,12 +755,15 @@ pub struct Course {
     pub(crate) crossings: Vec<Crossing>,
     pub(crate) zones: Vec<CourseZone>,
     pub(crate) landmarks: Vec<PinnedLandmark>,
+    pub(crate) signs: Vec<RoadSign>,
     pub(crate) named_segments: Vec<NamedSegment>,
     pub(crate) galleries: Vec<CourseGallery>,
     pub(crate) cliffs: Vec<CourseCliff>,
     pub(crate) branch_roads: Vec<BranchRoad>,
     pub(crate) rivers: Vec<CourseRiver>,
     pub(crate) water_table_y: Option<f32>,
+    pub(crate) trough: Option<std::sync::Arc<crate::Trough>>,
+    pub(crate) music_altitude: Vec<pp_theme::MusicAltitudeBand>,
     /// Horizontal distance at uniform 3D-distance samples.
     ///
     /// `s_h_at_s3d[i]` is the horizontal distance at 3D distance
@@ -1061,6 +1159,12 @@ impl Course {
         self.water_table_y
     }
 
+    /// Authored glacial trough landform, when the course carries one.
+    #[must_use]
+    pub fn trough(&self) -> Option<&crate::Trough> {
+        self.trough.as_deref()
+    }
+
     /// Travel distance of the near end of `crossing` in the current direction.
     ///
     /// Forward courses return [`Crossing::start_m`]. A reversed closed loop
@@ -1208,6 +1312,7 @@ impl Course {
                         scatter_density: zone.scatter_density,
                         crowds: zone.crowds,
                         furniture: zone.furniture,
+                        music: zone.music.clone(),
                     });
                 }
             }
@@ -1262,10 +1367,86 @@ impl Course {
         out
     }
 
+    /// Authored roadside signs on the stored forward centerline, ordered by `distance_m`.
+    #[must_use]
+    pub fn signs(&self) -> &[RoadSign] {
+        &self.signs
+    }
+
+    /// Travel distance of `sign` in the current direction of travel.
+    #[must_use]
+    pub fn sign_distance(&self, sign: &RoadSign) -> f64 {
+        if !self.reversed {
+            sign.distance_m
+        } else if self.closed {
+            (self.length_m - sign.distance_m).rem_euclid(self.length_m)
+        } else {
+            (self.length_m - sign.distance_m).clamp(0.0, self.length_m)
+        }
+    }
+
+    fn mirror_stored_distance(&self, distance_m: f64) -> f64 {
+        if self.closed {
+            (self.length_m - distance_m).rem_euclid(self.length_m)
+        } else {
+            (self.length_m - distance_m).clamp(0.0, self.length_m)
+        }
+    }
+
+    /// Roadside signs ordered in the active direction of travel.
+    #[must_use]
+    pub fn signs_in_travel_order(&self) -> Vec<RoadSign> {
+        if !self.reversed {
+            let mut out = self.signs.clone();
+            out.sort_by(|a, b| a.distance_m.total_cmp(&b.distance_m));
+            return out;
+        }
+        let mut out = Vec::new();
+        for sign in &self.signs {
+            if sign.one_way {
+                continue;
+            }
+            let had_target = sign.target_distance_m.is_some();
+            if sign.back_title.is_none() && had_target {
+                continue;
+            }
+            let mut mirrored = sign.clone();
+            mirrored.distance_m = self.mirror_stored_distance(sign.distance_m);
+            mirrored.side = sign.side.flipped();
+            mirrored.target_distance_m = sign
+                .target_distance_m
+                .map(|target| self.mirror_stored_distance(target));
+            if sign.back_title.is_some() {
+                let title = sign.title.clone();
+                let subtitle = sign.subtitle.clone();
+                mirrored.title = sign.back_title.clone().unwrap_or_default();
+                mirrored.subtitle = sign.back_subtitle.clone();
+                mirrored.back_title = Some(title);
+                mirrored.back_subtitle = subtitle;
+                mirrored.target_distance_m = None;
+            }
+            out.push(mirrored);
+        }
+        out.sort_by(|a, b| a.distance_m.total_cmp(&b.distance_m));
+        out
+    }
+
     /// Authored timed climb and sprint segments on the stored forward centerline.
     #[must_use]
     pub fn named_segments(&self) -> &[NamedSegment] {
         &self.named_segments
+    }
+
+    /// Named climb or sprint segment with the given stable `id`.
+    #[must_use]
+    pub fn named_segment(&self, id: &str) -> Option<&NamedSegment> {
+        self.named_segments.iter().find(|segment| segment.id == id)
+    }
+
+    /// Altitude windows that pick ride-music palette specs along the lap.
+    #[must_use]
+    pub fn music_altitude(&self) -> &[pp_theme::MusicAltitudeBand] {
+        &self.music_altitude
     }
 
     /// Overhead avalanche galleries and rock tunnels in the active direction of
@@ -1640,6 +1821,63 @@ impl Course {
         elevation
     }
 }
+
+/// Resolve the rider-facing title and subtitle for `sign` in active travel order.
+///
+/// Pass a sign from [`Course::signs_in_travel_order`]. When `target_distance_m` is
+/// set, formats the live countdown; returns `None` when the target lies behind
+/// the sign or is essentially zero distance ahead.
+#[must_use]
+pub fn resolve_sign_copy(sign: &RoadSign, course: &Course) -> Option<(String, Option<String>)> {
+    let Some(target) = sign.target_distance_m else {
+        return Some((sign.title.clone(), sign.subtitle.clone()));
+    };
+    if !target.is_finite() || !sign.distance_m.is_finite() {
+        return None;
+    }
+    let length = course.length_m();
+    let delta = if course.is_closed() {
+        let d = (target - sign.distance_m).rem_euclid(length);
+        if d < 1.0 {
+            return None;
+        }
+        d
+    } else if target <= sign.distance_m {
+        return None;
+    } else {
+        target - sign.distance_m
+    };
+    let dist_str = format_sign_distance_m(delta);
+    Some(assemble_sign_copy(
+        &sign.title,
+        sign.subtitle.as_deref(),
+        &dist_str,
+    ))
+}
+
+fn format_sign_distance_m(delta: f64) -> String {
+    if delta < 1000.0 {
+        let rounded = ((delta / 10.0).round() * 10.0).max(10.0);
+        format!("{rounded:.0} M")
+    } else {
+        format!("{:.1} KM", delta / 1000.0)
+    }
+}
+
+fn assemble_sign_copy(
+    title: &str,
+    subtitle: Option<&str>,
+    dist_str: &str,
+) -> (String, Option<String>) {
+    match subtitle {
+        None => (title.to_owned(), Some(dist_str.to_owned())),
+        Some(sub) if sub.contains("{dist}") => {
+            (title.to_owned(), Some(sub.replace("{dist}", dist_str)))
+        }
+        Some(sub) => (title.to_owned(), Some(format!("{dist_str} · {sub}"))),
+    }
+}
+
 impl std::str::FromStr for Course {
     type Err = CourseError;
 

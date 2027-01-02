@@ -4,7 +4,7 @@
 > (`pp-atmosphere`), **N2** (closed streaming for every closed course), and **N4**
 > (generator card; route packs own authored picker cards) have landed. Landmark
 > kits are kit-only; `pp-view` no longer re-exports ground or scatter. World
-> shaders live under `pp-godot/src/world/shaders/` with `include_str!`. File
+> shaders live under `godot/shaders/` and load with `include_str!`. File
 > splits **N8–N11** have landed. **N6** (jungle kit) has landed. Open world
 > work is **N3**, **N5**, and **N7** finishing. See Section 14. Landed slices keep
 > their X / L / W / C labels in history tables; use the slice map when translating
@@ -12,7 +12,8 @@
 > [jungle-kit.md](courses/jungle-kit.md). Shipped routes, v1 `pp_routegen::generate`
 > fingerprints, and `chunk_seed` stay locked.
 
-This document is the world-stack map, the change-isolation rules, and the
+For a short overview of the current pipeline, see
+[world-pipeline.md](world-pipeline.md). This document is the world-stack map, the change-isolation rules, and the
 closeout plan. Course-pack registration stays in
 [course-isolation.md](course-isolation.md). Agent file locks for that
 migration stay in [course-isolation-agents.md](course-isolation-agents.md).
@@ -298,7 +299,7 @@ crates/pp-godot/src/world/
 ```
 
 Godot draws kit props and runs kit ops. It does not invent village
-layouts. World shader sources live in `world/shaders/*.gdshader`; painters
+layouts. World shader sources live in `godot/shaders/*.gdshader`; painters
 load them with `include_str!` (terrain, river water, road and trail
 variants, atmosphere family, volcano plume). Rider shaders in `rider.rs`
 are outside this world slice.
@@ -306,7 +307,7 @@ are outside this world slice.
 ### 5.10 `pp-course`
 
 `parse.rs` owns `route.json` parse and validation. `course.rs` owns
-[`Course`](crates/pp-course/src/course.rs) queries and reverse.
+[`Course`](../crates/pp-course/src/course.rs) queries and reverse.
 `builtin.rs` embeds shipped routes with `include_str!` and the built-in
 constructors.
 
@@ -316,7 +317,7 @@ constructors.
 
 ### A. `route.json`
 
-Course topology and narrative: segments, grade, theme stem, mood, bots,
+Course topology and narrative: segments, centreline, theme stem, mood, bots,
 hydrology, crossings, surfaces, galleries, branch roads, zones, pinned
 landmark ids, named segments. A course that reuses existing kit ids edits
 only the pack.
@@ -361,19 +362,21 @@ These lessons from [course-lessons.md](course-lessons.md) and
 | **Furniture restraint** | Most zones use `"furniture": "none"`. Snow furniture stays above `snow_full_m`. | `route.json`, `pp-world-mesh` |
 | **Climate and clearance** | Crowds, weather, and audio follow theme climate. Covered spans keep camera headroom. | theme JSON, `pp-place`, lint, `pp-view` camera |
 | **Horizon framing** | Horizon rings stay outside the course radius. Hero peak follows `horizon_bearing_rad`. | `route.json`, theme `horizon`, `pp-world-mesh`, `pp-place` |
-| **Startup budget** | Keep height O(1), cap auto landmarks, cache glTF, keep ground crates optimized in dev, keep smoke under `30000 ms`. | `pp-ground`, `pp-world-mesh`, `pp-place`, Catalog |
+| **Startup budget** | Keep height O(1), cap auto landmarks, cache glTF, keep ground crates optimized in dev, keep smoke under `20000 ms`. | `pp-ground`, `pp-world-mesh`, `pp-place`, Catalog |
 | **Change isolation** | Stay inside the Section 4.3 budget. | every slice |
 
 ---
 
 ## 8. Model kit and biome kit rules
 
-Art direction and Blender contracts stay unchanged. Only
-`gemini-4-neon-high` authors meshes, Blender scripts, textures, shaders,
-and shot judgement. Coding workers wire manifest rows, theme JSON, and
-kit JSON after the mesh exists.
+Art direction and Blender contracts stay unchanged. `grok-5-beta-high`
+authors meshes, Blender scripts, textures, shaders, and shot judgement,
+including rider, human, and crowd scripts (`pp_riders.py`, `pp_people_base.py`,
+`pp_fans_base.py`, `pp_rider_*`, `pp_bike_*`, `pp_fan_*`). Coding workers wire
+manifest rows, theme JSON, and kit JSON after the mesh exists.
 
-A new mesh lands in this order, one model and one pass per worker:
+A new mesh, or a family of related meshes, lands in this order. Show the
+user the preview before going further:
 
 1. Blender script and preview
 2. glTF plus licence files if the pack is new
@@ -396,7 +399,7 @@ passes remain. Detail is in
 **Finish jungle climate, no new meshes.** Edit `jungle.json` (`climate`,
 `ground_style`, `horizon`, `audio`, `landmarks`). No Rust match arms.
 
-**Add a coastal dock tree.** Mesh (Gemini), manifest row, theme
+**Add a coastal dock tree.** Mesh (Grok 5), manifest row, theme
 `water.dock_tree_id`. The dock kit op already reads that field.
 
 **Add `ruin_arch` as a pinned landmark.** Add `godot/kits/ruin_arch.json`
@@ -448,8 +451,7 @@ Close these using owner decisions in Section 13 and open slices **N3–N7**
 
 Each slice owns one concern and leaves the workspace green. One worker
 per slice. Visual, shader-look, mesh, and course-layout slices go to
-`gemini-4-neon-high`. Mechanical Rust, JSON, and docs go to a coding
-worker. Two workers never edit the same path in the same wave.
+`grok-5-beta-high`. Mechanical Rust, JSON, and docs go to a coding worker. Two workers never edit the same path in the same wave.
 
 ### 11.1 Extraction — landed
 
@@ -496,8 +498,8 @@ world feature work lives in Sections 10 and 11.5.
 | --- | --- | --- | --- | --- |
 | **N3. Background endless Field** | Move endless `Field` rebuild off the ride thread. Endless carries picker theme and a horizon/backdrop. | `course_sel.rs`, `pp-ground`, Godot `stream.rs` | Coding | W2 landed |
 | **N5. Endless landmarks and cues** | Windowed landmarks and climb cues; solitary (no bots or segments). | `pp-place`, Godot `stream.rs`, `pp-session` | Coding | **N3** |
-| **N6. Jungle kit spin-off** | Theme, manifests, kits, canopy shader, dock pair, and jungle-theme verify shots. | `tools/models/`, `godot/assets/manifests/`, `jungle.json`, `godot/kits/` | Gemini for meshes; coding for JSON | **Done** |
-| **N7. Next flagship course** | New loop that varies two structural axes. Welcome to the Jungle first pass landed; finishing remains. | `courses/<id>/`, `godot/routes/<id>/`, docs | Gemini for layout; coding for wiring | **N6** if jungle |
+| **N6. Jungle kit spin-off** | Theme, manifests, kits, canopy shader, dock pair, and jungle-theme verify shots. | `tools/models/`, `godot/assets/manifests/`, `jungle.json`, `godot/kits/` | Visual worker for meshes; coding for JSON | **Done** |
+| **N7. Next flagship course** | New loop that varies two structural axes. Welcome to the Jungle first pass landed; finishing remains. | `courses/<id>/`, `godot/routes/<id>/`, docs | Grok 5 for layout; coding for wiring | **N6** if jungle |
 | **N9. Split `bake.rs`** | `prepare_*` stays the bake entry; recipes live in sibling modules. | `pp-world-mesh` | Coding | **Done** |
 | **N10. Split `game.rs`** | One `Game` node; jobs live under `crates/pp-godot/src/game/`. | `pp-godot` | Coding | **Done** |
 | **N11. Split `session.rs`** | `Session::tick` stays the frame API; method groups live in sibling modules. | `pp-session` | Coding | **Done** |
@@ -517,7 +519,7 @@ start **N7** until the biome kit it uses exists.
 Paste-ready closeout briefs belong in this section. A coordinator copies
 one row into a worker prompt with the exclusive file list and the verify
 commands: `./x typecheck`, `./x lint`, crate tests, `./x smoke`. Visual
-slices also run `./x shots`; Gemini inspects the PNGs.
+slices also run `./x shots`; Grok 5 inspects the PNGs.
 
 ---
 
@@ -691,11 +693,11 @@ shots passed. Welcome to the Jungle is the **N7** first-pass loop on
 
 | Option | What ships next | Tradeoff |
 | --- | --- | --- |
-| **A. Finish jungle** | Canopy clumps, mossy rib, jungle horizon, kits, audio, ground style, then a jungle course. | Completes a biome already in the tree. Needs Gemini meshes, one model and one pass per worker. |
+| **A. Finish jungle** | Canopy clumps, mossy rib, jungle horizon, kits, audio, ground style, then a jungle course. | Completes a biome already in the tree. Needs Grok 5 meshes. |
 | **B. Start a new biome** | Coastal, snow town, or similar. | Jungle stays a half theme. Two unfinished biomes. |
 | **C. Author a new flagship on an existing biome** | New loop on alpine, desert, or farmland. | Faster course work. Jungle stays unfinished. |
 
-**Decision: A, as a spin-off.** Finish jungle. Gemini still has to author
+**Decision: A, as a spin-off.** Finish jungle. Grok 5 still has to author
 the missing models. That work leaves this world-isolation track: a
 separate master agent and sub-agents own [jungle-kit.md](courses/jungle-kit.md).
 This track does not start **N6** meshes.

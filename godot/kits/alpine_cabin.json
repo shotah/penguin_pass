@@ -1,0 +1,19 @@
+{
+  "id": "alpine_cabin",
+  "clearance_m": 5.5,
+  "pad_radius_m": 13.0,
+  "aliases": [],
+  "props": [
+    { "name": "LogCabin", "id": "pp_log_cabin", "x": 0.0, "y": 0.0, "z": 2.2, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "CabinSnowman", "id": "pp_snowman", "x": -5.6, "y": 0.0, "z": -1.8, "yaw": 2.85, "scale": 1.05 },
+    { "name": "CabinBench", "id": "pp_ski_rack_bench", "x": 5.4, "y": 0.0, "z": -1.4, "yaw": -0.25, "scale": 1.0 },
+    { "name": "PineL", "id": "pp_pine_1", "x": -7.8, "y": 0.0, "z": 4.2, "yaw": 0.4, "scale": 0.96 },
+    { "name": "PineR", "id": "pp_pine_5", "x": 8.0, "y": 0.0, "z": 4.8, "yaw": 1.2, "scale": 0.92 },
+    { "name": "BoulderR", "id": "pp_rock_cluster_granite", "x": 6.8, "y": 0.0, "z": -4.2, "yaw": 0.65, "scale": 0.95 },
+    { "name": "SnowFence0", "id": "pp_snow_fence", "x": -4.5, "y": 0.0, "z": 8.8, "yaw": -1.5707964, "scale": 1.0 },
+    { "name": "SnowFence1", "id": "pp_snow_fence", "x": 4.5, "y": 0.0, "z": 8.8, "yaw": -1.5707964, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "CabinPullout", "cobble": false, "width_m": 4.0, "x": 0.0, "y": 0.0, "z": -4.5, "dir_x": 0.0, "dir_z": -1.0 }
+  ]
+}

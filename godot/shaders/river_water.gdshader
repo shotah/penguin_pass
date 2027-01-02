@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, blend_mix, depth_draw_opaque, cull_disabled;
 
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
-uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear;
 uniform vec3 center_color : source_color = vec3(0.192, 0.463, 0.533);
 uniform vec3 bank_color : source_color = vec3(0.282, 0.557, 0.588);
 uniform vec3 foam_color : source_color = vec3(0.90, 0.96, 0.99);
@@ -58,8 +58,10 @@ float ripple_height(vec2 xz, float t, float med_w, float micro_w) {
 	float h = vnoise(p0 + vec2(t * 0.24, -t * 0.32)) * 0.56;
 
 	// Intersecting medium wavelets for lively moving water facets.
-	vec2 p1 = vec2(xz.x * 0.52 - xz.y * 0.36, xz.x * 0.36 + xz.y * 0.52);
-	h += vnoise(p1 + vec2(-t * 0.44, t * 0.36) + vec2(13.7, 7.3)) * 0.30 * med_w;
+	if (med_w > 0.01) {
+		vec2 p1 = vec2(xz.x * 0.52 - xz.y * 0.36, xz.x * 0.36 + xz.y * 0.52);
+		h += vnoise(p1 + vec2(-t * 0.44, t * 0.36) + vec2(13.7, 7.3)) * 0.30 * med_w;
+	}
 
 	// Fine close-range chop faded out before 100 m so distant lakes never boil.
 	if (micro_w > 0.01) {
@@ -75,30 +77,39 @@ void vertex() {
 }
 
 void fragment() {
-	// Reconstruct opaque riverbed world Y from Mobile DEPTH so shallow bands,
-	// calm refraction, and shoreline foam hug the carved earth cut.
-	float raw_water_depth = reconstruct_water_depth(
-		SCREEN_UV, world_pos.y, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX
-	);
-	float water_depth = clamp(raw_water_depth, 0.0, 20.0);
-
 	float dist = length(VERTEX);
 	float near_fade = 1.0 - smoothstep(130.0, 420.0, dist);
 	float med_ripple_w = 1.0 - smoothstep(75.0, 230.0, dist);
 	float micro_ripple_w = 1.0 - smoothstep(24.0, 92.0, dist);
 	float refract_fade = 1.0 - smoothstep(55.0, 155.0, dist);
 
+	// Reconstruct opaque riverbed world Y from DEPTH inside mid-range so shallow bands,
+	// calm refraction, and shoreline foam hug the carved earth cut; skip matrix depth
+	// reconstruction on far open water where depth is sub-pixel.
+	float water_depth = 8.0;
+	if (dist < 900.0) {
+		float raw_water_depth = reconstruct_water_depth(
+			SCREEN_UV, world_pos.y, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX
+		);
+		water_depth = clamp(raw_water_depth, 0.0, 20.0);
+	}
+
 	// Procedural animated ripple normal in tangent space (T = +X, B = -Z, N = +Y).
-	float eps = 0.16;
-	float h0 = ripple_height(world_pos.xz, TIME, med_ripple_w, micro_ripple_w);
-	float hx = ripple_height(world_pos.xz + vec2(eps, 0.0), TIME, med_ripple_w, micro_ripple_w);
-	float hz = ripple_height(world_pos.xz + vec2(0.0, eps), TIME, med_ripple_w, micro_ripple_w);
-	float slope_scale = mix(0.24, 0.84, med_ripple_w);
-	float dhdx = (hx - h0) / eps * slope_scale;
-	float dhdz = (hz - h0) / eps * slope_scale;
-	vec3 tangent_n = normalize(vec3(-dhdx, dhdz, 1.0));
+	float dhdx = 0.0;
+	float dhdz = 0.0;
+	vec3 tangent_n = vec3(0.0, 0.0, 1.0);
+	if (near_fade > 0.005) {
+		float eps = 0.16;
+		float h0 = ripple_height(world_pos.xz, TIME, med_ripple_w, micro_ripple_w);
+		float hx = ripple_height(world_pos.xz + vec2(eps, 0.0), TIME, med_ripple_w, micro_ripple_w);
+		float hz = ripple_height(world_pos.xz + vec2(0.0, eps), TIME, med_ripple_w, micro_ripple_w);
+		float slope_scale = mix(0.0, 0.84, near_fade * 0.30 + med_ripple_w * 0.70);
+		dhdx = (hx - h0) / eps * slope_scale;
+		dhdz = (hz - h0) / eps * slope_scale;
+		tangent_n = normalize(vec3(-dhdx, dhdz, 1.0));
+	}
 	NORMAL_MAP = tangent_n * 0.5 + 0.5;
-	NORMAL_MAP_DEPTH = mix(0.30, 0.96, near_fade);
+	NORMAL_MAP_DEPTH = mix(0.0, 0.96, near_fade);
 
 	// Depth-rich water absorption: luminous shallows deepening into rich channel water.
 	float shallow_t = exp(-water_depth * 1.25);
@@ -107,42 +118,51 @@ void fragment() {
 	body_col = mix(body_col, center_color * 0.66, deep_t * 0.72);
 
 	// Subtle downstream current streaks along UV.y, faded afar so 800p stays calm.
-	float flow_warp = vnoise(world_pos.xz * 0.18 + vec2(0.0, -TIME * 0.25)) * 1.8;
-	float flow_phase = UV.y * 0.085 - TIME * 0.46;
-	float streak_wave = sin((flow_phase + flow_warp * 0.22) * 6.2831853) * 0.5 + 0.5;
-	float streak_mask = vnoise(vec2(world_pos.x * 0.22 + world_pos.z * 0.16, UV.y * 0.04 - TIME * 0.22));
-	float streak = smoothstep(0.56, 0.94, streak_wave) * smoothstep(0.30, 0.80, streak_mask);
-	vec3 current_tint = mix(center_color, bank_color, 0.55) * 1.12;
-	body_col = mix(body_col, current_tint, streak * 0.11 * near_fade);
+	if (near_fade > 0.005) {
+		float flow_warp = vnoise(world_pos.xz * 0.18 + vec2(0.0, -TIME * 0.25)) * 1.8;
+		float flow_phase = UV.y * 0.085 - TIME * 0.46;
+		float streak_wave = sin((flow_phase + flow_warp * 0.22) * 6.2831853) * 0.5 + 0.5;
+		float streak_mask = vnoise(vec2(world_pos.x * 0.22 + world_pos.z * 0.16, UV.y * 0.04 - TIME * 0.22));
+		float streak = smoothstep(0.56, 0.94, streak_wave) * smoothstep(0.30, 0.80, streak_mask);
+		vec3 current_tint = mix(center_color, bank_color, 0.55) * 1.12;
+		body_col = mix(body_col, current_tint, streak * 0.11 * near_fade);
+	}
 
 	// Calm SCREEN_TEXTURE underwater refraction in the shallows, depth-gated so
 	// piers and banks above the water surface never ghost into the water.
-	vec2 refract_offset = vec2(-dhdx, dhdz) * 0.009 * refract_fade * smoothstep(0.02, 0.40, water_depth);
-	vec2 refract_uv = clamp(SCREEN_UV + refract_offset, vec2(0.002), vec2(0.998));
-	float refract_depth = reconstruct_water_depth(
-		refract_uv, world_pos.y, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX
-	);
-	vec2 sample_uv = refract_depth > 0.02 ? refract_uv : SCREEN_UV;
-	float effective_depth = refract_depth > 0.02 ? clamp(refract_depth, 0.0, 20.0) : water_depth;
-	vec3 bed_col = texture(screen_texture, sample_uv).rgb;
+	float transmittance = 0.0;
+	vec3 transmitted_bed = vec3(0.0);
+	if (refract_fade > 0.005 && water_depth < 3.5) {
+		vec2 refract_offset = vec2(-dhdx, dhdz) * 0.009 * refract_fade * smoothstep(0.02, 0.40, water_depth);
+		vec2 refract_uv = clamp(SCREEN_UV + refract_offset, vec2(0.002), vec2(0.998));
+		float refract_depth = reconstruct_water_depth(
+			refract_uv, world_pos.y, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX
+		);
+		vec2 sample_uv = refract_depth > 0.02 ? refract_uv : SCREEN_UV;
+		float effective_depth = refract_depth > 0.02 ? clamp(refract_depth, 0.0, 20.0) : water_depth;
+		vec3 bed_col = texture(screen_texture, sample_uv).rgb;
 
-	// Damp darkened shoreline transition right where earth meets water, fading cleanly
-	// into opaque deep water by ~1.5 m depth.
-	float wet_darken = mix(0.56, 0.86, smoothstep(0.0, 0.26, effective_depth));
-	float transmittance = exp(-effective_depth * 1.65) * refract_fade * smoothstep(0.0, 0.02, effective_depth);
-	vec3 shallow_filter = clamp(mix(vec3(0.82, 0.92, 0.94), bank_color * 1.55, 0.42), vec3(0.0), vec3(0.95));
-	vec3 transmitted_bed = bed_col * wet_darken * shallow_filter * transmittance;
+		// Damp darkened shoreline transition right where earth meets water, fading cleanly
+		// into opaque deep water by ~1.5 m depth.
+		float wet_darken = mix(0.56, 0.86, smoothstep(0.0, 0.26, effective_depth));
+		transmittance = exp(-effective_depth * 1.65) * refract_fade * smoothstep(0.0, 0.02, effective_depth);
+		vec3 shallow_filter = clamp(mix(vec3(0.82, 0.92, 0.94), bank_color * 1.55, 0.42), vec3(0.0), vec3(0.95));
+		transmitted_bed = bed_col * wet_darken * shallow_filter * transmittance;
+	}
 
 	// Crisp organic shoreline foam hugging cut banks, rocks, and bridge piers
 	// without washing out narrow mountain creeks.
-	float foam_noise = vnoise(vec2(world_pos.x * 0.54 + world_pos.z * 0.38, UV.y * 0.20 - TIME * 0.55));
-	float shore_pulse = 0.038 * sin(UV.y * 0.40 - TIME * 1.35 + foam_noise * 4.5);
-	float primary_foam = (1.0 - smoothstep(0.015, 0.21 + shore_pulse, water_depth))
-		* smoothstep(0.28, 0.74, foam_noise);
-	float outer_ring = smoothstep(0.17, 0.25, water_depth)
-		* (1.0 - smoothstep(0.25, 0.36 + shore_pulse, water_depth))
-		* smoothstep(0.46, 0.84, foam_noise) * 0.24;
-	float foam_mask = clamp((primary_foam * 0.64 + outer_ring) * near_fade, 0.0, 0.76);
+	float foam_mask = 0.0;
+	if (near_fade > 0.005 && water_depth < 0.45) {
+		float foam_noise = vnoise(vec2(world_pos.x * 0.54 + world_pos.z * 0.38, UV.y * 0.20 - TIME * 0.55));
+		float shore_pulse = 0.038 * sin(UV.y * 0.40 - TIME * 1.35 + foam_noise * 4.5);
+		float primary_foam = (1.0 - smoothstep(0.015, 0.21 + shore_pulse, water_depth))
+			* smoothstep(0.28, 0.74, foam_noise);
+		float outer_ring = smoothstep(0.17, 0.25, water_depth)
+			* (1.0 - smoothstep(0.25, 0.36 + shore_pulse, water_depth))
+			* smoothstep(0.46, 0.84, foam_noise) * 0.24;
+		foam_mask = clamp((primary_foam * 0.64 + outer_ring) * near_fade, 0.0, 0.76);
+	}
 
 	// Subtle grazing sky tint harmonized with Godot Mobile's ReflectionSource::SKY
 	// so distant lakes keep rich dark-teal vs sky contrast without milky washout.

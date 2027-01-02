@@ -3,13 +3,16 @@
 //! A theme that fails to parse or fails the checks is rejected. The game then
 //! uses [`Theme::builtin`] and keeps running.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Nothing is scattered inside this distance from the centreline.
 pub const ROAD_KEEP_OUT_M: f32 = 3.8;
 
 /// Default start/finish arch asset id when a theme omits `start_arch_id`.
 pub const DEFAULT_START_ARCH_ID: &str = "pp_start_arch";
+
+/// Default roadside sign material style when a theme omits `sign_style`.
+pub const DEFAULT_SIGN_STYLE: &str = "wood";
 
 /// Minimum road wear / sun-baking level (freshly laid blacktop).
 pub const MIN_ROAD_WEAR: u8 = 1;
@@ -73,6 +76,8 @@ pub struct Theme {
     pub atmosphere: AtmosphereLook,
     /// Start/finish arch asset id. Defaults to `"pp_start_arch"`.
     pub start_arch_id: String,
+    /// Roadside sign material style. Defaults to `"wood"`.
+    pub sign_style: String,
     /// Auto-placement table from the theme JSON `landmarks` array.
     pub landmarks: Vec<ThemeLandmark>,
 }
@@ -228,6 +233,109 @@ pub struct Water {
     pub shore_reed_id: String,
 }
 
+/// One altitude window and its ride-music palette spec.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MusicAltitudeBand {
+    /// Inclusive lower bound in metres; `None` means unbounded below.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_m: Option<f32>,
+    /// Exclusive upper bound in metres; `None` means unbounded above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_m: Option<f32>,
+    /// Music palette spec (`silent`, a legacy course mood, or comma-separated granular moods).
+    pub music: String,
+}
+
+const GRANULAR_MOODS: &[&str] = &[
+    "still", "village", "bright", "whimsy", "cruise", "drive", "heroic", "chase", "void",
+];
+
+const LEGACY_COURSE_MOODS: &[&str] = &["solitary", "cruising", "energetic"];
+
+const TRACK_SPEC_PREFIX: &str = "track:";
+
+fn is_valid_track_music_spec(trimmed: &str) -> bool {
+    if trimmed.len() < TRACK_SPEC_PREFIX.len() {
+        return false;
+    }
+    if !trimmed
+        .as_bytes()
+        .get(..TRACK_SPEC_PREFIX.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(TRACK_SPEC_PREFIX.as_bytes()))
+    {
+        return false;
+    }
+    let filename = trimmed[TRACK_SPEC_PREFIX.len()..].trim();
+    if filename.is_empty()
+        || filename.contains('/')
+        || filename.contains('\\')
+        || filename.contains("..")
+    {
+        return false;
+    }
+    let lower_name = filename.to_ascii_lowercase();
+    let allowed_ext = [".mp3", ".ogg", ".wav"];
+    if !allowed_ext.iter().any(|ext| lower_name.ends_with(ext)) {
+        return false;
+    }
+    let ext_len = 4;
+    let stem = &filename[..filename.len() - ext_len];
+    !stem.is_empty()
+}
+
+/// `true` when `spec` is a valid theme music palette string.
+pub fn is_valid_music_spec(spec: &str) -> bool {
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    if !trimmed.contains(',') {
+        let token = trimmed.to_ascii_lowercase();
+        return token == "silent"
+            || LEGACY_COURSE_MOODS.contains(&token.as_str())
+            || GRANULAR_MOODS.contains(&token.as_str())
+            || is_valid_track_music_spec(trimmed);
+    }
+    let tokens: Vec<&str> = trimmed.split(',').map(str::trim).collect();
+    if tokens.is_empty() || tokens.iter().any(|token| token.is_empty()) {
+        return false;
+    }
+    tokens.iter().all(|token| {
+        let lower = token.to_ascii_lowercase();
+        GRANULAR_MOODS.contains(&lower.as_str())
+    })
+}
+
+/// Reject non-finite bounds, inverted windows, and invalid music specs.
+pub fn validate_music_altitude_bands(bands: &[MusicAltitudeBand]) -> Result<(), String> {
+    for (index, band) in bands.iter().enumerate() {
+        if let Some(min) = band.min_m
+            && !min.is_finite()
+        {
+            return Err(format!("audio.music_altitude[{index}] min_m is not finite"));
+        }
+        if let Some(max) = band.max_m
+            && !max.is_finite()
+        {
+            return Err(format!("audio.music_altitude[{index}] max_m is not finite"));
+        }
+        if let (Some(min), Some(max)) = (band.min_m, band.max_m)
+            && min >= max
+        {
+            return Err(format!(
+                "audio.music_altitude[{index}] min_m must be less than max_m"
+            ));
+        }
+        if !is_valid_music_spec(&band.music) {
+            return Err(format!(
+                "audio.music_altitude[{index}] music spec is invalid"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Ambience bed and loop ids.
 #[derive(Clone, Debug)]
 pub struct Audio {
@@ -237,6 +345,8 @@ pub struct Audio {
     pub wind_loop: String,
     /// Birds or insects loop id.
     pub extra_loop: String,
+    /// Altitude bands that pick ride-music palette specs.
+    pub music_altitude: Vec<MusicAltitudeBand>,
 }
 
 /// Course-linter caps that belong to the biome.
@@ -330,6 +440,8 @@ struct ThemeFile {
     #[serde(default)]
     start_arch_id: Option<String>,
     #[serde(default)]
+    sign_style: Option<String>,
+    #[serde(default)]
     landmarks: Vec<LandmarkFile>,
 }
 
@@ -385,6 +497,8 @@ struct AudioFile {
     wind_loop: Option<String>,
     #[serde(default)]
     extra_loop: Option<String>,
+    #[serde(default)]
+    music_altitude: Option<Vec<MusicAltitudeBand>>,
 }
 
 #[derive(Deserialize, Default)]
@@ -518,6 +632,10 @@ struct ReliefFile {
     terrace_m: Option<f32>,
     #[serde(default)]
     side_m: Option<f32>,
+    #[serde(default)]
+    valley_floor_m: Option<f32>,
+    #[serde(default)]
+    foothill_rise_m: Option<f32>,
 }
 
 impl Theme {
@@ -617,6 +735,11 @@ impl Theme {
                     .side_m
                     .unwrap_or(defaults.side_m)
                     .clamp(0.0, 80.0),
+                valley_floor_m: file_relief.valley_floor_m.filter(|v| v.is_finite()),
+                foothill_rise_m: file_relief
+                    .foothill_rise_m
+                    .unwrap_or(defaults.foothill_rise_m)
+                    .max(20.0),
             },
             label: file.label.unwrap_or(name_defaults.label),
             climate: resolve_climate(file.climate, &name_defaults.climate),
@@ -639,6 +762,11 @@ impl Theme {
                 .map(|id| id.trim().to_string())
                 .filter(|id| !id.is_empty())
                 .unwrap_or_else(|| DEFAULT_START_ARCH_ID.to_string()),
+            sign_style: file
+                .sign_style
+                .map(|style| style.trim().to_string())
+                .filter(|style| !style.is_empty())
+                .unwrap_or_else(|| DEFAULT_SIGN_STYLE.to_string()),
             landmarks: file
                 .landmarks
                 .into_iter()
@@ -662,6 +790,16 @@ impl Theme {
             DEFAULT_START_ARCH_ID
         } else {
             id
+        }
+    }
+
+    /// Roadside sign material style, falling back to `"wood"` when empty.
+    pub fn sign_style(&self) -> &str {
+        let style = self.sign_style.trim();
+        if style.is_empty() {
+            DEFAULT_SIGN_STYLE
+        } else {
+            style
         }
     }
 
@@ -705,12 +843,14 @@ impl NameDefaults {
                 ambience: "desert".to_string(),
                 wind_loop: "desert-wind".to_string(),
                 extra_loop: "desert-insects".to_string(),
+                music_altitude: Vec::new(),
             }
         } else {
             Audio {
                 ambience: "alpine".to_string(),
                 wind_loop: "alpine-breeze".to_string(),
                 extra_loop: "alpine-birds".to_string(),
+                music_altitude: Vec::new(),
             }
         };
         match name {
@@ -942,6 +1082,35 @@ fn resolve_water(file: Option<WaterFile>, defaults: Water) -> Water {
     }
 }
 
+fn normalize_music_spec(spec: &str) -> String {
+    let trimmed = spec.trim();
+    if !trimmed.contains(',') {
+        return trimmed.to_ascii_lowercase();
+    }
+    trimmed
+        .split(',')
+        .map(|token| token.trim().to_ascii_lowercase())
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn resolve_music_altitude_bands(
+    file: Option<Vec<MusicAltitudeBand>>,
+    defaults: &[MusicAltitudeBand],
+) -> Vec<MusicAltitudeBand> {
+    let Some(bands) = file else {
+        return defaults.to_vec();
+    };
+    bands
+        .into_iter()
+        .map(|band| MusicAltitudeBand {
+            min_m: band.min_m,
+            max_m: band.max_m,
+            music: normalize_music_spec(&band.music),
+        })
+        .collect()
+}
+
 fn resolve_audio(file: Option<AudioFile>, defaults: Audio) -> Audio {
     let Some(file) = file else {
         return defaults;
@@ -950,6 +1119,7 @@ fn resolve_audio(file: Option<AudioFile>, defaults: Audio) -> Audio {
         ambience: file.ambience.unwrap_or(defaults.ambience),
         wind_loop: file.wind_loop.unwrap_or(defaults.wind_loop),
         extra_loop: file.extra_loop.unwrap_or(defaults.extra_loop),
+        music_altitude: resolve_music_altitude_bands(file.music_altitude, &defaults.music_altitude),
     }
 }
 
@@ -1026,6 +1196,11 @@ fn validate(file: &ThemeFile) -> Result<(), String> {
         return Err(format!(
             "road_wear must be between {MIN_ROAD_WEAR} and {MAX_ROAD_WEAR}"
         ));
+    }
+    if let Some(audio) = &file.audio
+        && let Some(bands) = &audio.music_altitude
+    {
+        validate_music_altitude_bands(bands)?;
     }
     Ok(())
 }

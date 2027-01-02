@@ -19,17 +19,22 @@ checked with `lefthook validate`.
 
 ## What pre-commit runs
 
-`pre-commit` sets `parallel: true`. Jobs with a `glob` are skipped when
+`pre-commit` sets `piped: true`. Jobs with a `glob` are skipped when
 no staged file matches, so a docs-only commit does not start the toolbox.
+fmt and whitespace rewrite staged files, so they run first. clippy
+compiles after that. workflows does not touch the tree and overlaps
+clippy.
 
 | Job | Runs when | Command |
 | --- | --- | --- |
-| fmt | A Rust or Cargo file is staged (`*.rs`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, rustfmt/clippy config, `.cargo/config`) | `./x fmt` |
-| clippy | The same Rust or Cargo files | `./x clippy` |
-| workflows | A file under `.github/**/*.yml` or `.github/**/*.yaml` is staged | actionlint 1.7.12 via podman |
+| fmt | A Rust or Cargo file is staged (`*.rs`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, rustfmt/clippy config, `.cargo/config`) | `python3 tools/fix-staged-fmt.py` |
 | whitespace | Every commit | `python3 tools/fix-staged-whitespace.py` |
+| clippy | The same Rust or Cargo files as fmt | `./x clippy` |
+| workflows | A file under `.github/**/*.yml` or `.github/**/*.yaml` is staged | actionlint 1.7.12 via podman |
 
-`./x fmt` is `cargo fmt --all --check`. `./x clippy` is `cargo clippy --workspace --all-targets -- -D warnings`. rustfmt does not take cargo's build lock, so the two jobs overlap. `./x lint` still runs both, one after the other, for a single local command. The workflow and whitespace jobs do not use `target/`.
+`./x fmt` is `cargo fmt --all --check`. `./x fmt fix` is `cargo fmt --all` and rewrites files. `./x clippy` is `cargo clippy --workspace --all-targets -- -D warnings`. `./x lint` still runs fmt check and clippy, one after the other, for a single local command. The workflow and whitespace jobs do not use `target/`.
+
+The fmt job rewrites staged `.rs` files with rustfmt, updates the index, then runs `./x fmt`. A partial commit keeps unstaged hunks out of the index. The check still fails when a file that is not staged is unformatted.
 
 The whitespace job rewrites staged text to drop trailing whitespace and an extra blank line at EOF, skips binary files such as glTF `.bin` mesh buffers, updates the index, then runs `git diff --cached --check` on the staged text paths only. That check still fails the commit when a conflict marker remains.
 
@@ -75,7 +80,7 @@ Five jobs run in parallel on `ubuntu-latest`: `lint` (**Rust lint (fmt & clippy)
 
 The workflow sets `build-warnings` to an empty string. The action's default is `deny`, and `./x typecheck`, `./x test-unit`, and `./x test-integration` do not pass that flag. Clippy still runs with `-D warnings`. The action also sets `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` so the cache stays small.
 
-The **Godot headless smoke test** job (`smoke`) runs `./x build`, reads the engine pin from `tools/godot-version`, then downloads the official Godot Linux x86_64 binary for that version. It checks the zip against `SHA512-SUMS.txt` from that same release and keeps the download in the Actions cache (`actions/cache@v6`). It then runs `GODOT=<that binary> ./x smoke`, which looks for `PENGUIN_PASS_SMOKE_OK`. `godot/tests/smoke.gd` allows `30000 ms` for `Game::_ready`. Export workflows use the same pin for cache paths and run `./x fetch` via `.github/actions/godot-export`.
+The **Godot headless smoke test** job (`smoke`) runs `./x build`, reads the engine pin from `tools/godot-version`, then downloads the official Godot Linux x86_64 binary for that version. It checks the zip against `SHA512-SUMS.txt` from that same release and keeps the download in the Actions cache (`actions/cache@v6`). It then runs `GODOT=<that binary> ./x smoke`, which looks for `PENGUIN_PASS_SMOKE_OK`. `godot/tests/smoke.gd` allows `20000 ms` for `Game::_ready`. Export workflows use the same pin for cache paths and run `./x fetch` via `.github/actions/godot-export`.
 
 ## How local and CI commands map
 
@@ -101,6 +106,8 @@ On this machine, leave `PP_NATIVE` unset. `./x` then uses the `penguin-pass-tool
 | `gravel-title.png` | Title screen after async load of Rolling gravel 10 km |
 | `gravel-ride.png` | Same gravel course in ride at 200 m |
 | `desert-ride.png` | Redrock Caldera at 2200 m |
+
+`tools/perf-bench.sh` benchmarks course load and frame time at tour stops with vsync off; see [performance-decisions.md §9](performance-decisions.md#9-measuring-and-reviewing). Save its logs under `target/traces/perf/`.
 
 The command fails if Godot does not print `PENGUIN_PASS_SET_DONE` or any PNG is missing or empty. Flatpak Godot may exit with status 139 during Vulkan shutdown after the set completes; `./x shots` treats that as success when the marker and files are present.
 

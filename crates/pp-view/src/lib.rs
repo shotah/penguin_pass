@@ -29,5 +29,6 @@ pub mod qr;
 pub mod rides;
 pub mod shell;
 pub mod sound;
+pub mod stepper_pointer;
 pub mod together;
 pub mod voice;

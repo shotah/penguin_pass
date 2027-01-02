@@ -1,0 +1,14 @@
+{
+  "id": "alpine_bothy",
+  "pad_radius_m": 10.0,
+  "aliases": [],
+  "props": [
+    { "name": "Bothy", "id": "pp_turf_bothy", "x": 0.0, "y": 0.0, "z": 1.2, "yaw": 0.12, "scale": 1.0 },
+    { "name": "SkiBench", "id": "pp_ski_rack_bench", "x": -6.0, "y": 0.0, "z": -1.8, "yaw": 0.25, "scale": 1.0 },
+    { "name": "BoulderR", "id": "pp_rock_cluster_granite", "x": 6.8, "y": 0.0, "z": 2.4, "yaw": 0.8, "scale": 1.1 },
+    { "name": "FlagPine", "id": "pp_pine_6", "x": -7.5, "y": 0.0, "z": 5.2, "yaw": 0.44, "scale": 0.92 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "BothyPullout", "cobble": false, "width_m": 3.8, "x": 0.0, "y": 0.0, "z": -4.0, "dir_x": 0.0, "dir_z": -1.0 }
+  ]
+}

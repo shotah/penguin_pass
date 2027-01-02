@@ -110,33 +110,60 @@ uniform float haze_end = 5600.0;
 uniform float snow_cover = 0.0;
 
 void fragment() {
-    float macro_broad = noise(world_pos.xz * 0.009);
-    float macro_mid = noise(world_pos.xz * 0.036 + vec2(17.3, 9.1));
-    float patch_t = macro_broad * 0.55 + macro_mid * 0.45;
+    float dist = length(VERTEX);
+    float far_t = smoothstep(haze_start, haze_end, dist);
     float n_len = length(world_normal);
     vec3 wn_dir = n_len > 0.0001 ? (world_normal / n_len) : vec3(0.0, 1.0, 0.0);
     float ny = clamp(wn_dir.y, -1.0, 1.0);
     float steep = clamp(1.0 - ny, 0.0, 1.0);
-    float dist = length(VERTEX);
-    float near_detail = 1.0 - smoothstep(18.0, 110.0, dist);
-    float mid_detail = 1.0 - smoothstep(60.0, 280.0, dist);
-    float conc = clamp(v_concavity, -1.0, 1.0);
-    vec3 n_pert = vec3(0.0);
 
     // MSAA evaluates varyings at the pixel center, which can extrapolate COLOR
     // outside [0, 1] on grazing sub-pixel triangles; clamp before splatting.
     vec4 w = clamp(COLOR, vec4(0.0), vec4(1.0));
     float w_sum = max(w.r + w.g + w.b + w.a, 0.001);
     vec4 wn = clamp(w / w_sum, vec4(0.0), vec4(1.0));
+    float tex_t = clamp(textured, 0.0, 1.0);
+    float snow_mask = clamp(wn.a * tex_t, 0.0, 1.0) * (1.0 - jungle_mode) * (1.0 - volcanic_mode) * (1.0 - coast_mode) * (1.0 - gorge_mode) * (1.0 - vineyard_mode) * (1.0 - salt_mode) * (1.0 - harbour_mode);
+    float effective_snow_mask = 0.0;
+
+    // Past haze_end ALBEDO is fully horizon_color, so skip the body and keep only
+    // the snow roughness. The cliff masks drop their edge noise here; the residual
+    // cliff normal map perturbation is too small to see at this distance.
+    if (far_t >= 1.0) {
+        ALBEDO = horizon_color;
+        if (snow_cover > 0.001) {
+            float macro_broad = noise(world_pos.xz * 0.009);
+            float macro_mid = noise(world_pos.xz * 0.036 + vec2(17.3, 9.1));
+            float patch_t = macro_broad * 0.55 + macro_mid * 0.45;
+            float weather_snow = clamp(snow_cover, 0.0, 1.0) * (1.0 - desert_mode) * (1.0 - jungle_mode) * (1.0 - volcanic_mode) * (1.0 - vineyard_mode) * (1.0 - salt_mode) * (1.0 - harbour_mode)
+                * smoothstep(0.72, 0.88, ny + (patch_t - 0.5) * 0.10);
+            snow_mask = clamp(max(snow_mask, weather_snow * 0.85), 0.0, 1.0);
+        }
+        float alpine_cliff_mask = 0.0;
+        float fjord_cliff_mask = 0.0;
+        if (desert_mode < 0.5 && farmland < 0.5 && jungle_mode < 0.5 && volcanic_mode < 0.5 && coast_mode < 0.5 && gorge_mode < 0.5 && fjord_mode < 0.5 && vineyard_mode < 0.5 && salt_mode < 0.5 && harbour_mode < 0.5 && tex_t > 0.01
+            && steep > 0.15) {
+            alpine_cliff_mask = smoothstep(0.20, 0.38, steep) * tex_t;
+        } else if (fjord_mode > 0.5 && tex_t > 0.01 && steep > 0.22) {
+            fjord_cliff_mask = smoothstep(0.28, 0.44, steep) * tex_t;
+        }
+        effective_snow_mask = snow_mask * (1.0 - max(alpine_cliff_mask, fjord_cliff_mask));
+    } else {
+    float macro_broad = noise(world_pos.xz * 0.009);
+    float macro_mid = noise(world_pos.xz * 0.036 + vec2(17.3, 9.1));
+    float patch_t = macro_broad * 0.55 + macro_mid * 0.45;
+    float near_detail = 1.0 - smoothstep(18.0, 110.0, dist);
+    float mid_detail = 1.0 - smoothstep(60.0, 280.0, dist);
+    float conc = clamp(v_concavity, -1.0, 1.0);
+    vec3 n_pert = vec3(0.0);
+
     vec3 weighted = layer_color0 * wn.r
         + layer_color1 * wn.g
         + layer_color2 * wn.b
         + layer_color3 * wn.a;
     vec3 direct = srgb_to_linear(w.rgb);
-    float tex_t = clamp(textured, 0.0, 1.0);
     vec3 base = mix(direct, weighted, tex_t);
 
-    float snow_mask = clamp(wn.a * tex_t, 0.0, 1.0) * (1.0 - jungle_mode) * (1.0 - volcanic_mode) * (1.0 - coast_mode) * (1.0 - gorge_mode) * (1.0 - vineyard_mode) * (1.0 - salt_mode) * (1.0 - harbour_mode);
     float desert_cliff_mask = 0.0;
     if (desert_mode > 0.5) {
         float strata = smoothstep(0.28, 0.72, fract(world_pos.y * 0.16 + macro_broad * 1.4));
@@ -248,17 +275,19 @@ void fragment() {
         // Distant rainforest canopy carpet past the 3D tree taper (95..230 m)
         // so far ridges read as layered tropical crowns rather than bare turf.
         float far_canopy_dist = smoothstep(95.0, 230.0, dist);
-        float canopy_slope = 1.0 - smoothstep(0.22, 0.46, steep);
-        float canopy_band = clamp(jw.r + jw.g * 0.85, 0.0, 1.0) * tex_t;
-        float crown_macro = noise(world_pos.xz * 0.022 + vec2(12.1, 27.6));
-        float crown_coarse = noise(world_pos.xz * 0.075 + vec2(4.9, 15.2));
-        float crown_fine = noise(world_pos.xz * 0.19 + vec2(33.4, 8.7));
-        float crown_mottle = smoothstep(0.24, 0.76, crown_coarse * 0.62 + crown_fine * 0.38);
-        vec3 canopy_dark = mix(j_loam_dark, j_shade, 0.48);
-        vec3 canopy_mid = mix(j_moss, j_olive_mid, smoothstep(0.28, 0.74, crown_macro));
-        vec3 canopy_col = mix(canopy_dark, canopy_mid, crown_mottle);
-        canopy_col = mix(canopy_col, j_crown, smoothstep(0.64, 0.90, crown_mottle) * 0.36);
-        base = mix(base, canopy_col, far_canopy_dist * canopy_slope * canopy_band * 0.80);
+        if (far_canopy_dist > 0.005) {
+            float canopy_slope = 1.0 - smoothstep(0.22, 0.46, steep);
+            float canopy_band = clamp(jw.r + jw.g * 0.85, 0.0, 1.0) * tex_t;
+            float crown_macro = noise(world_pos.xz * 0.022 + vec2(12.1, 27.6));
+            float crown_coarse = noise(world_pos.xz * 0.075 + vec2(4.9, 15.2));
+            float crown_fine = noise(world_pos.xz * 0.19 + vec2(33.4, 8.7));
+            float crown_mottle = smoothstep(0.24, 0.76, crown_coarse * 0.62 + crown_fine * 0.38);
+            vec3 canopy_dark = mix(j_loam_dark, j_shade, 0.48);
+            vec3 canopy_mid = mix(j_moss, j_olive_mid, smoothstep(0.28, 0.74, crown_macro));
+            vec3 canopy_col = mix(canopy_dark, canopy_mid, crown_mottle);
+            canopy_col = mix(canopy_col, j_crown, smoothstep(0.64, 0.90, crown_mottle) * 0.36);
+            base = mix(base, canopy_col, far_canopy_dist * canopy_slope * canopy_band * 0.80);
+        }
     } else if (volcanic_mode > 0.5) {
         // Volcanic cinder ash (#4A4548), oxidized scoria (#6B5348), dark slate basalt (#3E444C),
         // and subtle high-rim mineral/sulphur weathering (#C4B45A) with zero green meadow or snow.
@@ -368,14 +397,16 @@ void fragment() {
 
         // Far oak/hornbeam canopy carpet past 3D tree taper (95..230 m).
         float far_canopy_dist = smoothstep(95.0, 230.0, dist);
-        float canopy_slope = 1.0 - smoothstep(0.24, 0.48, steep);
-        float canopy_band = clamp(wn.r + wn.g * 0.55, 0.0, 1.0) * tex_t;
-        float crown_coarse = noise(world_pos.xz * 0.075 + vec2(5.1, 14.3));
-        float crown_fine = noise(world_pos.xz * 0.19 + vec2(27.4, 9.2));
-        float crown_mottle = smoothstep(0.24, 0.76, crown_coarse * 0.62 + crown_fine * 0.38);
-        vec3 canopy_col = mix(g_turf_dark, g_turf_mid, crown_mottle);
-        canopy_col = mix(canopy_col, g_turf_sun, smoothstep(0.62, 0.88, crown_mottle) * 0.34);
-        base = mix(base, canopy_col, far_canopy_dist * canopy_slope * canopy_band * 0.72);
+        if (far_canopy_dist > 0.005) {
+            float canopy_slope = 1.0 - smoothstep(0.24, 0.48, steep);
+            float canopy_band = clamp(wn.r + wn.g * 0.55, 0.0, 1.0) * tex_t;
+            float crown_coarse = noise(world_pos.xz * 0.075 + vec2(5.1, 14.3));
+            float crown_fine = noise(world_pos.xz * 0.19 + vec2(27.4, 9.2));
+            float crown_mottle = smoothstep(0.24, 0.76, crown_coarse * 0.62 + crown_fine * 0.38);
+            vec3 canopy_col = mix(g_turf_dark, g_turf_mid, crown_mottle);
+            canopy_col = mix(canopy_col, g_turf_sun, smoothstep(0.62, 0.88, crown_mottle) * 0.34);
+            base = mix(base, canopy_col, far_canopy_dist * canopy_slope * canopy_band * 0.72);
+        }
     } else if (fjord_mode > 0.5) {
         // Bright summer Norwegian fjord: vibrant emerald-moss slopes (#4A7836), deep coastal
         // spruce & birch woodland (#2C5832), warm sunlit turf & lichen (#6E8F44), and luminous
@@ -435,15 +466,17 @@ void fragment() {
 
         // Far vibrant emerald birch/spruce canopy carpet clinging to lower/mid fjord walls
         float far_canopy_dist = smoothstep(95.0, 240.0, dist);
-        float canopy_slope = 1.0 - smoothstep(0.32, 0.58, steep);
-        float canopy_band = clamp(wn.g + wn.r * 0.68, 0.0, 1.0) * (1.0 - snow_mask) * tex_t;
-        float crown_coarse = noise(world_pos.xz * 0.080 + vec2(6.4, 15.2));
-        float crown_fine = noise(world_pos.xz * 0.20 + vec2(28.3, 7.9));
-        float crown_mottle = smoothstep(0.22, 0.78, crown_coarse * 0.62 + crown_fine * 0.38);
-        vec3 sp_dark = srgb_to_linear(vec3(0.195, 0.365, 0.215));
-        vec3 sp_lit = srgb_to_linear(vec3(0.345, 0.515, 0.255));
-        vec3 canopy_col = mix(sp_dark, sp_lit, crown_mottle);
-        base = mix(base, canopy_col, far_canopy_dist * canopy_slope * canopy_band * 0.72);
+        if (far_canopy_dist > 0.005) {
+            float canopy_slope = 1.0 - smoothstep(0.32, 0.58, steep);
+            float canopy_band = clamp(wn.g + wn.r * 0.68, 0.0, 1.0) * (1.0 - snow_mask) * tex_t;
+            float crown_coarse = noise(world_pos.xz * 0.080 + vec2(6.4, 15.2));
+            float crown_fine = noise(world_pos.xz * 0.20 + vec2(28.3, 7.9));
+            float crown_mottle = smoothstep(0.22, 0.78, crown_coarse * 0.62 + crown_fine * 0.38);
+            vec3 sp_dark = srgb_to_linear(vec3(0.195, 0.365, 0.215));
+            vec3 sp_lit = srgb_to_linear(vec3(0.345, 0.515, 0.255));
+            vec3 canopy_col = mix(sp_dark, sp_lit, crown_mottle);
+            base = mix(base, canopy_col, far_canopy_dist * canopy_slope * canopy_band * 0.72);
+        }
     } else if (vineyard_mode > 0.5) {
         // Layer B7 — Tuscan / Piedmont quilted hillside wine country (`vineyard_rows`):
         // warm tilled terracotta loam (#8A6A45), sunlit chalk-ochre terrace earth (#A48862),
@@ -526,9 +559,11 @@ void fragment() {
 
         // Distant quilted wine-country hillside carpet past 3D vine taper (115..260 m).
         float far_vine_dist = smoothstep(115.0, 260.0, dist);
-        float far_mottle = smoothstep(0.24, 0.76, fbm2(world_pos.xz * 0.045 + vec2(9.2, 21.4)));
-        vec3 far_quilt = mix(mix(v_leaf, v_soil, 0.36), mix(v_sage, v_chalk, 0.40), far_mottle);
-        base = mix(base, far_quilt, far_vine_dist * vine_band * 0.58);
+        if (far_vine_dist > 0.005) {
+            float far_mottle = smoothstep(0.24, 0.76, fbm2(world_pos.xz * 0.045 + vec2(9.2, 21.4)));
+            vec3 far_quilt = mix(mix(v_leaf, v_soil, 0.36), mix(v_sage, v_chalk, 0.40), far_mottle);
+            base = mix(base, far_quilt, far_vine_dist * vine_band * 0.58);
+        }
     } else if (salt_mode > 0.5) {
         // Layer B8 — Luminous dry-lake salt playa (`salt_playa`):
         // polygonal ivory evaporite crust (#E8E2D4) with mineral crack ridges (#BEB099)
@@ -694,15 +729,17 @@ void fragment() {
         // blend gentle-to-moderate wooded slopes toward a dappled pine-canopy tone
         // so distant ridges read as continuous alpine conifer forest instead of lawn.
         float far_canopy_dist = smoothstep(95.0, 230.0, dist);
-        float canopy_slope = 1.0 - smoothstep(0.28, 0.56, steep);
-        float canopy_band = clamp(wn.g + wn.r * 0.65, 0.0, 1.0) * (1.0 - snow_mask) * tex_t;
-        float crown_coarse = noise(world_pos.xz * 0.085 + vec2(3.7, 11.4));
-        float crown_fine = noise(world_pos.xz * 0.21 + vec2(29.1, 6.3));
-        float crown_mottle = crown_coarse * 0.62 + crown_fine * 0.38;
-        vec3 canopy_dark = layer_color1 * 0.78;
-        vec3 canopy_lit = mix(layer_color1, accent_color * 0.82, 0.36);
-        vec3 canopy_col = mix(canopy_dark, canopy_lit, smoothstep(0.24, 0.78, crown_mottle));
-        base = mix(base, canopy_col, far_canopy_dist * canopy_slope * canopy_band * 0.74);
+        if (far_canopy_dist > 0.005) {
+            float canopy_slope = 1.0 - smoothstep(0.28, 0.56, steep);
+            float canopy_band = clamp(wn.g + wn.r * 0.65, 0.0, 1.0) * (1.0 - snow_mask) * tex_t;
+            float crown_coarse = noise(world_pos.xz * 0.085 + vec2(3.7, 11.4));
+            float crown_fine = noise(world_pos.xz * 0.21 + vec2(29.1, 6.3));
+            float crown_mottle = crown_coarse * 0.62 + crown_fine * 0.38;
+            vec3 canopy_dark = layer_color1 * 0.78;
+            vec3 canopy_lit = mix(layer_color1, accent_color * 0.82, 0.36);
+            vec3 canopy_col = mix(canopy_dark, canopy_lit, smoothstep(0.24, 0.78, crown_mottle));
+            base = mix(base, canopy_col, far_canopy_dist * canopy_slope * canopy_band * 0.74);
+        }
     } else {
         // Layer C — 6-crop furrowed farmland with normal-shaded plow ridges and hedgerow ditches.
         vec3 macro_tint = mix(vec3(0.94, 0.96, 0.99), vec3(1.05, 1.03, 0.95), patch_t);
@@ -763,11 +800,10 @@ void fragment() {
         vec2 furrow_dir = ns < 1.0 ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
         float fine_phase = coord * 1.15;
         float track_phase = coord * 0.36;
-        float furrow_shade = sin(fine_phase) * near_detail * furrow_amp
-            + sin(track_phase) * mid_detail * 0.032;
-        plot *= 1.0 + furrow_shade * (1.0 - hedge_mask);
-
         if (mid_detail > 0.005) {
+            float furrow_shade = sin(fine_phase) * near_detail * furrow_amp
+                + sin(track_phase) * mid_detail * 0.032;
+            plot *= 1.0 + furrow_shade * (1.0 - hedge_mask);
             float furrow_slope = cos(fine_phase) * near_detail * furrow_n_str
                 + cos(track_phase) * mid_detail * (furrow_n_str * 0.26);
             n_pert += vec3(-furrow_dir.x, 0.0, -furrow_dir.y)
@@ -1300,7 +1336,7 @@ void fragment() {
         harbour_quay_rock *= mix(vec3(1.0), vec3(0.74, 0.78, 0.84), crevice * 0.42);
     }
 
-    float effective_snow_mask = snow_mask * (1.0 - max(alpine_cliff_mask, fjord_cliff_mask));
+    effective_snow_mask = snow_mask * (1.0 - max(alpine_cliff_mask, fjord_cliff_mask));
     if (effective_snow_mask > 0.05 && desert_mode < 0.5 && jungle_mode < 0.5 && volcanic_mode < 0.5 && coast_mode < 0.5 && gorge_mode < 0.5 && vineyard_mode < 0.5 && salt_mode < 0.5 && harbour_mode < 0.5) {
         float ca = 0.8660254;
         float sa = 0.5;
@@ -1353,8 +1389,12 @@ void fragment() {
         if (mid_detail > 0.005 && rock_expose > 0.05) {
             vec2 gb_xy = noise_grad(vec2(world_pos.x * 0.062, world_pos.y * 0.078) + vec2(17.4, 9.2), 0.26);
             vec2 gb_zy = noise_grad(vec2(world_pos.z * 0.062, world_pos.y * 0.078) + vec2(23.8, 14.5), 0.26);
-            vec2 g_xy = noise_grad(world_pos.xy * 0.16 + vec2(3.1, 7.4), 0.24);
-            vec2 g_zy = noise_grad(world_pos.zy * 0.16 + vec2(11.3, 5.2), 0.24);
+            vec2 g_xy = vec2(0.0);
+            vec2 g_zy = vec2(0.0);
+            if (near_detail > 0.005) {
+                g_xy = noise_grad(world_pos.xy * 0.16 + vec2(3.1, 7.4), 0.24);
+                g_zy = noise_grad(world_pos.zy * 0.16 + vec2(11.3, 5.2), 0.24);
+            }
             float fine_w = 0.09 * near_detail;
             vec3 rock_p = vec3(
                 -(gb_xy.x * 0.15 + g_xy.x * fine_w) * tri_w.y,
@@ -1486,15 +1526,17 @@ void fragment() {
     }
 
     // Layer A — Drifting large-scale cloud shadows across all biomes.
-    vec2 cloud_uv0 = world_pos.xz * 0.0028 + vec2(TIME * 0.012, TIME * 0.006);
-    vec2 cloud_uv1 = world_pos.xz * 0.0062 + vec2(TIME * 0.018, -TIME * 0.009) + vec2(41.2, 19.8);
-    float cloud = noise(cloud_uv0) * 0.65 + noise(cloud_uv1) * 0.35;
-    float sun_lit = smoothstep(0.36, 0.68, cloud);
     float cloud_fade = (1.0 - smoothstep(haze_start * 0.55, haze_start * 1.15, dist)) * tex_t;
-    vec3 cloud_shadow_tint = mix(vec3(0.81, 0.85, 0.92), vec3(0.78, 0.88, 0.90), jungle_mode);
-    vec3 cloud_sun_tint = mix(vec3(1.04, 1.02, 0.98), vec3(1.05, 1.03, 0.96), jungle_mode);
-    vec3 cloud_tint = mix(cloud_shadow_tint, cloud_sun_tint, sun_lit);
-    base *= mix(vec3(1.0), cloud_tint, cloud_fade);
+    if (cloud_fade > 0.005) {
+        vec2 cloud_uv0 = world_pos.xz * 0.0028 + vec2(TIME * 0.012, TIME * 0.006);
+        vec2 cloud_uv1 = world_pos.xz * 0.0062 + vec2(TIME * 0.018, -TIME * 0.009) + vec2(41.2, 19.8);
+        float cloud = noise(cloud_uv0) * 0.65 + noise(cloud_uv1) * 0.35;
+        float sun_lit = smoothstep(0.36, 0.68, cloud);
+        vec3 cloud_shadow_tint = mix(vec3(0.81, 0.85, 0.92), vec3(0.78, 0.88, 0.90), jungle_mode);
+        vec3 cloud_sun_tint = mix(vec3(1.04, 1.02, 0.98), vec3(1.05, 1.03, 0.96), jungle_mode);
+        vec3 cloud_tint = mix(cloud_shadow_tint, cloud_sun_tint, sun_lit);
+        base *= mix(vec3(1.0), cloud_tint, cloud_fade);
+    }
 
     float np_len_sq = dot(n_pert, n_pert);
     if (np_len_sq > 1.0e-6) {
@@ -1509,7 +1551,6 @@ void fragment() {
     }
 
     float ridge_t = smoothstep(ridge_haze_start, ridge_haze_end, dist);
-    float far_t = smoothstep(haze_start, haze_end, dist);
     float valley_drop = clamp((cam_y - world_pos.y) / 280.0, 0.0, 1.0);
     float valley_mist = valley_drop * smoothstep(ridge_haze_start * 0.85, haze_start, dist) * 0.22
         + valley_drop * far_t * 0.16;
@@ -1521,5 +1562,6 @@ void fragment() {
     vec3 mist_col = mix(haze_color, horizon_color, clamp(valley_drop * 0.45 + far_t * 0.35, 0.0, 1.0));
     vec3 graded = mix(base, mist_col, mist_t);
     ALBEDO = mix(graded, horizon_color, clamp(far_t + valley_drop * far_t * 0.12, 0.0, 1.0));
+    } // end far_t < 1.0
     ROUGHNESS = mix(0.98, 0.94, effective_snow_mask);
 }

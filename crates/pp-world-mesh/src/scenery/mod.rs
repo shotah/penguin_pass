@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use pp_course::{Course, ZoneEnclosure};
+use pp_course::{Course, RoadFurniture, ZoneEnclosure};
 use pp_scatter::{
     Ground, ScatterEnclosure, VISTA_DEFAULT_RADIUS_M, VISTA_MIN_ELEVATION_M, VISTA_MIN_TURN_RAD,
     VistaWindow, ZoneScatterRule, instance_hash, keeps_vista_open, keeps_zone_scatter,
@@ -13,6 +13,9 @@ use pp_world::{Field, PlacedLandmark, ScatterSite, keeps_scatter};
 
 const ZONE_CELL_M: f32 = 128.0;
 const ZONE_MAX_RANGE_M: f32 = 135.0;
+/// No automatic scatter within this lateral distance of the centreline in `paved-street` zones.
+const PAVED_STREET_SCATTER_CLEAR_M: f32 = 30.0;
+pub(crate) const PAVED_STREET_SAMPLE_STEP_M: f64 = 4.0;
 
 /// Precomputed outside-of-bend vista windows and authored zone scatter rules for a course.
 #[derive(Clone, Copy, Debug)]
@@ -21,12 +24,21 @@ struct GalleryScatterDot {
     z: f32,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct PavedStreetSegment {
+    ax: f32,
+    az: f32,
+    bx: f32,
+    bz: f32,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct CourseScatterRules {
     vistas: Vec<VistaWindow>,
     zone_samples: Vec<ZoneScatterRule>,
     zone_cells: HashMap<(i32, i32), Vec<usize>>,
     gallery_dots: Vec<GalleryScatterDot>,
+    paved_street_cells: HashMap<(i32, i32), Vec<PavedStreetSegment>>,
 }
 
 impl CourseScatterRules {
@@ -70,6 +82,24 @@ impl CourseScatterRules {
                 d += step;
             }
         }
+        let mut paved_street_cells: HashMap<(i32, i32), Vec<PavedStreetSegment>> = HashMap::new();
+        if length > 0.0 {
+            let mut polyline: Vec<[f32; 2]> = Vec::new();
+            let mut d = 0.0;
+            while d < length {
+                let in_paved = course
+                    .zone_at(d)
+                    .is_some_and(|zone| zone.furniture == RoadFurniture::PavedStreet);
+                if in_paved {
+                    let pos = course.position_at(d);
+                    polyline.push([pos[0], pos[2]]);
+                } else {
+                    flush_paved_street_polyline(&mut polyline, &mut paved_street_cells);
+                }
+                d += PAVED_STREET_SAMPLE_STEP_M;
+            }
+            flush_paved_street_polyline(&mut polyline, &mut paved_street_cells);
+        }
         let mut gallery_dots = Vec::new();
         for gallery in course.galleries() {
             let mut d = gallery.start_m - 6.0;
@@ -88,6 +118,7 @@ impl CourseScatterRules {
             zone_samples,
             zone_cells,
             gallery_dots,
+            paved_street_cells,
         }
     }
 
@@ -142,10 +173,16 @@ impl CourseScatterRules {
     }
 
     fn has_zones(&self) -> bool {
-        !self.zone_samples.is_empty()
+        !self.zone_samples.is_empty() || !self.paved_street_cells.is_empty()
     }
 
     fn keeps(&self, kind: &str, x: f32, z: f32, chunk_vistas: &[VistaWindow]) -> bool {
+        if !self.paved_street_cells.is_empty() {
+            let clear_sq = PAVED_STREET_SCATTER_CLEAR_M * PAVED_STREET_SCATTER_CLEAR_M;
+            if min_paved_street_distance_sq(x, z, &self.paved_street_cells) < clear_sq {
+                return false;
+            }
+        }
         if !self.gallery_dots.is_empty()
             && (kind == "tree"
                 || kind == "rock"
@@ -177,10 +214,110 @@ impl CourseScatterRules {
         }
         keeps_vista_open(kind, x, z, chunk_vistas)
     }
+
+    #[cfg(test)]
+    pub(crate) fn test_keeps(&self, kind: &str, x: f32, z: f32) -> bool {
+        self.keeps(kind, x, z, &[])
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_paved_street_clearance(&self) -> bool {
+        !self.paved_street_cells.is_empty()
+    }
 }
 
 fn zone_cell_of(coord: f32) -> i32 {
     (coord / ZONE_CELL_M).floor() as i32
+}
+
+fn flush_paved_street_polyline(
+    polyline: &mut Vec<[f32; 2]>,
+    cells: &mut HashMap<(i32, i32), Vec<PavedStreetSegment>>,
+) {
+    if polyline.len() < 2 {
+        polyline.clear();
+        return;
+    }
+    for window in polyline.windows(2) {
+        let [ax, az] = window[0];
+        let [bx, bz] = window[1];
+        insert_paved_street_segment(cells, ax, az, bx, bz);
+    }
+    polyline.clear();
+}
+
+fn insert_paved_street_segment(
+    cells: &mut HashMap<(i32, i32), Vec<PavedStreetSegment>>,
+    ax: f32,
+    az: f32,
+    bx: f32,
+    bz: f32,
+) {
+    let seg = PavedStreetSegment { ax, az, bx, bz };
+    let reach = PAVED_STREET_SCATTER_CLEAR_M;
+    let min_x = ax.min(bx) - reach;
+    let max_x = ax.max(bx) + reach;
+    let min_z = az.min(bz) - reach;
+    let max_z = az.max(bz) + reach;
+    let gx0 = zone_cell_of(min_x);
+    let gx1 = zone_cell_of(max_x);
+    let gz0 = zone_cell_of(min_z);
+    let gz1 = zone_cell_of(max_z);
+    for gx in gx0..=gx1 {
+        for gz in gz0..=gz1 {
+            cells.entry((gx, gz)).or_default().push(seg);
+        }
+    }
+}
+
+fn min_paved_street_distance_sq(
+    x: f32,
+    z: f32,
+    cells: &HashMap<(i32, i32), Vec<PavedStreetSegment>>,
+) -> f32 {
+    let reach = PAVED_STREET_SCATTER_CLEAR_M;
+    let gx0 = zone_cell_of(x - reach);
+    let gx1 = zone_cell_of(x + reach);
+    let gz0 = zone_cell_of(z - reach);
+    let gz1 = zone_cell_of(z + reach);
+    let mut best = f32::INFINITY;
+    for gx in gx0..=gx1 {
+        for gz in gz0..=gz1 {
+            let Some(segments) = cells.get(&(gx, gz)) else {
+                continue;
+            };
+            for seg in segments {
+                let d2 = point_segment_distance_sq(x, z, seg.ax, seg.az, seg.bx, seg.bz);
+                if d2 < best {
+                    best = d2;
+                }
+            }
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+pub(crate) fn point_segment_distance(px: f32, pz: f32, ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
+    point_segment_distance_sq(px, pz, ax, az, bx, bz).sqrt()
+}
+
+fn point_segment_distance_sq(px: f32, pz: f32, ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
+    let abx = bx - ax;
+    let abz = bz - az;
+    let len_sq = abx * abx + abz * abz;
+    if len_sq < 1.0e-8 {
+        let dx = px - ax;
+        let dz = pz - az;
+        return dx * dx + dz * dz;
+    }
+    let t = ((px - ax) * abx + (pz - az) * abz) / len_sq;
+    let t = t.clamp(0.0, 1.0);
+    let cx = ax + abx * t;
+    let cz = az + abz * t;
+    let dx = px - cx;
+    let dz = pz - cz;
+    dx * dx + dz * dz
 }
 
 fn to_scatter_enclosure(enclosure: ZoneEnclosure) -> ScatterEnclosure {
@@ -349,7 +486,7 @@ fn shoulder_grass(layer: &ScatterLayer) -> Option<ScatterLayer> {
     Some(tuft)
 }
 
-fn scatter_sites(placed: &[PlacedLandmark]) -> Vec<ScatterSite> {
+pub fn scatter_sites(placed: &[PlacedLandmark]) -> Vec<ScatterSite> {
     placed
         .iter()
         .map(|site| ScatterSite {
@@ -486,8 +623,19 @@ pub fn plan_chunk(
             && keep_outer_tree(layer, field, placed.x, placed.z)
             && active_rules.is_none_or(|r| r.keeps(&layer.kind, placed.x, placed.z, &chunk_vistas))
     })
+    .filter(|placed| {
+        field.trough().is_none_or(|ground| {
+            crate::trough::keeps_scatter(ground, layer, placed.x, placed.y, placed.z, placed.slope)
+        })
+    })
     .map(|placed| Instance {
-        position: [placed.x, placed.y, placed.z],
+        position: [
+            placed.x,
+            field.trough().map_or(placed.y, |ground| {
+                crate::trough::drawn_y(field, ground, placed.x, placed.z)
+            }),
+            placed.z,
+        ],
         yaw: placed.yaw,
         scale: placed.scale,
         slope: placed.slope,
@@ -547,5 +695,11 @@ pub(crate) fn instance_hash_layer(layer: &ScatterLayer, instance: &Instance) -> 
     )
 }
 
+mod crowds;
+pub use crowds::*;
 mod guard_rails;
 pub use guard_rails::*;
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod scenery_tests;

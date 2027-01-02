@@ -60,7 +60,7 @@
     },
     {
       src: "assets/fjord-shelf-ride.png",
-      label: "Fjord Shelf on the cliff shelf beside fjord water and sea stacks, with the minimap and Riders card",
+      label: "Fjord Shelf on the cliff road through the Narrows above fjord water, with the minimap and Riders card",
       tab: "Fjord",
       width: 1280,
       height: 800,
@@ -123,7 +123,7 @@
     },
     {
       src: "assets/fjord-tunnel.png",
-      label: "Fjord Shelf approaching the headland bore mouth with cliff and water ahead",
+      label: "Fjord Shelf approaching the rock tunnel in the Narrows with cliff and water ahead",
       tab: "Fjord tunnel",
       width: 1280,
       height: 800,

@@ -1077,6 +1077,11 @@ impl Coach {
         self.last_suggested_ftp_w
     }
 
+    #[must_use]
+    pub(crate) fn w_prime_fraction(&self) -> f32 {
+        self.wbal.fraction()
+    }
+
     /// Append a finished ride to the profile log and recompute trends.
     pub(crate) fn record_ride(&mut self, entry: RideLogEntry) {
         self.profile.recent_rides.push(entry);

@@ -32,7 +32,8 @@
       "retrieved": "2026-11-20",
       "sha256": "d498390c9cb4ec54b6e9f9744800bab4d2d2346e3210b0f120b8b4b8a46a38d0",
       "moods": [
-        "open"
+        "cruise",
+        "heroic"
       ],
       "tags": [
         "expansive",
@@ -55,7 +56,7 @@
       "retrieved": "2026-11-20",
       "sha256": "dd7501ff2a0f996918b08af24d0c34b2d13fce8b9058347f5564ba613ad658e9",
       "moods": [
-        "whimsy"
+        "bright"
       ],
       "tags": [
         "fun",
@@ -97,7 +98,7 @@
       "retrieved": "2026-11-20",
       "sha256": "8db556cb89fa443e8c0407f56af067b95d4b9fd8686f715412cb2f352d2e2b88",
       "moods": [
-        "cruise"
+        "drive"
       ],
       "tags": [
         "energetic",
@@ -117,7 +118,7 @@
       "retrieved": "2026-11-20",
       "sha256": "c85f1d627bd2106da3ff2fc31238130d0e24f9c491703009ffe25cd88ebdfb02",
       "moods": [
-        "whimsy"
+        "bright"
       ],
       "tags": [
         "whimsical",
@@ -160,7 +161,7 @@
       "retrieved": "2026-12-29",
       "sha256": "462c85304df0ea5369cb98aaae158108c92227fa5f442fb63a2da6febbe82ded",
       "moods": [
-        "cruise"
+        "drive"
       ],
       "tags": [
         "synth",
@@ -182,8 +183,7 @@
       "retrieved": "2026-12-29",
       "sha256": "6042399782e581d753d616bc703e66483d5eccb5fb687a20c9a552d68c49e620",
       "moods": [
-        "open",
-        "chase"
+        "heroic"
       ],
       "tags": [
         "epic",
@@ -228,7 +228,7 @@
       "retrieved": "2026-12-29",
       "sha256": "42349d7c615fe947866100a90289d61a1e64620e11f2d041b37166eaaa4e5840",
       "moods": [
-        "whimsy"
+        "village"
       ],
       "tags": [
         "whimsical",
@@ -251,8 +251,8 @@
       "retrieved": "2026-12-29",
       "sha256": "c195845dab8b18c1086dafd1d70e5efd5350db3762d58a4abdaaee36bc82bff8",
       "moods": [
-        "whimsy",
-        "cruise"
+        "cruise",
+        "drive"
       ],
       "tags": [
         "synth",
@@ -276,6 +276,7 @@
       "retrieved": "2026-12-29",
       "sha256": "0ee835fd279ac5fa15f9346744cbafc2ba800c1c0671b78ca9abe2b4353402f7",
       "moods": [
+        "bright",
         "whimsy"
       ],
       "tags": [
@@ -298,7 +299,7 @@
       "retrieved": "2026-12-29",
       "sha256": "103a7032a49be7e8399c5cb771f7759eac9ac1a0d2bf227f41fff42ad8d78194",
       "moods": [
-        "whimsy"
+        "village"
       ],
       "tags": [
         "whimsical",
@@ -362,7 +363,8 @@
       "retrieved": "2026-12-29",
       "sha256": "a76ac3e1ef87a9ec4262dd6f5fca3e33d45484f2d8ac2e31c17cf3b834a9a1ba",
       "moods": [
-        "whimsy"
+        "still",
+        "village"
       ],
       "tags": [
         "whimsical",
@@ -384,7 +386,7 @@
       "retrieved": "2026-12-29",
       "sha256": "2657861d5107d4a3c01ef81cb6a4d61ddd5e7a054b6da57e658373d79d0c3466",
       "moods": [
-        "whimsy"
+        "village"
       ],
       "tags": [
         "whimsical",
@@ -450,8 +452,7 @@
       "retrieved": "2026-12-29",
       "sha256": "8476ce29692d8d317a7d79628af967448ec09d9f66efe692a597336c5cea2629",
       "moods": [
-        "chase",
-        "open"
+        "heroic"
       ],
       "tags": [
         "grand",
@@ -592,8 +593,8 @@
       "retrieved": "2026-12-29",
       "sha256": "4ee6581417b0b21b841733c72a723819d49cff839f7ed1fe362f849301f9e1e3",
       "moods": [
-        "cruise",
-        "whimsy"
+        "bright",
+        "cruise"
       ],
       "tags": [
         "cruising",
@@ -613,7 +614,7 @@
       "retrieved": "2026-12-29",
       "sha256": "a47fd0a3b89b697203b7b3bdbaedd6c02f1aae663a723f4287f3c1181c37115e",
       "moods": [
-        "cruise"
+        "drive"
       ],
       "tags": [
         "synth",

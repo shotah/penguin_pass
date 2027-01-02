@@ -99,7 +99,7 @@ sentence is cleanup in the first doc slice that touches the file.
 | --- | --- | --- |
 | Zwift radio | [`pp-controllers`](../crates/pp-controllers) | Scan, `RideOn` handshake, protobuf buttons, `SimControllers` |
 | Mapping | [`pp-view/src/controllers.rs`](../crates/pp-view/src/controllers.rs) | Zwift `Button` to `PadAction`. `map_event` already takes three arguments |
-| Frame loop | [`game.rs`](../crates/pp-godot/src/game.rs) `sync_zwift`, `poll_zwift`, `apply_pad` | Drain events, hold power and brake, toast connect |
+| Frame loop | [`game/`](../crates/pp-godot/src/game/) `sync_zwift`, `poll_zwift`, `apply_pad` | Drain events, hold power and brake, toast connect |
 | Holds | `Game.pad_up`, `pad_down`, `pad_brake` | Loose bools. Release matching is a hardcoded Zwift button list in `poll_zwift` |
 | Setting | `settings.zwift_controllers`, default `false` | Hardware row "Zwift controllers" |
 | Menu snapshot | `pp-view` `Snapshot.controller_status` | One string. Filled by `pp-godot` `menu.rs` `snapshot`. `game.rs` `menu_snapshot` leaves it empty |

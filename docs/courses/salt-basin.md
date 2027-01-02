@@ -17,6 +17,14 @@
 > `cut_side: left`) and the outer desert mesa rim / Mesa Shelf cliff cuts on the
 > rider's **left** (`side: left`).
 
+> **Directions in this plan are mirrored.** It was written from a map with
+> +Z up. In the 3D world a positive arc turns the rider **right**, so turn
+> directions, clockwise and counter-clockwise, and which side the inside of
+> the loop falls on are reversed here. `left` and `right` values in
+> `route.json` fields such as `side` and `enclosure` are the rider's real
+> sides. Check the shipped route before relying on a side named in this
+> plan. See [coordinates.md](../coordinates.md).
+
 Working title **Salt Basin**. Id `salt_basin`. Theme stem `salt`
 ([`godot/themes/salt.json`](../../godot/themes/salt.json)).
 This is a wide salt-pan tempo loop: luminous flats, a dry lake, distant
@@ -157,9 +165,10 @@ line (`atan2(z, x)` of the SE shelf, from `+X` toward `+Z`).
 
 ## Start pose
 
-Coordinates: metres, right-handed, **Y up**, **X east**, **Z north**.
-Heading `0` points toward `+X`. A positive arc angle turns left
-(toward `+Z` when facing `+X`).
+Coordinates: metres, right-handed, **Y up**. This plan calls **+X east** and
+**+Z north**. Heading `0` points toward `+X`. A positive arc angle turns
+toward `+Z`, which is right for the rider and left on this plan's mirrored
+map ([coordinates.md](../coordinates.md)).
 
 | Field | Value |
 | --- | --- |
@@ -215,7 +224,7 @@ Start at the origin, east shore near `x = +3 650 m`, north shore near
 
 Copy this sequence into the generator. `line` lengths are metres.
 `arc` angles are degrees in the table and radians in the last column;
-positive is left. Distances are horizontal PLAN metres from the start.
+positive turns toward `+Z`. Distances are horizontal PLAN metres from the start.
 
 | Step | Type | Length (m) / R (m) | Angle (deg) | Angle (rad) | Start (m) |
 | --- | --- | --- | --- | --- | --- |
@@ -655,7 +664,7 @@ dead bushes from [`desert.json`](../../godot/themes/desert.json). Keep
 props outside the `7.5 m` rural corridor.
 
 Optional later meshes, only if shots show the pan cannot read as salt.
-Author one mesh per later pass. v1 does not depend on them.
+v1 does not depend on them.
 
 | Proposed mesh id | Role |
 | --- | --- |
@@ -716,7 +725,7 @@ the course, the order is:
 
 1. Optional pan-flatten or salt-crust ground, only if desert relief
    still rolls the lake after the first bake.
-2. Optional salt meshes, one model per later pass, only if shots need
+2. Optional salt meshes, only if shots need
    them.
 3. Generator under `courses/salt_basin/`, then
    `godot/routes/salt_basin/route.json`.

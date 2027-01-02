@@ -489,12 +489,9 @@ pub fn closed_course_field(course: &Course, raw: &[[f32; 3]], theme: &Theme) -> 
         (Field::new(raw, theme.seed as i32), banks)
     };
     field.set_course_zones(course);
-    field.use_relief(theme.relief.clone(), theme.seed);
-    field.set_snow_line(theme.relief.snow_line_m);
-    apply_crossing_notches(course, &mut field);
-    field.set_rivers(course.rivers().to_vec());
-    field.set_water_table_y(course.water_table_y());
-    if theme.horizon.kind == "fjord"
+    field.set_trough(course);
+    if field.trough().is_none()
+        && theme.horizon.kind == "fjord"
         && let Some(wy) = course.water_table_y()
     {
         field.set_fjord_basin(course, wy);
@@ -507,6 +504,13 @@ pub fn closed_course_field(course: &Course, raw: &[[f32; 3]], theme: &Theme) -> 
     {
         field.set_harbour_basin(course, wy);
     }
+    field.use_relief(theme.relief.clone(), theme.seed);
+    field.set_snow_line(theme.relief.snow_line_m);
+    if field.trough().is_none() {
+        apply_crossing_notches(course, &mut field);
+    }
+    field.set_rivers(course.rivers().to_vec());
+    field.set_water_table_y(course.water_table_y());
     field.set_gallery_mounds(crate::bake::gallery_mounds_for_course(course));
     field.set_cliffs(crate::bake::cliffs_for_course(course));
     field.set_road_banks(&field_banks);
@@ -925,5 +929,7 @@ mod crossing_tests {
 
 mod drawn_y;
 mod mesh;
-pub use drawn_y::drawn_terrain_y;
+mod proxy_fit;
+pub use drawn_y::{drawn_terrain_ramp, drawn_terrain_y};
 pub use mesh::*;
+pub use proxy_fit::*;

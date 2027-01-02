@@ -6,13 +6,15 @@ alwaysApply: false
 
 # 3D Model & Art Direction Gate
 
-Before authoring or editing any 3D prop, mesh, texture, or theme palette, read:
+Before authoring or editing any 3D prop, mesh, texture, or theme palette, read the sections you need:
 1. [`docs/art-direction.md`](../../docs/art-direction.md) — Stylized Graphic Travel-Poster palettes, silhouette rules, and heroic exaggeration.
 2. [`docs/blender-assets.md`](../../docs/blender-assets.md) — Blender-to-Godot glTF contract, skirts/origins, vertex colour floors, and preview workflow.
 
+Related models that share a style may be built together in one family script on a shared helper kit, as `tools/models/pp_fjord_kit.py` does.
+
 ## Non-Negotiable Rules
 
-1. **Model selection**: Only `gemini-4-neon-high` may author or revise 3D models, Blender (`tools/models/*.py`), meshes, or textures. Grok, Composer (`composer-2.5` / `composer-2.5-fast`), and every other model hand that work off.
+1. **Model selection**: `grok-5-beta-high` authors or revises 3D models, Blender (`tools/models/*.py`), meshes, and textures, including rider, human, and crowd meshes (`pp_riders.py`, `pp_people_base.py`, `pp_fans_base.py`, `pp_rider_*`, `pp_bike_*`, `pp_fan_*`). Composer (`composer-2.5` / `composer-2.5-fast`) and every other model that is not the assigned one hand that work off.
 2. **Blender owns rigid props**: Author rigid static props in Blender (`tools/models/<name>.py`) and load glTFs at runtime via `godot/assets/manifests/*.json`. Keep `.import` files and `godot/.godot/` untracked.
 3. **Smoothing by default (less obvious polygons)**: Apply smooth shading (`face.smooth = True`) by default with clean topology, bevels, and selective sharp crease edges (`edge.smooth = False` / `EDGE_SPLIT` at ~40°–55° only on intentional hard corners or primary rock arêtes). Avoid raw flat-shaded polygon grids and per-face random colour jitter on curved, organic, or heroic surfaces.
 4. **Heroic exaggeration & matte readability**: Push silhouettes boldly (+15–30% hero vertical proportions, flared roots/eaves, crisp wide bevels that read at 1280×800), keep linear `COLOR_0 >= 0.27` (sRGB `>= 0.55`) and albedo luminance `0.18..0.88`, zero photoreal grit or alpha-scissor shimmer.
@@ -20,7 +22,9 @@ Before authoring or editing any 3D prop, mesh, texture, or theme palette, read:
 6. **Shared material-named textures (no per-asset duplicates)**: Name every tileable texture in `godot/assets/penguin-pass/textures/` after the surface material (`<material>_<variant>.png`, e.g. `stone_sandstone_coursed.png`, `wood_weathered_cedar.png`, `plaster_warm_cream.png`, `bark_palm_date.png`), **never** after the model or variant (`<asset>_stone.png`, `<asset>_1_bark.png`). Check `godot/assets/penguin-pass/textures/` first and reuse existing material PNGs (loading them read-only rather than overwriting) with `COLOR_0` tint/AO variation instead of duplicating textures per asset.
 7. **Licensing & provenance**: Original meshes are CC0; update `LICENSE.txt`, `SOURCE.md`, the matching family file under `godot/assets/manifests/`, and [`docs/assets.md`](../../docs/assets.md).
 
-## Mandatory Review Gate
+## Review
 
-- Render turntable/contact-sheet previews under `tools/models/previews/` and visually inspect before wiring into themes.
-- Run `./x shots` after wiring into themes/world and visually inspect `target/shots/verify/`.
+Follow `do-the-work.mdc`.
+
+- **Draft:** render one contact sheet under `tools/models/previews/`, look once for outright breakage, and show the user. Rules 3–7 are the bar for the finished model.
+- **Finish, after the user approves the direction:** render previews and inspect them before wiring into themes. Run `./x shots` or `./x course-shots` once after wiring and inspect the result.

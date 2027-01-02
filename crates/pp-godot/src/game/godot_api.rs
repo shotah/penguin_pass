@@ -293,7 +293,11 @@ impl Game {
     /// Checksum of scatter transforms.
     #[func]
     pub fn scatter_checksum(&self) -> i64 {
-        self.scatter_checksum
+        if self.scatter_checksum != 0 {
+            self.scatter_checksum
+        } else {
+            self.debug_scatter_checksum_again()
+        }
     }
 
     /// Recompute the checksum from the theme and course. Same seed, same value.
@@ -575,6 +579,7 @@ impl Game {
         } else {
             self.shell_command(command, true);
             self.flush_course_load_sync();
+            self.drain_generator_preview_sync();
         }
         if self.together.is_none() {
             let together = self.session().together();
@@ -720,8 +725,15 @@ impl Game {
         if self.together.is_some() {
             return;
         }
-        self.shell.hover(index as usize);
-        self.shell_command(Command::Accept, true);
+        let idx = index as usize;
+        self.shell.hover(idx);
+        let click = button.get_position();
+        let command = self
+            .screens
+            .as_ref()
+            .and_then(|screens| screens.stepper_command_at_click(idx, click))
+            .unwrap_or(Command::Accept);
+        self.shell_command(command, true);
         let together = self.session().together();
         self.refresh_screens(&together);
         self.stop_pointer_click();
@@ -753,10 +765,15 @@ impl Game {
             self.stop_pointer_click();
             return;
         }
-        menu.hover(index as usize);
+        let idx = index as usize;
+        menu.hover(idx);
+        let click = button.get_position();
+        let command = menu
+            .stepper_command_at_click(idx, click)
+            .unwrap_or(Command::Accept);
         menu.refresh(self.session_mut());
         self.menu = Some(menu);
-        self.menu_command(Command::Accept, true);
+        self.menu_command(command, true);
         self.stop_pointer_click();
     }
 
@@ -864,6 +881,73 @@ impl Game {
     #[func]
     pub fn debug_ready_ms(&self) -> i64 {
         i64::try_from(self.ready_ms).unwrap_or(i64::MAX)
+    }
+
+    /// Loaded streaming counts for `godot/tests` (closed course when present).
+    #[func]
+    pub fn debug_stream_stats(&self) -> VarDictionary {
+        let mut dict = VarDictionary::new();
+        if let Some(closed) = self.closed_world.as_ref() {
+            let (counts, worst_ms, ids) = closed.stream_debug_stats();
+            dict.set("chunks", counts.chunks as i64);
+            dict.set("scenery", counts.scenery as i64);
+            dict.set("landmarks", counts.landmarks as i64);
+            dict.set("pending", counts.pending as i64);
+            dict.set("far_road", closed.far_road_visible_count() as i64);
+            dict.set(
+                "sightline_landmarks",
+                closed.sightline_landmark_count() as i64,
+            );
+            dict.set("haze_h", f64::from(closed.haze_h()));
+            dict.set("haze_end", f64::from(closed.haze_end()));
+            dict.set("worst_ms", worst_ms);
+            let mut packed = PackedStringArray::new();
+            for id in ids {
+                packed.push(&id);
+            }
+            dict.set("landmark_ids", &packed);
+            let mut crowds = Dictionary::<GString, f64>::new();
+            for crowd in &closed.prepared.crowds {
+                crowds.set(&GString::from(crowd.name.as_str()), crowd.distance_m);
+            }
+            dict.set("crowds", &crowds);
+            let mut loaded_crowds = PackedStringArray::new();
+            for name in closed.loaded_crowd_names() {
+                loaded_crowds.push(&name);
+            }
+            dict.set("loaded_crowds", &loaded_crowds);
+            fill_shadow_audit(&mut dict, closed.shadow_audit());
+        } else if let Some(endless) = self.endless_world.as_ref() {
+            let (counts, worst_ms) = endless.stream_debug_stats();
+            dict.set("chunks", counts.chunks as i64);
+            dict.set("scenery", counts.scenery as i64);
+            dict.set("landmarks", counts.landmarks as i64);
+            dict.set("pending", counts.pending as i64);
+            dict.set("far_road", 0_i64);
+            dict.set("sightline_landmarks", 0_i64);
+            dict.set("haze_h", 0.0_f64);
+            dict.set("haze_end", 0.0_f64);
+            dict.set("worst_ms", worst_ms);
+            let empty_ids = PackedStringArray::new();
+            dict.set("landmark_ids", &empty_ids);
+            fill_shadow_audit(&mut dict, endless.shadow_audit());
+        } else {
+            dict.set("chunks", 0_i64);
+            dict.set("scenery", 0_i64);
+            dict.set("landmarks", 0_i64);
+            dict.set("pending", 0_i64);
+            dict.set("far_road", 0_i64);
+            dict.set("sightline_landmarks", 0_i64);
+            dict.set("haze_h", 0.0_f64);
+            dict.set("haze_end", 0.0_f64);
+            dict.set("worst_ms", 0.0_f64);
+            let empty_ids = PackedStringArray::new();
+            dict.set("landmark_ids", &empty_ids);
+            dict.set("shadow_missing", 0_i64);
+            dict.set("shadow_casting", 0_i64);
+            dict.set("shadow_missing_names", &PackedStringArray::new());
+        }
+        dict
     }
 
     /// `title` or `ride`.
@@ -1056,4 +1140,14 @@ impl Game {
         self.refresh_screens(&together);
         focused
     }
+}
+
+fn fill_shadow_audit(dict: &mut VarDictionary, audit: crate::world::shadows::ShadowAudit) {
+    dict.set("shadow_missing", audit.missing);
+    dict.set("shadow_casting", audit.casting);
+    let mut names = PackedStringArray::new();
+    for name in audit.missing_names {
+        names.push(&name);
+    }
+    dict.set("shadow_missing_names", &names);
 }

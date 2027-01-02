@@ -573,6 +573,7 @@ struct EndlessUpload {
     road_i: usize,
     step: EndlessStep,
     material: Gd<godot::classes::ShaderMaterial>,
+    road_materials: upload::RoadMaterials,
     planner: ChunkPlanner,
     steps_done: u32,
 }
@@ -608,7 +609,8 @@ impl WorldUploader {
                     "textured",
                     &(if closed.textured { 1.0_f32 } else { 0.0_f32 }).to_variant(),
                 );
-                let horizon_material = upload::horizon_peak_material(&terrain_material);
+                let horizon_material =
+                    upload::horizon_peak_material(closed.field.haze_radius(), &terrain_material);
                 let mut terrain_group = Node3D::new_alloc();
                 terrain_group.set_name("Terrain");
                 staging_world.add_child(&terrain_group);
@@ -682,9 +684,7 @@ impl WorldUploader {
             PreparedWorld::Endless(endless) => {
                 let (mut material, _) =
                     upload::terrain_shader_material(catalog, theme, &endless.field);
-                material
-                    .set_shader_parameter("haze_start", &stream::ENDLESS_HAZE_START.to_variant());
-                material.set_shader_parameter("haze_end", &stream::ENDLESS_HAZE_END.to_variant());
+                upload::apply_endless_haze(&mut material, view_distance_m);
                 material.set_shader_parameter(
                     "textured",
                     &(if endless.textured { 1.0_f32 } else { 0.0_f32 }).to_variant(),
@@ -720,6 +720,7 @@ impl WorldUploader {
                         road_i: 0,
                         step: EndlessStep::PrimedCoord,
                         material,
+                        road_materials: upload::RoadMaterials::default(),
                         planner,
                         steps_done: 0,
                     }),
@@ -900,7 +901,7 @@ impl WorldUploader {
             }
             ClosedStep::SceneryTask => {
                 if state.scenery_task_i < state.scenery_tasks.len() {
-                    let task = state.scenery_tasks[state.scenery_task_i].clone();
+                    let task = state.scenery_tasks[state.scenery_task_i];
                     if !upload::closed_scenery_task_ready(catalog, prepared, &self.theme, &task) {
                         upload::touch_closed_scenery_task(catalog, prepared, &self.theme, &task);
                         return true;
@@ -942,7 +943,7 @@ impl WorldUploader {
                     state.steps_done += 1;
                     return true;
                 }
-                self.stats.road_tris = prepared.samples.len().saturating_sub(1) as i32 * 2;
+                self.stats.road_tris = prepared.road_triangle_count();
                 state.step = ClosedStep::Finish;
                 godot_print!(
                     "PENGUIN_PASS_SCATTER count={} trees={}",
@@ -979,6 +980,7 @@ impl WorldUploader {
                     scatter,
                     scenery_meta,
                     scenery_loaded,
+                    catalog,
                     closed.defer_backdrop,
                 ));
                 return false;
@@ -1049,6 +1051,7 @@ impl WorldUploader {
                         catalog,
                         &self.theme,
                         false,
+                        &mut state.road_materials,
                     );
                     state.road_i += 1;
                     state.steps_done += 1;
@@ -1078,6 +1081,7 @@ impl WorldUploader {
                     upload.material,
                     textured,
                     scatter,
+                    upload.road_materials,
                     self.rider_distance_m,
                     self.view_distance_m,
                 ));

@@ -71,6 +71,8 @@ pub struct Rider {
     built: bool,
     /// Pale blue, no shadow. Set before the node enters the tree.
     ghost: bool,
+    /// When false, every rider mesh skips the shadow pass.
+    casts_shadow: bool,
     /// Opacity for remote humans when the network sample is stale.
     draw_alpha: f32,
     /// [`RiderPreset::id`] of the meshes in the tree. `nils` until a preset is chosen.
@@ -106,6 +108,7 @@ impl INode3D for Rider {
             hidden_from_camera: false,
             built: false,
             ghost: false,
+            casts_shadow: true,
             draw_alpha: 1.0,
             preset_id: String::from(RiderPreset::nils().id),
             kit_id: String::from("default"),
@@ -262,6 +265,22 @@ impl Rider {
         self.catalog = Some(catalog);
     }
 
+    /// Position and roll the node without advancing the ride pose.
+    pub(crate) fn move_to(&mut self, position: Vector3, tangent: Vector3, lean: f32) -> Vector3 {
+        let forward = unit_or(tangent, Vector3::FORWARD);
+        let up = if forward.dot(Vector3::UP).abs() > 0.95 {
+            Vector3::RIGHT
+        } else {
+            Vector3::UP
+        };
+        self.base_mut()
+            .look_at_from_position_ex(position, position + forward)
+            .up(up)
+            .done();
+        self.base_mut().rotate_object_local(Vector3::FORWARD, lean);
+        forward
+    }
+
     /// Place the bike, spin the wheels, and pose the rider.
     ///
     /// `lean` rolls the frame into the turn. Positive rolls to the rider's
@@ -276,17 +295,7 @@ impl Rider {
         dt: f64,
         lean: f32,
     ) {
-        let forward = unit_or(tangent, Vector3::FORWARD);
-        let up = if forward.dot(Vector3::UP).abs() > 0.95 {
-            Vector3::RIGHT
-        } else {
-            Vector3::UP
-        };
-        self.base_mut()
-            .look_at_from_position_ex(position, position + forward)
-            .up(up)
-            .done();
-        self.base_mut().rotate_object_local(Vector3::FORWARD, lean);
+        let forward = self.move_to(position, tangent, lean);
 
         let ride = self.ride.take();
         let sample = RideSample {
@@ -347,17 +356,57 @@ impl Rider {
             return;
         }
         self.hidden_from_camera = hidden;
-        let setting = if hidden {
-            ShadowCastingSetting::SHADOWS_ONLY
-        } else {
-            ShadowCastingSetting::ON
-        };
+        self.apply_close_camera_part_shadows();
+        self.sync_boost_visibility();
+    }
+
+    fn apply_close_camera_part_shadows(&mut self) {
+        let close = self.hidden_from_camera;
         for part in HIDDEN_FROM_CLOSE_CAMERA {
+            let setting = if close {
+                ShadowCastingSetting::SHADOWS_ONLY
+            } else if self.casts_shadow && !self.ghost {
+                ShadowCastingSetting::ON
+            } else {
+                ShadowCastingSetting::OFF
+            };
             if let Some(node) = self.parts.get_mut(part.index()) {
                 node.set_cast_shadows_setting(setting);
             }
         }
-        self.sync_boost_visibility();
+    }
+
+    fn apply_casts_shadow_to_meshes(&mut self) {
+        if self.ghost {
+            return;
+        }
+        let casts = self.casts_shadow;
+        let close = self.hidden_from_camera;
+        let child_setting = if casts {
+            ShadowCastingSetting::ON
+        } else {
+            ShadowCastingSetting::OFF
+        };
+        for (index, node) in self.parts.iter_mut().enumerate() {
+            let id = PartId::ALL[index];
+            let setting = if !casts {
+                ShadowCastingSetting::OFF
+            } else if close && HIDDEN_FROM_CLOSE_CAMERA.contains(&id) {
+                ShadowCastingSetting::SHADOWS_ONLY
+            } else {
+                ShadowCastingSetting::ON
+            };
+            node.set_cast_shadows_setting(setting);
+            if id == PartId::Frame
+                && let Some(mut saddle) = node.try_get_node_as::<MeshInstance3D>("saddle")
+            {
+                saddle.set_cast_shadows_setting(child_setting);
+            } else if id == PartId::ForkBars
+                && let Some(mut cockpit) = node.try_get_node_as::<MeshInstance3D>("cockpit")
+            {
+                cockpit.set_cast_shadows_setting(child_setting);
+            }
+        }
     }
 
     /// Drive the body-anchored 3D powerup visuals and the Aero / Burst road wakes.
@@ -436,6 +485,15 @@ impl Rider {
             self.assemble();
         }
         true
+    }
+
+    /// Turn rider mesh shadows on or off. Ghost riders and boost FX ignore this.
+    pub fn set_casts_shadow(&mut self, casts: bool) {
+        if self.ghost || self.casts_shadow == casts {
+            return;
+        }
+        self.casts_shadow = casts;
+        self.apply_casts_shadow_to_meshes();
     }
 
     /// Dim or restore the mesh. Ghost riders ignore this. Alpha 1.0 clears overrides.
@@ -529,6 +587,9 @@ impl Rider {
             } else if self.draw_alpha < 1.0 - f32::EPSILON {
                 self.apply_draw_alpha(self.draw_alpha);
             }
+            if !self.casts_shadow {
+                self.apply_casts_shadow_to_meshes();
+            }
             return;
         }
         let model = RiderModel::build_with_bike(&style, &preset.build, bike);
@@ -550,6 +611,9 @@ impl Rider {
             self.apply_ghost();
         } else if self.draw_alpha < 1.0 - f32::EPSILON {
             self.apply_draw_alpha(self.draw_alpha);
+        }
+        if !self.casts_shadow {
+            self.apply_casts_shadow_to_meshes();
         }
     }
 
@@ -707,10 +771,12 @@ impl Rider {
                 && let Some(mut saddle) = node.try_get_node_as::<MeshInstance3D>("saddle")
             {
                 ghost_mesh(&mut saddle, &override_material);
+                saddle.set_cast_shadows_setting(ShadowCastingSetting::OFF);
             } else if id == PartId::ForkBars
                 && let Some(mut cockpit) = node.try_get_node_as::<MeshInstance3D>("cockpit")
             {
                 ghost_mesh(&mut cockpit, &override_material);
+                cockpit.set_cast_shadows_setting(ShadowCastingSetting::OFF);
             }
             node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         }

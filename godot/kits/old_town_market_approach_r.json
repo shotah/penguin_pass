@@ -1,0 +1,29 @@
+{
+  "id": "old_town_market_approach_r",
+  "skip_terrain_pad": true,
+  "ops": [
+    {
+      "op": "street",
+      "paving": [
+        {"from": -24.0, "to": 24.0, "inner": 2.4, "outer": 3.15, "surface": "paving_granite"},
+        {"from": -24.0, "to": 24.0, "inner": 3.0, "outer": 13.8, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]}
+      ],
+      "props": [
+        {"name": "TerraceA0", "id": "pp_oldtown_terrace_a", "along": -20.881, "out": 9.8, "footprint": [3.0, 4.3]},
+        {"name": "TerraceB0", "id": "pp_oldtown_terrace_b", "along": -14.623, "out": 9.95, "footprint": [3.2, 4.3]},
+        {"name": "Arcade0", "id": "pp_oldtown_arcade", "along": -7.0, "out": 10.0, "footprint": [4.0, 4.5]},
+        {"name": "TerraceA1", "id": "pp_oldtown_terrace_a", "along": 0.393, "out": 9.65, "footprint": [3.0, 4.3]},
+        {"name": "TerraceB1", "id": "pp_oldtown_terrace_b", "along": 6.677, "out": 9.9, "footprint": [3.2, 4.3]},
+        {"name": "Arcade1", "id": "pp_oldtown_arcade", "along": 13.985, "out": 10.0, "footprint": [4.0, 4.5]},
+        {"name": "TerraceA2", "id": "pp_oldtown_terrace_a", "along": 20.959, "out": 9.8, "footprint": [3.0, 4.3]},
+        {"name": "Lamp0", "id": "pp_street_lamp", "along": -22.0, "out": 3.55},
+        {"name": "Lamp1", "id": "pp_street_lamp", "along": 8.0, "out": 3.55}
+      ],
+      "fans": [
+        [-10.0, 4.3],
+        [-7.0, 4.6],
+        [14.0, 4.3]
+      ]
+    }
+  ]
+}

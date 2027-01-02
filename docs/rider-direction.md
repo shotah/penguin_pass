@@ -1,10 +1,17 @@
 # Rider and bike direction
 
+In-repo rider and human look work is authored and judged by
+`grok-5-beta-high` (see [art-direction.md](art-direction.md)).
+
 Follow-up visual and content plan for `crates/pp-rider`, scheduled **after**
 the shipped [Penguin Pass](course.md) alpine flagship and its visual
 overhaul landed. Technical mesh, IK, and animation contracts stay in
 [rider.md](rider.md); world colour and silhouette rules stay in
 [art-direction.md](art-direction.md).
+
+Human riders move to the organic look in [people-style.md](people-style.md)
+after the crowds. Where the two disagree on how a human body is shaped or
+skinned, that doc wins. The pose solver and the bikes stay as described here.
 
 ## Keep `pp-rider` in Rust
 

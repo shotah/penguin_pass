@@ -27,6 +27,7 @@ impl INode3D for Game {
             music: None,
             music_dialog: None,
             music_scene: MusicScene::Title,
+            music_zones: pp_view::music::ZoneMusicTracker::default(),
             music_report: String::new(),
             last_announced: None,
             play_step: 0,
@@ -80,6 +81,10 @@ impl INode3D for Game {
             ready_ms: 0,
             quit_at_ms: 0,
             sound: None,
+            sound_emitter_timer_s: 0.0,
+            cached_sound_emitters: None,
+            cached_crowd_sites: Vec::new(),
+            cached_crowd_revision_key: (0, 0, 0),
             voice_ride_announcer: None,
             voice_hairpin_distances_m: Vec::new(),
             course_load: None,
@@ -105,6 +110,8 @@ impl INode3D for Game {
             mouse_look_drag: false,
             endless_world: None,
             closed_world: None,
+            banner_crowd_seat_pending: false,
+            crowd_seat_world_revision: 0,
             pending_screenshots: VecDeque::new(),
             tv_cast: crate::tv_cast::TvCastRig::default(),
             boost_visual: pp_view::arcade::BoostVisualState::default(),
@@ -402,6 +409,7 @@ impl INode3D for Game {
             return;
         }
         self.advance_course_load();
+        self.advance_generator_preview();
         self.advance_play_through();
         self.apply_net_boot();
         // A stalled frame should not fling the bike. Hold-to-repeat uses the same cap.
@@ -518,6 +526,9 @@ impl INode3D for Game {
         self.present(&telemetry, dt, &together);
         self.refresh_screens(&together);
         self.sync_music();
+        if self.shell.screen() == Screen::Riding {
+            self.sync_music_zone(dt as f32);
+        }
         self.sync_sound(dt);
         self.announce_track();
         if let Some(screens) = self.screens.as_mut() {

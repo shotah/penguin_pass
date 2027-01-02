@@ -1,11 +1,9 @@
-//! Deterministic roadside fan crowds: cheering, waving, clapping, and cyclist tracking.
+//! Deterministic roadside fan crowds: clip selection, cyclist tracking, and tempo.
 //!
 //! Crowd-group local coordinates use X east, Z north, and Y up. Each fan faces
 //! **-Z** at `yaw_rad == 0`, with left on **-X**, right on **+X**, and soles at
-//! `Y = 0`. Meshes use seven articulated rigid parts (`Legs`, `Torso`, `Head`,
-//! `UpperArmL`, `ForearmL`, `UpperArmR`, `ForearmR`) in a parent-child hierarchy
-//! (`Root -> Legs`, `Root -> Torso -> (Head, UpperArmL -> ForearmL, UpperArmR -> ForearmR)`)
-//! driven by the right-handed angles on [`FanPose`].
+//! `Y = 0`. Meshes are skinned glTF people whose body motion comes from
+//! `Idle` / `Wave` / `Cheer` animation clips; head and torso yaw track the rider.
 
 use std::f32::consts::{PI, TAU};
 
@@ -14,6 +12,7 @@ use pp_ground::Field;
 use pp_theme::{Climate, Theme};
 
 use crate::landmark_layout::is_below_water_table;
+use crate::paving::PavingSurfaces;
 
 /// Horizontal clearance outside authored river edges required for a fan spot, metres.
 pub const FAN_RIVER_MARGIN_M: f32 = 1.5;
@@ -28,44 +27,50 @@ const EXCITE_NEAR_M: f32 = 15.0;
 const TRACK_RANGE_M: f32 = 45.0;
 const HEAD_YAW_LIMIT_RAD: f32 = 0.85;
 const TORSO_YAW_LIMIT_RAD: f32 = 0.25;
-const HOP_THRESHOLD: f32 = 0.74;
 
-/// Visual archetype of a roadside spectator and their held prop.
+const WAVE_ENTER_EXCITEMENT: f32 = 0.25;
+const WAVE_LEAVE_EXCITEMENT: f32 = 0.18;
+const CHEER_ENTER_EXCITEMENT: f32 = 0.62;
+const CHEER_LEAVE_EXCITEMENT: f32 = 0.50;
+
+/// Visual archetype of a roadside spectator (skinned glTF person).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FanVariant {
-    /// Traditional alpine spectator holding a cowbell in the right hand.
+    /// Blonde woman, side braid, red sweater, rings a cowbell.
     Alpine,
-    /// Cycling-jersey fan waving a pennant flag in the right hand.
+    /// Stocky man, moustache, cycling cap, polka-dot jersey.
     Jersey,
-    /// Empty-handed trail hiker cheering from the roadside.
+    /// Bearded man, beanie, daypack.
     Hiker,
-    /// Cold-weather fan holding a painted cheer sign in the right hand.
+    /// Woman in long yellow parka, bobble hat, mittens.
     Winter,
-    /// Empty-handed casual spectator in a wide-brim sun hat.
+    /// Lanky ginger teenager in a hoodie, shouts through cupped hands.
     Casual,
-    /// Roadside race photographer with a DSLR camera strapped on the chest.
+    /// Slim man, glasses, vest, camera.
     Photographer,
-    /// Petite alpine villager in a burgundy cardigan, shawl, and midi skirt.
+    /// Grandmother, silver bun, cardigan, long skirt.
     Villager,
-    /// Young spectator in a hoodie holding an oversized #1 foam hand.
+    /// Curly-haired child, jumping cheer.
     Kid,
-    /// Off-bike club cyclist in a gilet and helmet holding a team bidon bottle.
+    /// Woman in helmet, jersey and bib shorts.
     CyclistOffbike,
-    /// Summer tourist in a bucket hat waving a wooden alpine ratchet noisemaker.
+    /// Round-bellied man, flowered shirt, sun hat, sunglasses.
     Tourist,
-    /// Nordic spectator with a red camp mug in the right hand.
+    /// Tall man, long blond beard, patterned sweater.
     Nordic,
-    /// Desert-local fan shaking a brass cowbell in the right hand.
+    /// Older man, straw hat, grey moustache, leather vest.
     DesertLocal,
-    /// Empty-handed fan in a light summer dress.
+    /// Woman with big curls in a sundress.
     SummerDress,
-    /// Summer runner cheering with a sport bottle in the right hand.
+    /// Woman with visor, singlet, race number.
     SummerRunner,
+    /// Woman with a ponytail, ringer tee, rolled jeans.
+    CheerA,
 }
 
 impl FanVariant {
     /// Every fan variant in canonical order.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Alpine,
         Self::Jersey,
         Self::Hiker,
@@ -80,6 +85,7 @@ impl FanVariant {
         Self::DesertLocal,
         Self::SummerDress,
         Self::SummerRunner,
+        Self::CheerA,
     ];
 
     /// glTF manifest id for this fan variant.
@@ -100,40 +106,7 @@ impl FanVariant {
             Self::DesertLocal => "pp_fan_desert_local",
             Self::SummerDress => "pp_fan_summer_dress",
             Self::SummerRunner => "pp_fan_summer_runner",
-        }
-    }
-
-    /// True when the fan carries a prop in their right hand (cowbell, flag, sign,
-    /// foam hand, cycling bidon, wooden noisemaker, camp mug, or sport bottle).
-    #[must_use]
-    pub const fn has_right_prop(self) -> bool {
-        matches!(
-            self,
-            Self::Alpine
-                | Self::Jersey
-                | Self::Winter
-                | Self::Kid
-                | Self::CyclistOffbike
-                | Self::Tourist
-                | Self::Nordic
-                | Self::DesertLocal
-                | Self::SummerRunner
-        )
-    }
-
-    /// Picks a natural default cheering style for this variant from a deterministic roll.
-    #[must_use]
-    pub const fn default_style(self, roll: u32) -> CheerStyle {
-        if matches!(self, Self::Photographer) {
-            CheerStyle::TakePhoto
-        } else if self.has_right_prop() {
-            CheerStyle::WaveRightProp
-        } else {
-            match roll % 3 {
-                0 => CheerStyle::WaveBoth,
-                1 => CheerStyle::Clap,
-                _ => CheerStyle::FistPump,
-            }
+            Self::CheerA => "pp_fan_cheer_a",
         }
     }
 
@@ -162,6 +135,7 @@ impl FanVariant {
                 Self::SummerDress,
                 Self::SummerRunner,
                 Self::Alpine,
+                Self::CheerA,
             ],
             CrowdClimate::Hot => &[
                 Self::DesertLocal,
@@ -173,6 +147,7 @@ impl FanVariant {
                 Self::Kid,
                 Self::Photographer,
                 Self::CyclistOffbike,
+                Self::CheerA,
             ],
         }
     }
@@ -216,19 +191,27 @@ impl CrowdClimate {
     }
 }
 
-/// Arm and torso cheering choreography for a spectator.
+/// Body animation clip for a skinned roadside fan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CheerStyle {
-    /// Both arms raised overhead, waving side-to-side.
-    WaveBoth,
-    /// Right arm raised overhead shaking a prop; left arm pumping at chest height.
-    WaveRightProp,
-    /// Both arms pitched forward, clapping rhythmically together.
-    Clap,
-    /// Alternating energetic upward fist pumps.
-    FistPump,
-    /// Both bent elbows framing a camera toward the passing cyclist, with a shutter nod.
-    TakePhoto,
+pub enum FanClip {
+    /// Relaxed roadside idle loop.
+    Idle,
+    /// Waving as the rider approaches.
+    Wave,
+    /// Full cheer when the rider is near.
+    Cheer,
+}
+
+impl FanClip {
+    /// glTF / Godot animation name for this clip.
+    #[must_use]
+    pub const fn clip_name(self) -> &'static str {
+        match self {
+            Self::Idle => "Idle",
+            Self::Wave => "Wave",
+            Self::Cheer => "Cheer",
+        }
+    }
 }
 
 /// Static placement and personality parameters for one fan in a crowd group.
@@ -246,13 +229,11 @@ pub struct FanPlacement {
     pub variant: FanVariant,
     /// Uniform height/scale multiplier (typically `0.93..1.07`).
     pub scale: f32,
-    /// Cheering choreography style.
-    pub style: CheerStyle,
     /// Animation phase offset in radians (`0..TAU`) so neighbors stay out of sync.
     pub phase_offset: f32,
 }
 
-/// Computed per-frame rig pose for one roadside fan.
+/// Computed per-frame state for one roadside fan.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FanPose {
     /// Spectator mesh archetype.
@@ -267,42 +248,16 @@ pub struct FanPose {
     pub z: f32,
     /// Root facing yaw around **+Y** in radians (`0.0` faces **-Z**).
     pub yaw_rad: f32,
-    /// Vertical hop offset above `y` in meters (`>= 0.0`).
-    pub hop_y_m: f32,
-    /// Legs pitch around **+X** in radians (subtle crouch / weight shift).
-    pub legs_pitch_rad: f32,
-    /// Torso pitch around **+X** in radians.
-    pub torso_pitch_rad: f32,
-    /// Torso yaw around **+Y** in radians (positive turns left toward **-X**).
-    pub torso_yaw_rad: f32,
-    /// Torso roll around **+Z** in radians.
-    pub torso_roll_rad: f32,
-    /// Head pitch around **+X** in radians.
-    pub head_pitch_rad: f32,
     /// Head yaw around **+Y** in radians (positive turns left toward **-X**).
     pub head_yaw_rad: f32,
-    /// Head roll around **+Z** in radians (expressive tilt).
-    pub head_roll_rad: f32,
-    /// Left upper-arm pitch around **+X** (positive swings forward `-Z` and up `+Y`).
-    pub arm_l_pitch_rad: f32,
-    /// Left upper-arm roll around **+Z** (negative abducts outward toward `-X`).
-    pub arm_l_roll_rad: f32,
-    /// Left upper-arm yaw around **+Y** (negative brings a forward arm inward toward `+X`).
-    pub arm_l_yaw_rad: f32,
-    /// Left forearm elbow flexion around **+X** (`>= 0.0` bends forward/up).
-    pub forearm_l_pitch_rad: f32,
-    /// Left forearm yaw around **+Y** (negative swings forward forearm inward toward `+X`).
-    pub forearm_l_yaw_rad: f32,
-    /// Right upper-arm pitch around **+X** (positive swings forward `-Z` and up `+Y`).
-    pub arm_r_pitch_rad: f32,
-    /// Right upper-arm roll around **+Z** (positive abducts outward toward `+X`).
-    pub arm_r_roll_rad: f32,
-    /// Right upper-arm yaw around **+Y** (positive brings a forward arm inward toward `-X`).
-    pub arm_r_yaw_rad: f32,
-    /// Right forearm elbow flexion around **+X** (`>= 0.0` bends forward/up).
-    pub forearm_r_pitch_rad: f32,
-    /// Right forearm yaw around **+Y** (positive swings forward forearm inward toward `-X`).
-    pub forearm_r_yaw_rad: f32,
+    /// Torso yaw around **+Y** in radians (positive turns left toward **-X**).
+    pub torso_yaw_rad: f32,
+    /// Active body animation clip.
+    pub clip: FanClip,
+    /// Per-fan animation tempo multiplier.
+    pub tempo: f32,
+    /// Normalized loop phase in `0..1` (spawn offset into the clip).
+    pub phase: f32,
 }
 
 /// Whether a crowd spectator spot at world `(wx, wz)` with ground height
@@ -384,29 +339,10 @@ struct FanState {
     placement: FanPlacement,
     tempo: f32,
     excitement: f32,
-    hop_enthusiasm: f32,
     excite_reach_offset_m: f32,
     head_yaw_rad: f32,
     torso_yaw_rad: f32,
-}
-
-#[derive(Clone, Copy, Default)]
-struct PoseChannels {
-    torso_pitch_rad: f32,
-    torso_roll_rad: f32,
-    head_pitch_rad: f32,
-    head_roll_rad: f32,
-    legs_pitch_rad: f32,
-    arm_l_pitch_rad: f32,
-    arm_l_roll_rad: f32,
-    arm_l_yaw_rad: f32,
-    forearm_l_pitch_rad: f32,
-    forearm_l_yaw_rad: f32,
-    arm_r_pitch_rad: f32,
-    arm_r_roll_rad: f32,
-    arm_r_yaw_rad: f32,
-    forearm_r_pitch_rad: f32,
-    forearm_r_yaw_rad: f32,
+    clip: FanClip,
 }
 
 impl Crowd {
@@ -420,20 +356,15 @@ impl Crowd {
             let placement = sanitize_placement(raw);
             let tempo = rng.range_f32(0.88, 1.16);
             let head_yaw_rad = placement.phase_offset.sin() * 0.14;
-            let hop_enthusiasm = if rng.unit() < 0.55 {
-                rng.range_f32(0.7, 1.0)
-            } else {
-                rng.range_f32(0.0, 0.15)
-            };
             let excite_reach_offset_m = rng.range_f32(-4.0, 4.0);
             fans.push(FanState {
                 placement,
                 tempo,
                 excitement: BASELINE_EXCITEMENT,
-                hop_enthusiasm,
                 excite_reach_offset_m,
                 head_yaw_rad,
                 torso_yaw_rad: 0.0,
+                clip: FanClip::Idle,
             });
         }
         let poses = Vec::with_capacity(fans.len());
@@ -447,7 +378,7 @@ impl Crowd {
     }
 
     /// Advances the crowd by `dt_s` seconds (clamped to `[0.0, 0.25]`), updating
-    /// excitement, cyclist tracking, and cheering poses.
+    /// excitement, cyclist tracking, clip selection, and poses.
     pub fn tick(&mut self, dt_s: f32, rider_local_xz: Option<(f32, f32)>) {
         let dt_s = if dt_s.is_finite() {
             dt_s.clamp(0.0, 0.25)
@@ -472,6 +403,7 @@ impl Crowd {
                 };
                 let ex_alpha = exp_blend(dt_s, rate);
                 fan.excitement = lerp(fan.excitement, target_excitement, ex_alpha);
+                fan.clip = next_clip(fan.clip, fan.excitement);
 
                 let (target_head_yaw, target_torso_yaw) =
                     target_tracking_yaw(fan.placement, time_s, rider);
@@ -501,11 +433,38 @@ impl Crowd {
         self.fans.is_empty()
     }
 
+    /// Raises fans whose soles lie on recorded paving so they stand on the slab top.
+    ///
+    /// `origin` and `yaw` map crowd-group local coordinates to world space (same
+    /// convention as [`crate::landmark_layout::child_world_xz`]). Only raises `y`;
+    /// repeated calls are idempotent.
+    pub fn seat_on_paving(&mut self, paving: &PavingSurfaces, origin: [f32; 3], yaw: f32) -> bool {
+        let (sin_y, cos_y) = yaw.sin_cos();
+        let mut changed = false;
+        for fan in &mut self.fans {
+            let p = &mut fan.placement;
+            let wx = origin[0] + p.x * cos_y + p.z * sin_y;
+            let wz = origin[2] - p.x * sin_y + p.z * cos_y;
+            let sole_world_y = origin[1] + p.y;
+            let Some(top) = paving.top_y([wx, sole_world_y, wz]) else {
+                continue;
+            };
+            let target_y = top - origin[1];
+            if target_y > p.y + 1.0e-4 {
+                p.y = target_y;
+                changed = true;
+            }
+        }
+        if changed {
+            self.compute_poses();
+        }
+        changed
+    }
+
     fn compute_poses(&mut self) {
         self.poses.clear();
-        let time_s = self.time_s;
         for fan in &self.fans {
-            self.poses.push(evaluate_pose(fan, time_s));
+            self.poses.push(evaluate_pose(fan));
         }
     }
 }
@@ -579,234 +538,44 @@ fn target_tracking_yaw(p: FanPlacement, time_s: f32, rider: Option<(f32, f32)>) 
     (ambient_head, 0.0)
 }
 
-fn cheer_smooth(ex: f32) -> f32 {
-    let cheer = ((ex - 0.14) / 0.86).clamp(0.0, 1.0);
-    cheer * cheer * (3.0 - 2.0 * cheer)
-}
-
-fn idle_channels(phase: f32, offset: f32) -> PoseChannels {
-    let breath = (phase * 1.4 + offset).sin();
-    let sway = (phase * 0.85 + offset).sin();
-    let head_sway = (phase * 0.7 + offset).sin();
-    let arm_l_wiggle = (phase * 1.1 + offset).sin();
-    let arm_r_wiggle = (phase * 1.15 + offset * 0.7).cos();
-    let elbow_l = 0.30 + 0.08 * (phase * 0.9 + offset).sin().abs();
-    let elbow_r = 0.32 + 0.10 * (phase * 0.95 + offset * 1.1).cos().abs();
-
-    PoseChannels {
-        torso_pitch_rad: 0.015 + breath * 0.018,
-        torso_roll_rad: sway * 0.025,
-        head_pitch_rad: breath * 0.02,
-        head_roll_rad: head_sway * 0.04,
-        legs_pitch_rad: sway * 0.012,
-        arm_l_pitch_rad: 0.10 + 0.04 * arm_l_wiggle,
-        arm_l_roll_rad: -0.10,
-        arm_l_yaw_rad: 0.0,
-        forearm_l_pitch_rad: elbow_l.clamp(0.30, 0.38),
-        forearm_l_yaw_rad: 0.0,
-        arm_r_pitch_rad: 0.14 + 0.04 * arm_r_wiggle,
-        arm_r_roll_rad: 0.10,
-        arm_r_yaw_rad: 0.0,
-        forearm_r_pitch_rad: elbow_r.clamp(0.32, 0.42),
-        forearm_r_yaw_rad: 0.0,
-    }
-}
-
-fn active_channels(style: CheerStyle, phase: f32, offset: f32, ex: f32) -> PoseChannels {
-    match style {
-        CheerStyle::WaveBoth => {
-            let wave_phase = phase * (4.2 + 1.6 * ex) + offset;
-            let wave = wave_phase.sin();
-            let follow = (wave_phase - 0.55).sin();
-            let pitch_base = 2.05 + 0.30 * ex;
-            let pitch_bob = 0.07 * (0.5 + 0.5 * ex);
-            let wave_amp = 0.26 + wave * 0.24;
-            let elbow = 0.42 + 0.36 * ex;
-            PoseChannels {
-                torso_pitch_rad: 0.04 + 0.05 * ex,
-                torso_roll_rad: wave * 0.08,
-                head_pitch_rad: 0.04 + 0.06 * ex,
-                head_roll_rad: wave * 0.06,
-                legs_pitch_rad: 0.0,
-                arm_l_pitch_rad: pitch_base + wave * pitch_bob,
-                arm_l_roll_rad: -wave_amp,
-                arm_l_yaw_rad: 0.0,
-                forearm_l_pitch_rad: (elbow + follow * 0.14).clamp(0.42, 0.78),
-                forearm_l_yaw_rad: 0.0,
-                arm_r_pitch_rad: pitch_base - wave * pitch_bob,
-                arm_r_roll_rad: wave_amp,
-                arm_r_yaw_rad: 0.0,
-                forearm_r_pitch_rad: (elbow - follow * 0.14).clamp(0.42, 0.78),
-                forearm_r_yaw_rad: 0.0,
+fn next_clip(current: FanClip, excitement: f32) -> FanClip {
+    let ex = excitement.clamp(0.0, 1.0);
+    match current {
+        FanClip::Idle => {
+            if ex >= CHEER_ENTER_EXCITEMENT {
+                FanClip::Cheer
+            } else if ex >= WAVE_ENTER_EXCITEMENT {
+                FanClip::Wave
+            } else {
+                FanClip::Idle
             }
         }
-        CheerStyle::WaveRightProp => {
-            let shake_phase = phase * (6.2 + 2.4 * ex) + offset;
-            let shake = shake_phase.sin();
-            let shake_lag = (shake_phase - 0.35).sin();
-            let pump = (shake_phase * 0.5).sin();
-            let flick_pitch = shake * 0.32 + shake_lag * 0.12;
-            let flick_yaw = shake_lag * 0.22;
-            let elbow_r = 0.65 + 0.40 * ex;
-            PoseChannels {
-                torso_pitch_rad: 0.03 + 0.06 * ex,
-                torso_roll_rad: -0.03 + pump * 0.06,
-                head_pitch_rad: 0.04 + 0.05 * ex,
-                head_roll_rad: shake * 0.04,
-                legs_pitch_rad: 0.0,
-                arm_l_pitch_rad: 0.48 + pump * 0.22 + 0.10 * ex,
-                arm_l_roll_rad: -0.16 - 0.06 * ex,
-                arm_l_yaw_rad: -0.05,
-                forearm_l_pitch_rad: (1.18 + pump * 0.25).clamp(0.55, 1.55),
-                forearm_l_yaw_rad: 0.0,
-                arm_r_pitch_rad: 1.95 + 0.25 * ex + flick_pitch * 0.15,
-                arm_r_roll_rad: 0.20 + shake_lag * 0.18,
-                arm_r_yaw_rad: flick_yaw,
-                forearm_r_pitch_rad: (elbow_r + flick_pitch).clamp(0.65, 1.05),
-                forearm_r_yaw_rad: flick_yaw * 0.85,
+        FanClip::Wave => {
+            if ex >= CHEER_ENTER_EXCITEMENT {
+                FanClip::Cheer
+            } else if ex < WAVE_LEAVE_EXCITEMENT {
+                FanClip::Idle
+            } else {
+                FanClip::Wave
             }
         }
-        CheerStyle::Clap => {
-            let clap_phase = phase * (6.8 + 2.6 * ex) + offset;
-            let clap_sin = clap_phase.sin();
-            let clap_open = (0.5 + 0.5 * clap_sin).powf(0.65);
-            let arm_pitch = 0.52 + 0.12 * ex + clap_sin.abs() * 0.03;
-            let elbow = 1.48 + 0.14 * ex;
-            let yaw_mag = 0.46 - clap_open * 0.38;
-            PoseChannels {
-                torso_pitch_rad: 0.04 + 0.04 * ex + clap_sin * 0.025,
-                torso_roll_rad: (clap_phase * 0.5).sin() * 0.03,
-                head_pitch_rad: 0.02 + clap_sin * 0.035,
-                head_roll_rad: clap_sin * 0.02,
-                legs_pitch_rad: 0.0,
-                arm_l_pitch_rad: arm_pitch,
-                arm_l_roll_rad: -0.08 - clap_open * 0.06,
-                arm_l_yaw_rad: -yaw_mag * 0.15,
-                forearm_l_pitch_rad: elbow,
-                forearm_l_yaw_rad: -yaw_mag,
-                arm_r_pitch_rad: arm_pitch,
-                arm_r_roll_rad: 0.08 + clap_open * 0.06,
-                arm_r_yaw_rad: yaw_mag * 0.15,
-                forearm_r_pitch_rad: elbow,
-                forearm_r_yaw_rad: yaw_mag,
-            }
-        }
-        CheerStyle::FistPump => {
-            let pump_phase = phase * (4.8 + 2.2 * ex) + offset;
-            let pump_l = 0.5 + 0.5 * pump_phase.sin();
-            let pump_r = 0.5 + 0.5 * (pump_phase + PI * 0.85).sin();
-            let arm_l_upper = 0.62 + (2.28 - 0.62) * pump_l;
-            let arm_r_upper = 0.62 + (2.28 - 0.62) * pump_r;
-            let elbow_l = 1.85 + (0.35 - 1.85) * pump_l;
-            let elbow_r = 1.85 + (0.35 - 1.85) * pump_r;
-            PoseChannels {
-                torso_pitch_rad: 0.04 + 0.06 * ex,
-                torso_roll_rad: pump_phase.sin() * (0.05 + 0.05 * ex),
-                head_pitch_rad: 0.04 + 0.05 * ex + pump_phase.sin() * 0.03,
-                head_roll_rad: (pump_phase * 0.5).sin() * 0.04,
-                legs_pitch_rad: 0.0,
-                arm_l_pitch_rad: arm_l_upper,
-                arm_l_roll_rad: -0.14 - 0.10 * pump_l,
-                arm_l_yaw_rad: -0.05 * (1.0 - pump_l),
-                forearm_l_pitch_rad: elbow_l.max(0.35),
-                forearm_l_yaw_rad: 0.0,
-                arm_r_pitch_rad: arm_r_upper,
-                arm_r_roll_rad: 0.14 + 0.10 * pump_r,
-                arm_r_yaw_rad: 0.05 * (1.0 - pump_r),
-                forearm_r_pitch_rad: elbow_r.max(0.35),
-                forearm_r_yaw_rad: 0.0,
-            }
-        }
-        CheerStyle::TakePhoto => {
-            let nod_phase = phase * (5.4 + 2.0 * ex) + offset;
-            let nod = nod_phase.sin();
-            let inward = 0.12 + 0.06 * ex;
-            PoseChannels {
-                torso_pitch_rad: -0.05 - 0.02 * ex,
-                torso_roll_rad: nod * 0.02,
-                head_pitch_rad: 0.06 + nod * (0.05 + 0.06 * ex),
-                head_roll_rad: nod * 0.03,
-                legs_pitch_rad: 0.02 * nod.max(0.0),
-                arm_l_pitch_rad: 0.88 + 0.06 * ex,
-                arm_l_roll_rad: -inward,
-                arm_l_yaw_rad: -0.10,
-                forearm_l_pitch_rad: 1.62,
-                forearm_l_yaw_rad: -0.38,
-                arm_r_pitch_rad: 0.88 + 0.06 * ex,
-                arm_r_roll_rad: inward,
-                arm_r_yaw_rad: 0.10,
-                forearm_r_pitch_rad: 1.62,
-                forearm_r_yaw_rad: 0.38,
+        FanClip::Cheer => {
+            if ex < CHEER_LEAVE_EXCITEMENT {
+                if ex < WAVE_LEAVE_EXCITEMENT {
+                    FanClip::Idle
+                } else {
+                    FanClip::Wave
+                }
+            } else {
+                FanClip::Cheer
             }
         }
     }
 }
 
-fn blend_channels(idle: PoseChannels, active: PoseChannels, cheer_s: f32) -> PoseChannels {
-    PoseChannels {
-        torso_pitch_rad: lerp(idle.torso_pitch_rad, active.torso_pitch_rad, cheer_s),
-        torso_roll_rad: lerp(idle.torso_roll_rad, active.torso_roll_rad, cheer_s),
-        head_pitch_rad: lerp(idle.head_pitch_rad, active.head_pitch_rad, cheer_s),
-        head_roll_rad: lerp(idle.head_roll_rad, active.head_roll_rad, cheer_s),
-        legs_pitch_rad: lerp(idle.legs_pitch_rad, active.legs_pitch_rad, cheer_s),
-        arm_l_pitch_rad: lerp(idle.arm_l_pitch_rad, active.arm_l_pitch_rad, cheer_s),
-        arm_l_roll_rad: lerp(idle.arm_l_roll_rad, active.arm_l_roll_rad, cheer_s),
-        arm_l_yaw_rad: lerp(idle.arm_l_yaw_rad, active.arm_l_yaw_rad, cheer_s),
-        forearm_l_pitch_rad: lerp(
-            idle.forearm_l_pitch_rad,
-            active.forearm_l_pitch_rad,
-            cheer_s,
-        ),
-        forearm_l_yaw_rad: lerp(idle.forearm_l_yaw_rad, active.forearm_l_yaw_rad, cheer_s),
-        arm_r_pitch_rad: lerp(idle.arm_r_pitch_rad, active.arm_r_pitch_rad, cheer_s),
-        arm_r_roll_rad: lerp(idle.arm_r_roll_rad, active.arm_r_roll_rad, cheer_s),
-        arm_r_yaw_rad: lerp(idle.arm_r_yaw_rad, active.arm_r_yaw_rad, cheer_s),
-        forearm_r_pitch_rad: lerp(
-            idle.forearm_r_pitch_rad,
-            active.forearm_r_pitch_rad,
-            cheer_s,
-        ),
-        forearm_r_yaw_rad: lerp(idle.forearm_r_yaw_rad, active.forearm_r_yaw_rad, cheer_s),
-    }
-}
-
-fn soften_elbows(ch: &mut PoseChannels) {
-    ch.forearm_l_pitch_rad = ch.forearm_l_pitch_rad.clamp(0.15, 2.2);
-    ch.forearm_r_pitch_rad = ch.forearm_r_pitch_rad.clamp(0.15, 2.2);
-}
-
-fn evaluate_pose(fan: &FanState, time_s: f32) -> FanPose {
+fn evaluate_pose(fan: &FanState) -> FanPose {
     let p = fan.placement;
-    let ex = fan.excitement.clamp(0.0, 1.0);
-    let cheer_s = cheer_smooth(ex);
-    let phase = time_s * fan.tempo;
-    let offset = p.phase_offset;
-
-    let idle = idle_channels(phase, offset);
-    let active = active_channels(p.style, phase, offset, ex);
-    let mut ch = blend_channels(idle, active, cheer_s);
-    soften_elbows(&mut ch);
-
-    let hop_hype = if ex > HOP_THRESHOLD {
-        ((ex - HOP_THRESHOLD) / (1.0 - HOP_THRESHOLD)).clamp(0.0, 1.0) * fan.hop_enthusiasm
-    } else {
-        0.0
-    };
-    let hop_scale = if p.style == CheerStyle::TakePhoto {
-        hop_hype * 0.12
-    } else {
-        hop_hype
-    };
-
-    let hop_phase = phase * 5.6 + offset * 1.3;
-    let hop_sin = hop_phase.sin();
-    let hop_up = hop_sin.max(0.0);
-    let hop_curve = hop_up * hop_up * hop_up;
-    let hop_y_m = (hop_curve * 0.11 * hop_scale).min(0.11);
-
-    let anticip = (hop_phase - 0.35).sin().max(0.0) * hop_scale * 0.08;
-    ch.legs_pitch_rad += anticip;
-
+    let phase = p.phase_offset / TAU;
     FanPose {
         variant: p.variant,
         scale: p.scale,
@@ -814,24 +583,11 @@ fn evaluate_pose(fan: &FanState, time_s: f32) -> FanPose {
         y: p.y,
         z: p.z,
         yaw_rad: p.base_yaw_rad,
-        hop_y_m: hop_y_m.max(0.0),
-        legs_pitch_rad: ch.legs_pitch_rad,
-        torso_pitch_rad: ch.torso_pitch_rad,
-        torso_yaw_rad: fan.torso_yaw_rad,
-        torso_roll_rad: ch.torso_roll_rad,
-        head_pitch_rad: ch.head_pitch_rad,
         head_yaw_rad: fan.head_yaw_rad,
-        head_roll_rad: ch.head_roll_rad,
-        arm_l_pitch_rad: ch.arm_l_pitch_rad,
-        arm_l_roll_rad: ch.arm_l_roll_rad,
-        arm_l_yaw_rad: ch.arm_l_yaw_rad,
-        forearm_l_pitch_rad: ch.forearm_l_pitch_rad,
-        forearm_l_yaw_rad: ch.forearm_l_yaw_rad,
-        arm_r_pitch_rad: ch.arm_r_pitch_rad,
-        arm_r_roll_rad: ch.arm_r_roll_rad,
-        arm_r_yaw_rad: ch.arm_r_yaw_rad,
-        forearm_r_pitch_rad: ch.forearm_r_pitch_rad,
-        forearm_r_yaw_rad: ch.forearm_r_yaw_rad,
+        torso_yaw_rad: fan.torso_yaw_rad,
+        clip: fan.clip,
+        tempo: fan.tempo,
+        phase,
     }
 }
 

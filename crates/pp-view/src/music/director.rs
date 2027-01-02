@@ -1,17 +1,81 @@
 //! Director, rotation, scene decisions, and volume helpers.
 
-use super::library::{CourseMood, Library, TrackInfo};
+use super::library::{CourseMood, Library, MusicPalette, TrackInfo, track_matches_file};
 
 /// Crossfade when the scene changes, in seconds.
 pub const SCENE_CROSSFADE_SECS: f32 = 1.5;
 /// Crossfade when a ride track hands off to the next one, in seconds.
 pub const TRACK_CROSSFADE_SECS: f32 = 0.5;
+/// Outgoing fade when an altitude or area zone changes.
+pub const ZONE_FADE_OUT_SECS: f32 = 2.0;
+/// Incoming fade after a zone change.
+pub const ZONE_FADE_IN_SECS: f32 = 2.2;
+/// Gap before the incoming zone track rises.
+pub const ZONE_INCOMING_DELAY_SECS: f32 = 1.2;
+/// Crossfade when a timed segment swaps the palette.
+pub const SEGMENT_CROSSFADE_SECS: f32 = 1.1;
+/// Fade when ambience should own the ride.
+pub const SILENT_FADE_SECS: f32 = 2.5;
 /// Slider position used when the rider has not chosen one.
 pub const DEFAULT_VOLUME_PERCENT: u8 = 60;
 /// How far the pause menu pulls the music back, in decibels.
 pub const DUCK_DB: f32 = -12.0;
 /// Lighter duck while the coach speaks. Pause duck wins when both apply.
 pub const VOICE_DUCK_DB: f32 = -6.0;
+
+/// Staggered fade-out, optional delay, then fade-in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FadeShape {
+    /// Seconds for the outgoing stream to fade down to silence.
+    pub out_secs: f32,
+    /// Seconds to wait before the incoming stream starts fading in.
+    pub in_delay_secs: f32,
+    /// Seconds for the incoming stream to fade up to full level.
+    pub in_secs: f32,
+}
+
+impl FadeShape {
+    #[must_use]
+    pub const fn instant() -> Self {
+        Self {
+            out_secs: 0.0,
+            in_delay_secs: 0.0,
+            in_secs: 0.0,
+        }
+    }
+
+    #[must_use]
+    pub const fn crossfade(secs: f32) -> Self {
+        Self {
+            out_secs: secs,
+            in_delay_secs: 0.0,
+            in_secs: secs,
+        }
+    }
+
+    #[must_use]
+    pub const fn zone_transition() -> Self {
+        Self {
+            out_secs: ZONE_FADE_OUT_SECS,
+            in_delay_secs: ZONE_INCOMING_DELAY_SECS,
+            in_secs: ZONE_FADE_IN_SECS,
+        }
+    }
+
+    #[must_use]
+    pub const fn fade_in(secs: f32) -> Self {
+        Self {
+            out_secs: 0.0,
+            in_delay_secs: 0.0,
+            in_secs: secs,
+        }
+    }
+
+    #[must_use]
+    pub fn total_secs(self) -> f32 {
+        self.out_secs.max(self.in_delay_secs + self.in_secs)
+    }
+}
 
 /// Where the music should sit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,8 +93,8 @@ pub struct PlayRequest {
     pub track: TrackInfo,
     /// Title loops. Ride tracks play once.
     pub looping: bool,
-    /// `0.0` starts at full level. A scene change uses [`SCENE_CROSSFADE_SECS`].
-    pub fade_secs: f32,
+    /// Outgoing, delay, and incoming fade timings.
+    pub fade: FadeShape,
 }
 
 /// What the player node should do. `Hold` leaves the current stream alone.
@@ -42,6 +106,8 @@ pub enum Decision {
     Play(PlayRequest),
     /// Fade out. The library has nothing for this scene.
     Stop,
+    /// Fade the current stream down without starting another.
+    FadeOut { fade_secs: f32 },
 }
 
 /// Slider percent to bus decibels.
@@ -174,6 +240,7 @@ impl Rng {
 pub struct Director {
     scene: MusicScene,
     mood: CourseMood,
+    zone_palette: Option<MusicPalette>,
     pause_ducked: bool,
     voice_ducked: bool,
     volume: u8,
@@ -193,6 +260,7 @@ impl Director {
         Self {
             scene: MusicScene::Title,
             mood: CourseMood::default(),
+            zone_palette: None,
             pause_ducked: false,
             voice_ducked: false,
             volume: DEFAULT_VOLUME_PERCENT,
@@ -222,14 +290,32 @@ impl Director {
             return Decision::Hold;
         }
         self.failed.clear();
-        let fade = if self.current_id.is_some() {
-            SCENE_CROSSFADE_SECS
-        } else {
-            0.0
-        };
         match scene {
-            MusicScene::Title => self.play_title(fade),
-            MusicScene::Ride => self.play_ride(fade),
+            MusicScene::Title => {
+                let fade = if self.current_id.is_some() {
+                    FadeShape::crossfade(SCENE_CROSSFADE_SECS)
+                } else {
+                    FadeShape::instant()
+                };
+                self.play_title(fade)
+            }
+            MusicScene::Ride => {
+                if self.effective_palette() == MusicPalette::Silent {
+                    if self.current_id.is_some() {
+                        self.clear_current();
+                        return Decision::FadeOut {
+                            fade_secs: SCENE_CROSSFADE_SECS,
+                        };
+                    }
+                    return Decision::Hold;
+                }
+                let fade = if self.current_id.is_some() {
+                    FadeShape::crossfade(SCENE_CROSSFADE_SECS)
+                } else {
+                    FadeShape::instant()
+                };
+                self.play_ride(fade)
+            }
         }
     }
 
@@ -247,6 +333,9 @@ impl Director {
         if !self.user.is_empty() {
             return Decision::Hold;
         }
+        if self.zone_palette.is_some() {
+            return Decision::Hold;
+        }
         let ride_ids = self.ride_ids();
         if self
             .current_id
@@ -255,7 +344,52 @@ impl Director {
         {
             return Decision::Hold;
         }
-        self.play_ride(SCENE_CROSSFADE_SECS)
+        self.play_ride(FadeShape::crossfade(SCENE_CROSSFADE_SECS))
+    }
+
+    /// Altitude, area, or segment palette. `prompt` uses the faster segment crossfade.
+    pub fn set_zone_palette(&mut self, palette: Option<MusicPalette>, prompt: bool) -> Decision {
+        if self.zone_palette == palette {
+            return Decision::Hold;
+        }
+        let old_effective = self.effective_palette();
+        self.zone_palette = palette;
+        let new_effective = self.effective_palette();
+        if old_effective == new_effective {
+            return Decision::Hold;
+        }
+        self.failed.clear();
+        if self.scene != MusicScene::Ride || !self.user.is_empty() {
+            return Decision::Hold;
+        }
+        if new_effective == MusicPalette::Silent {
+            if self.current_id.is_some() {
+                self.clear_current();
+                return Decision::FadeOut {
+                    fade_secs: SILENT_FADE_SECS,
+                };
+            }
+            return Decision::Hold;
+        }
+        if self
+            .current_id
+            .as_ref()
+            .is_some_and(|id| self.ride_ids().iter().any(|candidate| candidate == id))
+        {
+            return Decision::Hold;
+        }
+        let fade = if self.current_id.is_none() {
+            FadeShape::fade_in(if prompt {
+                SEGMENT_CROSSFADE_SECS
+            } else {
+                SILENT_FADE_SECS
+            })
+        } else if prompt {
+            FadeShape::crossfade(SEGMENT_CROSSFADE_SECS)
+        } else {
+            FadeShape::zone_transition()
+        };
+        self.play_ride(fade)
     }
 
     /// Pause menu. Does not change the track.
@@ -295,15 +429,20 @@ impl Director {
         {
             return Decision::Hold;
         }
-        self.play_ride(SCENE_CROSSFADE_SECS)
+        self.play_ride(FadeShape::crossfade(SCENE_CROSSFADE_SECS))
     }
 
     /// The current stream ended, or the ride reached the crossfade point.
     pub fn on_finished(&mut self) -> Decision {
         self.failed.clear();
         match self.scene {
-            MusicScene::Title => self.play_title(0.0),
-            MusicScene::Ride => self.play_ride(TRACK_CROSSFADE_SECS),
+            MusicScene::Title => self.play_title(FadeShape::instant()),
+            MusicScene::Ride => {
+                if self.user.is_empty() && self.effective_palette() == MusicPalette::Silent {
+                    return Decision::Hold;
+                }
+                self.play_ride(FadeShape::crossfade(TRACK_CROSSFADE_SECS))
+            }
         }
     }
 
@@ -313,7 +452,10 @@ impl Director {
             return Decision::Hold;
         }
         self.failed.clear();
-        self.play_ride(TRACK_CROSSFADE_SECS)
+        if self.user.is_empty() && self.effective_palette() == MusicPalette::Silent {
+            return Decision::Hold;
+        }
+        self.play_ride(FadeShape::crossfade(TRACK_CROSSFADE_SECS))
     }
 
     /// The loader could not read `id`. Try another file, then stop.
@@ -327,8 +469,8 @@ impl Director {
             self.current_scene = None;
         }
         match self.scene {
-            MusicScene::Title => self.play_title(0.0),
-            MusicScene::Ride => self.play_ride(0.0),
+            MusicScene::Title => self.play_title(FadeShape::instant()),
+            MusicScene::Ride => self.play_ride(FadeShape::instant()),
         }
     }
 
@@ -362,7 +504,13 @@ impl Director {
         self.volume
     }
 
-    fn play_title(&mut self, fade: f32) -> Decision {
+    fn effective_palette(&self) -> MusicPalette {
+        self.zone_palette
+            .clone()
+            .unwrap_or_else(|| MusicPalette::from_course_mood(self.mood))
+    }
+
+    fn play_title(&mut self, fade: FadeShape) -> Decision {
         let Some(track) = self.bundled.title.clone() else {
             self.clear_current();
             return Decision::Stop;
@@ -375,14 +523,19 @@ impl Director {
         Decision::Play(PlayRequest {
             track,
             looping: true,
-            fade_secs: fade,
+            fade,
         })
     }
 
-    fn play_ride(&mut self, fade: f32) -> Decision {
+    fn play_ride(&mut self, fade: FadeShape) -> Decision {
         let count = self.ride_tracks().len();
         if count == 0 {
             self.clear_current();
+            if self.user.is_empty() && self.effective_palette() == MusicPalette::Silent {
+                return Decision::FadeOut {
+                    fade_secs: SILENT_FADE_SECS,
+                };
+            }
             return Decision::Stop;
         }
         for _ in 0..count {
@@ -400,7 +553,7 @@ impl Director {
             return Decision::Play(PlayRequest {
                 track,
                 looping: false,
-                fade_secs: fade,
+                fade,
             });
         }
         self.clear_current();
@@ -423,19 +576,18 @@ impl Director {
         if !self.user.is_empty() {
             return self.user.clone();
         }
-        let filtered: Vec<TrackInfo> = self
-            .bundled
-            .rides
-            .iter()
-            .filter(|track| {
-                track.moods.is_empty()
-                    || track
-                        .moods
-                        .iter()
-                        .any(|mood| self.mood.allows_song_mood(*mood))
-            })
-            .cloned()
-            .collect();
+        let palette = self.effective_palette();
+        if palette == MusicPalette::Silent {
+            return Vec::new();
+        }
+        if let MusicPalette::Track(file) = palette {
+            if let Some(track) = self.find_bundled_track_file(&file) {
+                return vec![track];
+            }
+            let fallback = MusicPalette::from_course_mood(self.mood);
+            return filter_bundled(&self.bundled.rides, &fallback);
+        }
+        let filtered = filter_bundled(&self.bundled.rides, &palette);
         if filtered.is_empty() {
             self.bundled.rides.clone()
         } else {
@@ -463,6 +615,31 @@ impl Director {
             })
             .or_else(|| self.user.iter().find(|track| track.id == id).cloned())
     }
+
+    fn find_bundled_track_file(&self, file: &str) -> Option<TrackInfo> {
+        self.bundled
+            .rides
+            .iter()
+            .find(|track| track_matches_file(track, file))
+            .cloned()
+            .or_else(|| {
+                self.bundled.title.as_ref().and_then(|track| {
+                    if track_matches_file(track, file) {
+                        Some(track.clone())
+                    } else {
+                        None
+                    }
+                })
+            })
+    }
+}
+
+fn filter_bundled(rides: &[TrackInfo], palette: &MusicPalette) -> Vec<TrackInfo> {
+    rides
+        .iter()
+        .filter(|track| palette.allows(track))
+        .cloned()
+        .collect()
 }
 
 fn ids_of(tracks: &[TrackInfo]) -> Vec<&str> {

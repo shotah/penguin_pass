@@ -26,17 +26,16 @@ the road on an hour-long effort. Arcade trails stay optional.
 | No shared writers | Two agents never edit the same path in the same wave. Shared paths → sequential waves. |
 | Load contract | No blocking full-lap upload on pick; no `Gd<T>` on a worker. See [godot-adoption.md](godot-adoption.md) §1. |
 | Shipped JSON | Do not edit bytes of shipped built-in `godot/routes/*/route.json` unless a brief explicitly allows a proof route. |
-| Shot PNGs | **Grok** or **Composer** captures snapshots **before** any **Gemini** look slice: run `./x shots` or `course-shots` when the brief names tours, writing PNGs under `target/shots/verify/`. **Gemini 4 Neon High** **inspects** those PNGs only — it **must not** run `./x shots`, `shot.gd`, or `course-shots`. Grok and Composer **must not** judge PNGs. After any pixel change, coordinator schedules Grok/Composer capture, then Gemini inspection. |
-| Gemini spend | A **Gemini** look brief asks only for PNG judgement and look edits. **Gemini must not** run `./x typecheck`, `./x lint`, `./x smoke`, `./x build`, shots, or leak hunts. After Gemini returns, **Grok** or **Composer** runs those checks. |
+| Shot PNGs | After pixel edits, the **look** worker runs `./x shots` or `course-shots` when the brief names tours, writes PNGs under `target/shots/verify/`, and judges them. A separate **coding** worker (`grok-4.7-xhigh` or **Composer**) may capture baseline PNGs before a look slice when the coordinator wants a before/after pair; coding workers **must not** judge PNGs. |
 | Hydrology | River polylines, water-table fill, bank lips, and `Field` carve stay in Rust. Water **pixels** are Godot shader / particles / decals / probes only. |
 | Owner paths | Confirm writable paths from [AGENTS.md](../AGENTS.md) before editing. If a path moved (for example after **G3**), follow the landed owner. |
 | Docs ticks | Status checkbox in [godot-adoption.md](godot-adoption.md): **Composer** when the slice is docs-only. Behaviour docs (`world.md`, `sound.md`, …): the slice owner updates in the same change as the code. |
 | Composer scope | Small mechanical non-visual Rust, JSON, tests, docs ticks only. **Composer never takes a look slice.** |
 | G10 exclusivity | **G10** touches pin, GDExtension API, and packaging readers. No other agent writes those paths in the same wave as **G10**. |
-| `pp-godot` checks | `crates/pp-godot/Cargo.toml` sets `test = false` (no Rust test harness without Godot). After **`pp-godot`** or **`Cargo.toml`** edits: **Grok** or **Composer** runs `./x typecheck`, `./x lint`, `./x smoke`. Do **not** run `CRATE=pp-godot ./x test`. Other crates: run their tests when they exist ([AGENTS.md](../AGENTS.md)). **Gemini never runs these.** |
-| Look + Rust bind | A look slice that edits a `.gdshader` **and** a `.rs` bind or source contract in `pp-godot` still needs the same three commands, but **Grok/Composer** runs them after Gemini returns. Grok/Composer captures shots after pixel edits; Gemini inspects only. |
+| `pp-godot` checks | `crates/pp-godot/Cargo.toml` sets `test = false` (no Rust test harness without Godot). After **`pp-godot`** or **`Cargo.toml`** edits: the slice owner runs `./x typecheck`, `./x lint`, `./x smoke`. Do **not** run `CRATE=pp-godot ./x test`. Other crates: run their tests when they exist ([AGENTS.md](../AGENTS.md)). Look slices on **Grok 5** run these when they touch Rust or shaders. |
+| Look + Rust bind | A look slice that edits a `.gdshader` **and** a `.rs` bind or source contract in `pp-godot` runs `./x typecheck`, `./x lint`, and `./x smoke` in the same worker before return. |
 
-**Agents must refuse:** editing paths outside the brief allow list; judging shot PNGs on Grok/Composer lanes; running `./x shots`, `shot.gd`, `course-shots`, `./x typecheck`, `./x lint`, `./x smoke`, or `./x build` on a **Gemini** lane; inventing a new weather or mist palette unless the brief is a **look** slice; landing Forward+ from bench numbers alone; starting **G10** in parallel with any slice that edits `crates/pp-godot/`.
+**Agents must refuse:** editing paths outside the brief allow list; judging shot PNGs on a **coding** lane (`grok-4.7-xhigh` or **Composer**); inventing a new weather or mist palette unless the brief is a **look** slice; landing Forward+ from bench numbers alone; starting **G10** in parallel with any slice that edits `crates/pp-godot/`.
 
 ---
 
@@ -44,17 +43,13 @@ the road on an hour-long effort. Arcade trails stay optional.
 
 | Lane | Slug | Owns |
 | --- | --- | --- |
-| **Look** | `gemini-4-neon-high` | UI look, images, 3D, **shaders**, particle appearance, trail colour/width, water pixels, fog look, PNG judgement (inspect existing `target/shots/verify/` only) |
+| **Look** | `grok-5-beta-high` | UI look, images, 3D, **shaders**, particle appearance, trail colour/width, water pixels, fog look, `./x shots` capture and PNG judgement |
 | **Code** | `grok-4.7-xhigh` | Larger coding or investigation: 3D audio wiring, `GPUParticles3D` wiring, importer spike, 4.8 bump, Forward+ bench numbers, `Trail3D` node wiring after look numbers exist |
 | **Mechanical** | `composer-2.5-fast` (or `composer-2.5` where that is what the environment lists) | Small mechanical non-visual Rust, JSON, tests, adoption status ticks |
 | **Listen / ride** | Owner (person) | Hear 3D audio on a river and a crowd; Steam Deck frame-time ride for Forward+ |
 | **Coordinator** | Parent agent | Launch, wait, review. Does not implement a visual slice. |
 
-Lanes match [`.cursor/rules/visual-gemini-only.mdc`](../.cursor/rules/visual-gemini-only.mdc), [AGENTS.md](../AGENTS.md) rules 9 and 12, and [game-review-work.md](game-review-work.md) agent lanes.
-
-### Gemini unavailable fallback
-
-While Gemini is unavailable, **`grok-4.7-xhigh` may take a look slice only if the owner assigns it** ([game-review-work.md](game-review-work.md), visual-gemini-only). Composer **never** takes look. Default: park visual slices until Gemini returns.
+Lanes match [`.cursor/rules/visual-work-models.mdc`](../.cursor/rules/visual-work-models.mdc), [AGENTS.md](../AGENTS.md) rules 9 and 12, and [game-review-work.md](game-review-work.md) agent lanes. Composer **never** takes look.
 
 ---
 
@@ -70,7 +65,7 @@ Parallel only when writable paths do not overlap in that wave.
 | **W2** | G2a → G2b | **No** | W0; **not** while G9c holds `atmosphere.rs` | `atmosphere.rs`, `precip.gdshader` |
 | **W3** | G6a → G6b | **No** | W2 preferred (fog shots) | `world/mod.rs`, `atmosphere.rs` |
 | **W4** | G3 | No | W0, W2b, W3b (look slices off old `include_str!` shader paths) | `crates/pp-godot/.../shaders/*`, new `godot/shaders/`, bind sites |
-| **W5** | G4 → Gemini shot match | **No** | W1, W2a | `loader.rs`, `assets.rs`, import spike paths; Gemini reads shots only |
+| **W5** | G4 → Grok 5 shot match | **No** | W1, W2a | `loader.rs`, `assets.rs`, import spike paths; Grok 5 reads shots |
 | **W6** | G10 | No (exclusive) | W1–W5 stable; no other `pp-godot` writer | `tools/godot-version`, `pp-godot/Cargo.toml`, CI/play/cross-platform pin readers |
 | **W7** | G11a → G11b | **No** | W6 | `rider.rs` (wiring then look) |
 | **W8** | G8a → G8b; G12; parked weather look | Sequential sub-steps | G7 already skipped; G8 last; G12 needs W5 + W6; fog/sunny look after G10 | See briefs |
@@ -195,7 +190,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 2. Collect allow lists for all agents in the wave. **Intersect must be empty.** If not, run agents sequentially.
 3. Paste one self-contained brief per worker. Do not ask workers to edit this file.
 4. On return: allow list only; load contract preserved; commands from brief ran clean.
-5. After pixel edits, **Grok** or **Composer** runs `./x typecheck`, `./x lint`, `./x smoke`, and `./x shots` (or `course-shots` when tours are named). Then schedule **Gemini** to inspect the PNGs before declaring visual parity. **Gemini never captures shots and never runs typecheck, lint, smoke, or build.**
+5. After pixel edits on a **coding** slice, **Grok 4.7** or **Composer** runs `./x typecheck`, `./x lint`, `./x smoke`, and `./x shots` (or `course-shots` when tours are named), then schedules **Grok 5** to inspect the PNGs before declaring visual parity. A **look** slice runs those checks itself when it changes pixels or Rust.
 6. **G10:** no parallel `pp-godot` editors; smoke and migration fixes before closing W6.
 7. **G1:** owner person listens on a river course and a crowd landmark before closing W1.
 8. **G8a:** owner person rides Deck; do not land Forward+ from numbers alone.
@@ -207,7 +202,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 ### G9a (wave W0) — water shader wet look
 
-**Model:** `gemini-4-neon-high`
+**Model:** `grok-5-beta-high`
 
 **Goal:** Wet, depth-rich water on **4.7 Mobile** without spray, decals, or probes.
 
@@ -219,7 +214,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 **Constraints:** Enable specular; pull roughness toward art-direction water band **0.12–0.30**; ripple `NORMAL_MAP`; distance-faded glints; stronger foam/flow if 800p shots need it. Optional calm `SCREEN_TEXTURE` only if it stays travel-poster matte. Training first: road, grade, and HUD stay readable.
 
-**Verify:** Gemini inspects existing PNGs and edits look only. Do **not** run typecheck, lint, smoke, build, shots, `shot.gd`, or `course-shots`. After return, Grok/Composer runs those checks and recaptures. If you change `river_water_shader_uses_matte_mobile_depth_contract` in `water.rs`, treat it as a **source contract for readers**.
+**Verify:** `./x typecheck`, `./x lint`, `./x smoke`; `./x shots` (or named `course-shots`) when pixels change; judge PNGs under `target/shots/verify/`. If you change `river_water_shader_uses_matte_mobile_depth_contract` in `water.rs`, treat it as a **source contract for readers**.
 
 **Return payload:** Files changed; courses named in the capture step; contract edits if any; short look notes; PNG judgement summary.
 
@@ -227,7 +222,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 ### G9c (wave W1b) — waterfall spray / shoreline flecks
 
-**Model:** `gemini-4-neon-high`
+**Model:** `grok-5-beta-high`
 
 **Goal:** Particle look for falls and optional shoreline flecks; may wire `GPUParticles3D` because look is the job.
 
@@ -237,7 +232,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 **Forbidden:** Redoing G9a shader contract; hydrology; `docs/godot-adoption-agents.md`.
 
-**Verify:** Inspect waterfall PNGs from the Grok/Composer capture step. Do **not** run typecheck, lint, smoke, build, shots, `shot.gd`, or `course-shots`.
+**Verify:** `./x typecheck`, `./x lint`, `./x smoke`; `./x shots` (or named `course-shots`) when this slice changes pixels or Rust; judge waterfall PNGs under `target/shots/verify/`.
 
 **Return payload:** Exact paths touched; emitter policy; shot verdict.
 
@@ -245,7 +240,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 ### G9d (wave W1b) — damp bank decals
 
-**Model:** `gemini-4-neon-high`
+**Model:** `grok-5-beta-high`
 
 **Goal:** Mobile damp bank decals (≤ 8 per surface). **Skip** if G9a wet-bank already reads at speed.
 
@@ -255,13 +250,13 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 **Forbidden:** `river_water.gdshader` unless a decal-only uniform is required.
 
-**Verify:** Inspect creek/lake PNGs from the Grok/Composer capture step. Do **not** run typecheck, lint, smoke, build, shots, `shot.gd`, or `course-shots`.
+**Verify:** `./x typecheck`, `./x lint`, `./x smoke`; `./x shots` when this slice changes pixels or Rust; judge creek/lake damp-bank PNGs under `target/shots/verify/`. **Skip** if G9a wet banks already read at speed.
 
 ---
 
 ### G9e (wave W1b) — hero-lake reflection probe
 
-**Model:** `gemini-4-neon-high`
+**Model:** `grok-5-beta-high`
 
 **Goal:** Optional `ReflectionProbe` on one hero lake. **Skip** if fresnel/glints already hold.
 
@@ -269,7 +264,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 **Allowed files:** `water.rs`, `upload.rs`, `world/mod.rs` as needed.
 
-**Verify:** Inspect lake PNGs from the Grok/Composer capture step. Do **not** run typecheck, lint, smoke, build, shots, `shot.gd`, or `course-shots`.
+**Verify:** `./x typecheck`, `./x lint`, `./x smoke`; `./x shots` when this slice changes pixels or Rust; judge hero-lake PNGs under `target/shots/verify/`. **Skip** if G9a fresnel/glints already hold.
 
 ---
 
@@ -307,7 +302,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 ### G2b (wave W2) — precip look
 
-**Model:** `gemini-4-neon-high`
+**Model:** `grok-5-beta-high`
 
 **Goal:** Inspect rain/snow/dust shots; revise particle look if wiring diverged.
 
@@ -315,7 +310,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 **Allowed files:** `atmosphere.rs`, `precip.gdshader`.
 
-**Verify:** Inspect precip PNGs from the G2a Grok capture step. Do **not** run typecheck, lint, smoke, build, shots, `shot.gd`, or `course-shots`.
+**Verify:** `./x typecheck`, `./x lint`, `./x smoke`; `./x shots` rain/snow/dust when this slice changes pixels or Rust; judge precip PNGs under `target/shots/verify/`.
 
 ---
 
@@ -329,13 +324,13 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 **Allowed files:** `crates/pp-godot/src/world/shaders/*`, new `godot/shaders/*`, bind sites, export includes.
 
-**Verify:** `./x typecheck`, `./x lint`, `./x smoke`, `./x shots`. Grok does not judge PNGs.
+**Verify:** `./x typecheck`, `./x lint`, `./x smoke`, `./x shots`. Coding worker does not judge PNGs.
 
 ---
 
 ### G4 (wave W5) — importer / threaded load spike
 
-**Model:** `grok-4.7-xhigh` then **Gemini** shot match
+**Model:** `grok-4.7-xhigh` then **Grok 5** shot match
 
 **Goal:** Spike import + threaded load for one tree and one landmark vs today’s `GLTFDocument` path; pick stays live.
 
@@ -343,7 +338,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 **Allowed files:** `loader.rs`, `assets.rs`, spike-only paths documented in return.
 
-**Verify:** `./x typecheck`, `./x lint`, `./x smoke`; timings + `./x shots`. Coordinator schedules **Gemini** to inspect shot match.
+**Verify:** Coding worker: `./x typecheck`, `./x lint`, `./x smoke`; timings + `./x shots`. Coordinator schedules **Grok 5** to inspect shot match.
 
 ---
 
@@ -361,25 +356,25 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 ### G6b (wave W3) — height fog look
 
-**Model:** `gemini-4-neon-high`
+**Model:** `grok-5-beta-high`
 
 **Depends on:** G6a.
 
 **Allowed files:** `mod.rs`, `atmosphere.rs`.
 
-**Verify:** Inspect fog PNGs from the G6a Grok capture step. Do **not** run typecheck, lint, smoke, build, shots, `shot.gd`, or `course-shots`.
+**Verify:** `./x typecheck`, `./x lint`, `./x smoke`; `./x shots` on fog courses when this slice changes pixels or Rust; judge fog PNGs under `target/shots/verify/`.
 
 ---
 
 ### G7 (wave W8) — cloud draw experiment
 
-**Model:** `gemini-4-neon-high`
+**Model:** `grok-5-beta-high`
 
 **Goal:** Sky shader or compositor trial **only if** dome too heavy. **Skip** if dome holds.
 
 **Allowed files:** `volumetric_cloud.gdshader`, `atmosphere.rs`.
 
-**Verify:** When the draw path changed, inspect PNGs from the Grok/Composer capture step. Do **not** run typecheck, lint, smoke, build, shots, `shot.gd`, or `course-shots`.
+**Verify:** When the draw path changed: `./x typecheck`, `./x lint`, `./x smoke`; `./x shots`; judge sky/dome PNGs under `target/shots/verify/`. **Skip** if dome holds.
 
 ---
 
@@ -391,19 +386,19 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 **Owner:** Deck ride after numbers.
 
-**Verify:** `./x typecheck`, `./x lint`, `./x smoke`; `./x shots`; 240-frame bench log. Grok does not judge PNGs.
+**Verify:** `./x typecheck`, `./x lint`, `./x smoke`; `./x shots`; 240-frame bench log. Coding worker does not judge PNGs.
 
 ---
 
 ### G8b (wave W8) — Forward+ look review
 
-**Model:** `gemini-4-neon-high`
+**Model:** `grok-5-beta-high`
 
 **Depends on:** G8a.
 
 **Goal:** Inspect Forward+ shots; accept or reject Mobile default.
 
-**Verify:** Inspect PNGs from the G8a Grok capture step. Do **not** run typecheck, lint, smoke, build, shots, `shot.gd`, or `course-shots`.
+**Verify:** Inspect PNGs from the G8a coding-worker capture step; accept or reject Forward+ for ride readability.
 
 ---
 
@@ -429,7 +424,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 **Depends on:** G10.
 
-**Goal:** Add `Trail3D` nodes; keep body-anchored FX in `rider.rs`. Use Gemini look numbers if they exist; else hidden/default trail for G11b.
+**Goal:** Add `Trail3D` nodes; keep body-anchored FX in `rider.rs`. Use Grok 5 look numbers if they exist; else hidden/default trail for G11b.
 
 **Allowed files:** `crates/pp-godot/src/rider.rs`.
 
@@ -439,7 +434,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 ### G11b (wave W7) — Trail3D look
 
-**Model:** `gemini-4-neon-high`
+**Model:** `grok-5-beta-high`
 
 **Depends on:** G11a.
 
@@ -447,7 +442,7 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 **Allowed files:** `rider.rs`.
 
-**Verify:** Inspect trail PNGs from the Grok/Composer capture step. Do **not** run typecheck, lint, smoke, build, shots, `shot.gd`, or `course-shots`. After look edits, Grok/Composer rebuilds, checks, and recaptures.
+**Verify:** `./x typecheck`, `./x lint`, `./x smoke`; `./x shots` when this slice changes pixels or Rust; judge trail PNGs under `target/shots/verify/`. Road must stay readable.
 
 ---
 
@@ -465,15 +460,15 @@ Workers must confirm ownership in [AGENTS.md](../AGENTS.md) when a path is uncer
 
 ## Example Task prompts
 
-### G9a (Gemini)
+### G9a (Grok 5)
 
 ```text
-Task generalPurpose model=gemini-4-neon-high
+Task generalPurpose model=grok-5-beta-high
 Goal: Godot adoption slice G9a — wet water shader on 4.7 Mobile (see docs/godot-adoption-agents.md brief G9a).
 Allowed: crates/pp-godot/src/world/shaders/river_water.gdshader, crates/pp-godot/src/world/water.rs (shader + river_water_shader_uses_matte_mobile_depth_contract), docs/world.md, docs/art-direction.md only if target changes, docs/godot-adoption.md G9a status.
 Forbidden: spray, decals, probes, hydrology crates, docs/godot-adoption-agents.md.
 Enable specular, roughness 0.12–0.30 band, NORMAL_MAP ripples, glints, foam; optional calm SCREEN_TEXTURE. Training first: road and HUD readable.
-Verify: inspect existing creek + lake + waterfall PNGs only. Do not run typecheck, lint, smoke, build, shots, shot.gd, or course-shots. If water.rs contract changes, document it.
+Verify: ./x typecheck, ./x lint, ./x smoke; ./x shots (or named course-shots) when pixels change; judge PNGs under target/shots/verify/. If water.rs contract changes, document it.
 Return: files changed, courses named in capture step, PNG judgement.
 ```
 

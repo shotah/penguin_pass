@@ -50,7 +50,7 @@ Related specs that stay authoritative:
 - [importer-migration.md](importer-migration.md) — shipping importer before G12 streaming
 
 Look, colour, shader appearance, particle appearance, and shot judgement
-are visual work (`gemini-4-neon-high`). A coding slice may wire an existing
+are visual work (`grok-5-beta-high`). A coding slice may wire an existing
 Godot node (`grok-4.7-xhigh`). Small mechanical ticks may use Composer.
 See the agents doc lane table.
 
@@ -244,7 +244,7 @@ bands, organic shoreline foam, flow streaks, and edge fade. **G9c** and **G9d**
 landed on top of that shader. **G9e** stays skipped.
 
 **Next water slices.** None required; **G9e** stays skipped unless fresnel
-review reopens. Owner **`gemini-4-neon-high`** for any reopen.
+review reopens. Owner **`grok-5-beta-high`** for any reopen.
 Training first: water must stay readable beside power, grade, and the road on
 an hour-long effort.
 
@@ -599,23 +599,23 @@ paste-ready briefs:** [godot-adoption-agents.md](godot-adoption-agents.md).
 | Id | Slice | Owner | Godot takes | Stays | Load rule | Review |
 | --- | --- | --- | --- | --- | --- | --- |
 | **G1** | Spatial world audio | Grok 4.7 XH (**Done**; owner listen confirmed) | `AudioStreamPlayer3D`, camera `AudioListener3D` | `pp-view` mix, buses, Cast volume | Emitters upload with the world | `CRATE=pp-view ./x test`, `./x smoke`; owner listens river + crowd |
-| **G2a** | GPU precip wiring | Grok 4.7 XH (**Done**) | `GPUParticles3D` | `pp-atmosphere` weather | Emitters created with `Atmosphere` | Rain/snow/dust shots; smoke; Grok does not judge PNGs |
-| **G2b** | Precip look | Gemini 4 Neon High (**Done**) | Ceiling/upwind slab fill, locked `QuadMesh` aspect ratios, shader sway + `INSTANCE_CUSTOM.y` life fade, sunlit desert dust | G2a wiring & `pp-atmosphere` numbers | Same | Rain, snow, desert dust (`--no-hud`), HUD-on rain/snow, and `./x shots` PNGs inspected |
+| **G2a** | GPU precip wiring | Grok 4.7 XH (**Done**) | `GPUParticles3D` | `pp-atmosphere` weather | Emitters created with `Atmosphere` | Rain/snow/dust shots; smoke; Coding worker does not judge PNGs |
+| **G2b** | Precip look | Visual worker (**Done**) | Ceiling/upwind slab fill, locked `QuadMesh` aspect ratios, shader sway + `INSTANCE_CUSTOM.y` life fade, sunlit desert dust | G2a wiring & `pp-atmosphere` numbers | Same | Rain, snow, desert dust (`--no-hud`), HUD-on rain/snow, and `./x shots` PNGs inspected |
 | **G3** | `res://` shaders | Grok 4.7 XH (**Done**) | Godot shader resources under `godot/shaders/` | Shader code and uniforms | Bind during staging upload | `./x smoke`, `./x shots` after look slices on old paths |
 | **G4** | Importer / threaded load spike | Grok 4.7 XH (**Done**; keep `GLTFDocument` default) | `ResourceLoader` threaded, optional LODs | Manifest ids, matte tune, fallbacks | Threaded decode; budgeted instantiate | Shot match vs today; pick stays live |
 | **G5** | Water mesh & depth fade | — (**Done**) | Godot `water.rs` `ArrayMesh` + Mobile `DEPTH` in `river_water.gdshader` | Plain `plan_rivers` descriptors, `Field` carve | Descriptors in `PreparedWorld`; budgeted Godot upload | Built-in water courses + sloped ribbon |
-| **G6a** | Height fog wiring | Grok 4.7 XH (**Done**) | Environment height fog | Exponential fog, `pp-atmosphere` | Environment builds with the world | Fog shots; Grok does not judge PNGs |
-| **G6b** | Height fog look | Gemini 4 Neon High (**Done**; further fog/sunny look parked) | Mist read at ride speed | G6a toggles | Same | Gemini inspects shots |
-| **G7** | Cloud draw experiment | Gemini 4 Neon High (**Skipped**; dome holds) | Sky shader or compositor, only if needed | Dome numbers in `pp-atmosphere` | No blocking shader hitch on pick | Skip if dome holds |
-| **G8a** | Forward+ bench | Grok 4.7 XH (**bench captured**; owner Deck ride still open) | Renderer spike | Computer default is Forward+ with TAA off; Android/iOS keep Mobile | Same load path | Frame-time numbers in §4.8; owner rides; Grok does not judge PNGs |
-| **G8b** | Forward+ look review | Gemini 4 Neon High (**Accepted** Forward+ TAA shots) | Lighting contract | G8a spike; TAA on, extra Forward+ features off | Same | Gemini inspects shots |
-| **G9a** | Water shader wet look | Gemini 4 Neon High (**Done**) | Specular, ripples, glints, calm depth-gated refraction | Hydrology; **G5** mesh | Same budgeted upload | `./x typecheck`, `./x lint`, `./x smoke`; `./x shots` + creek, lake, waterfall tours inspected (`water.rs` contract updated; `pp-godot` has `test = false`) |
-| **G9c** | Waterfall spray / shoreline flecks | Gemini 4 Neon High (**Done**) | `GPUParticles3D` look | One emitter family | After **G9a** | Shots; optional skip if shader enough |
-| **G9d** | Damp bank decals | Gemini 4 Neon High (**Done**) | `Decal` (≤ 8/surface) | After **G9a** | Same | Optional; skip if banks read |
-| **G9e** | Hero-lake reflection probe | Gemini 4 Neon High (**Skipped**; owner: not a priority) | `ReflectionProbe` | After **G9a** | Same | Skip; scatter shadows first |
+| **G6a** | Height fog wiring | Grok 4.7 XH (**Done**) | Environment height fog | Exponential fog, `pp-atmosphere` | Environment builds with the world | Fog shots; Coding worker does not judge PNGs |
+| **G6b** | Height fog look | Visual worker (**Done**; further fog/sunny look parked) | Mist read at ride speed | G6a toggles | Same | Visual review inspected shots |
+| **G7** | Cloud draw experiment | Visual worker (**Skipped**; dome holds) | Sky shader or compositor, only if needed | Dome numbers in `pp-atmosphere` | No blocking shader hitch on pick | Skip if dome holds |
+| **G8a** | Forward+ bench | Grok 4.7 XH (**bench captured**; owner Deck ride still open) | Renderer spike | Computer default is Forward+ with TAA off; Android/iOS keep Mobile | Same load path | Frame-time numbers in §4.8; owner rides; Coding worker does not judge PNGs |
+| **G8b** | Forward+ look review | Visual worker (**Accepted** Forward+ TAA shots) | Lighting contract | G8a spike; TAA on, extra Forward+ features off | Same | Visual review inspected shots |
+| **G9a** | Water shader wet look | Visual worker (**Done**) | Specular, ripples, glints, calm depth-gated refraction | Hydrology; **G5** mesh | Same budgeted upload | `./x typecheck`, `./x lint`, `./x smoke`; `./x shots` + creek, lake, waterfall tours inspected (`water.rs` contract updated; `pp-godot` has `test = false`) |
+| **G9c** | Waterfall spray / shoreline flecks | Visual worker (**Done**) | `GPUParticles3D` look | One emitter family | After **G9a** | Shots; optional skip if shader enough |
+| **G9d** | Damp bank decals | Visual worker (**Done**) | `Decal` (≤ 8/surface) | After **G9a** | Same | Optional; skip if banks read |
+| **G9e** | Hero-lake reflection probe | Visual worker (**Skipped**; owner: not a priority) | `ReflectionProbe` | After **G9a** | Same | Skip; scatter shadows first |
 | **G10** | Godot 4.8 bump spike | Grok 4.7 XH (**Done**) | Pin, fetch, `godot` crate API bump, migration | No look change | Same load contract; **exclusive wave** | `./x smoke`; GDExtension shadowing |
 | **G11a** | `Trail3D` wiring | Grok 4.7 XH (**Done**) | Trail nodes after **G10** | Body-anchored ribbons in `rider.rs` | One trail policy | Smoke |
-| **G11b** | `Trail3D` look | Gemini 4 Neon High (**Done**; owner verified) | Colour, width, lifetime, shader (`render_priority` above road) | G11a wiring | Arcade optional | Road stays readable |
+| **G11b** | `Trail3D` look | Visual worker (**Done**; owner verified) | Colour, width, lifetime, shader (`render_priority` above road) | G11a wiring | Arcade optional | Road stays readable |
 | **G12** | Texture streaming | Grok 4.7 XH (**Skipped**; **I7** skipped, streamed 3D imports exist, toggle off) | 4.8 experimental mip streaming | After I6 streamed maps | Streamed imports only | Skip: no GPU ride showed VRAM pressure |
 | **G13** | Mesh LOD | Grok 4.7 XH (**Done**) | Import + runtime `generate_lods` on catalog meshes | Procedural terrain/road/rider unchanged | Same budgeted upload | Importer pin + fallback path |
 | **G14** | Occlusion culling spike | Grok 4.7 XH (**Done**; project setting off) | Optional chunk `ArrayOccluder3D` | Road, rider, start furniture ignore cull | Opt-in via env | Chase bench slower on; leave off |
@@ -652,11 +652,12 @@ shows VRAM pressure.
    audio continue. A second pick cancels the first load.
 2. No `Gd<T>` on a worker. No full-lap blocking upload.
 3. `./x typecheck`, `./x lint`, and the tests for the crate that moved.
-   **Grok** or **Composer** runs these. **Gemini** does not.
-4. `./x smoke` after a load-path or scene-tree change. **Grok** or **Composer** runs this.
-5. After a visual, shader, particle, fog, or water change, **Grok** or **Composer** runs `./x shots`.
-   **Gemini** inspects `target/shots/verify/` only (no `./x shots`, `shot.gd`, `course-shots`,
-   typecheck, lint, smoke, or build).
+   The slice owner runs these (coding lanes: **Grok 4.7** or **Composer**;
+   look lanes: **Grok 5**).
+4. `./x smoke` after a load-path or scene-tree change. The coding slice owner runs this.
+5. After a visual, shader, particle, fog, or water change, run `./x shots`
+   (or named `course-shots`) and judge `target/shots/verify/`. **Grok 5** on a
+   look slice does both; a coding slice captures first, then **Grok 5** inspects.
 6. Matching behaviour doc updates in the same change: [sound.md](sound.md),
    [world.md](world.md), [game.md](game.md), [assets.md](assets.md),
    [art-direction.md](art-direction.md) as the slice requires.

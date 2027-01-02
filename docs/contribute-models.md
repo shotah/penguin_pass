@@ -127,9 +127,9 @@ Worked script examples: [`pp_hut.py`](../tools/models/pp_hut.py),
 5. If you are extending a kit, the target `godot/kits/<id>.json` and the manifest
    ids it already references.
 
-Ask for **one mesh id per slice** when using generative models for 3D; do not
-request two unrelated buildings in one prompt ([jungle-kit.md](courses/jungle-kit.md)
-worker rules).
+When using generative models for 3D, ask for one model or one family of
+related models at a time. Review a quick draft preview before asking for
+detail and polish.
 
 ### Suggested workflow
 
@@ -146,10 +146,11 @@ worker rules).
 ### In-repo agents versus outside contributors
 
 Inside this repository, [blender-assets.md](blender-assets.md) and
-[`.cursor/rules/visual-gemini-only.mdc`](../.cursor/rules/visual-gemini-only.mdc)
-require **only `gemini-4-neon-high`** to author or revise 3D models
-(`tools/models/*.py`), textures for those meshes, and visual judgement of
-`./x shots` / `./x course-shots` for model work.
+[`.cursor/rules/visual-work-models.mdc`](../.cursor/rules/visual-work-models.mdc)
+assign in-repo visual work to **`grok-5-beta-high`**: 3D models
+(`tools/models/*.py`, including `pp_riders.py`, `pp_people_base.py`,
+`pp_fans_base.py`, and related `pp_rider_*` / `pp_bike_*` / `pp_fan_*`),
+textures, and visual judgement of `./x shots` / `./x course-shots`.
 
 **Outside contributors may use any assistant** to draft Blender Python. PRs are
 still reviewed against [art-direction.md](art-direction.md) and

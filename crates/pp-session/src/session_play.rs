@@ -146,6 +146,12 @@ impl Session {
         self.coach.snapshot(heart, self.settings.ftp_w)
     }
 
+    /// Current W′ balance fraction (`0.0..=1.0`), without cloning ride history.
+    #[must_use]
+    pub fn w_prime_fraction(&self) -> f32 {
+        self.coach.w_prime_fraction()
+    }
+
     /// Heart profile with observed max heart rate as a fallback.
     #[must_use]
     pub fn effective_heart_profile(&self) -> HeartProfile {

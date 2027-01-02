@@ -76,7 +76,8 @@ left and right turns so the route weaves organically with the terrain.
 - **Design target:** at least `25%` of total horizontal turning angle in the
   minority sign (`min(left_deg, right_deg) / (left_deg + right_deg) >= 0.25`).
 - **Linter gate (`turn-balance`):** `< 10%` is an **Error** (single-sign convex
-  polygon); `< 22%` is a **Warning**.
+  polygon); `< 22%` is a **Warning**. The linter's `L` and `R` labels are
+  swapped compared with the rider's view ([coordinates.md](coordinates.md)).
 
 ### 2. Straight-length diversity & biome caps (`straight-diversity`)
 
@@ -164,7 +165,7 @@ signature per climb (or per act) and vary across courses:
 ### 4. Crossings and bridges (`crossing-deck`)
 
 Bridges and viaducts must read as engineered horizontal structures, not
-twisted ramps.
+twisted ramps. Model sizes are in [bridges.md](bridges.md).
 
 - **Design target:** place every `Crossing` on a straight segment (or very
   gentle curve `R > 300 m`) with `|grade| <= 3.5%` across the entire deck span
@@ -214,9 +215,8 @@ subsequent laps.
 
 ### 6. Pinned landmark ids (`landmark-id`)
 
-Pinned `landmarks[].id` values must match a landmark composer id in the Godot
-`LandmarkKind::from_id` table or a kit id under `godot/kits/` (including kit
-`aliases`).
+Pinned `landmarks[].id` values must match a kit id or alias under
+`godot/kits/`.
 
 - **Linter gate (`landmark-id`):** an unknown pinned id is a **Warning**;
   `./x course-check --strict` treats warnings as failures.
@@ -343,12 +343,19 @@ directly beside the road without continuous barriers.
   `"stone-wall"` for short (~100–250 m), **one-sided** cliff overlooks, hairpin
   terraces, or village/chapel masonry accents (`open-left` / `open-right`), and
   `"wood-fence"` for short single-sided pastoral runs beside barns or meadows.
+  Use `"pass-bollards"` and `"timber-rail"` the same way — brief (~100–280 m),
+  one-sided Swiss pass markers (`pp_pass_bollards`) or hewn timber drop rails
+  (`pp_timber_guardrail`) on exposed outer bends, never kilometre-long runs.
+  `"parapet"` on alpine themes spawns `pp_alpine_parapet`, not legacy mesh props.
   Never line both sides of multi-kilometre road stretches with continuous fences
   or stone walls.
 - **High-alpine snow zones:** prefer airy `"snow-poles"` along exposed snow
   bends, and keep `"snow-fence"` to brief one-sided windward drift cuts.
 
 ## Mandatory review gate
+
+Show the user an early draft of a new or reshaped route before this gate
+([`.cursor/rules/do-the-work.mdc`](../.cursor/rules/do-the-work.mdc)).
 
 No new or edited route is complete until every step below passes. A missing engine primitive needs an engine slice (C1–C8 or world X/W) before course-pack Rust edits. Reviewers ask whether that slice exists; see [course-isolation.md](course-isolation.md) C9.
 
@@ -365,7 +372,8 @@ No new or edited route is complete until every step below passes. A missing engi
 ### Pre-merge checklist
 
 1. **Plan silhouette:** reads organically from top-down; mixed left/right turns;
-   no comb ladders; no accidental pinch points.
+   no comb ladders; no accidental pinch points. The `./x course-check` map is
+   mirrored ([coordinates.md](coordinates.md)).
 2. **Elevation profile:** varied climb pitches; flat start/finish; flat
    crossing decks; earned crest breathers; balanced closed-loop elevation.
 3. **Ride-time pacing:** 200 W simulation shows lively visual beats across

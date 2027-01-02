@@ -9,8 +9,8 @@ use crate::elevation::{Span, h_to_3d};
 
 pub const VALLEY_BRIDGE_START_M: f64 = 120.0;
 pub const VALLEY_BRIDGE_LEN_M: f64 = 11.6;
-pub const VALLEY_BRIDGE_DROP_M: f64 = 2.15;
-pub const BRIDGE_WATER_Y: f64 = -7.5;
+pub const VALLEY_BRIDGE_DROP_M: f64 = 2.4;
+pub const BRIDGE_WATER_Y: f64 = -2.0;
 pub const VIADUCT_LENGTH_M: f64 = 44.0;
 pub const VIADUCT_DROP_M: f64 = 26.0;
 pub const AVALANCHE_GALLERY_LENGTH_M: f64 = 72.0;
@@ -184,10 +184,10 @@ const CREEK_SAMPLE_STEP_M: f64 = 18.0;
 /// interior valley (`+Z`, rider-left), and `+across_m` points downstream
 /// across the southern alpine valley (`-Z`, rider-right).
 ///
-/// The corridor stays out of the deepest `-16 m` north pit (`x ≈ -1200`) and
-/// `-24 m` south pit (`x ≈ -1480`), skirting their shallower shoulders so the
-/// monotonic downhill water surface (`pp-ground` `resolve_river`) stays as
-/// shallow as the uncut alpine relief allows without any uphill rise.
+/// The watercourse meanders onto the shallow alluvial plain around the village
+/// (`theme` `valley_floor_m`), then continues downhill across that floor and
+/// into the rolling foothills. `pp-ground` `resolve_river` keeps the surface
+/// monotonically non-increasing along the ribbon without any uphill rise.
 /// Both upstream and downstream ends continue well past `1024 m` rider sight.
 const VILLAGE_CREEK_WAYPOINTS: &[(f64, f64, f64)] = &[
     // Upstream: central alpine interior valley (+Z, > 1024 m from all road legs)
@@ -197,25 +197,24 @@ const VILLAGE_CREEK_WAYPOINTS: &[(f64, f64, f64)] = &[
     (-320.0, -940.0, 55.0),
     (-160.0, -740.0, 38.0),
     (-225.0, -550.0, 22.0),
-    (-105.0, -370.0, 10.0),
-    (15.0, -220.0, 2.5),
-    (88.0, -120.0, -0.5),
-    (74.0, -54.0, -5.0),
-    (6.0, -16.0, -7.2),
+    (-105.0, -370.0, 8.0),
+    (15.0, -220.0, 2.0),
+    (88.0, -120.0, -0.8),
+    (74.0, -54.0, -1.6),
+    (6.0, -16.0, -1.9),
     // Exact Wooden Creek Bridge midpoint
     (0.0, 0.0, BRIDGE_WATER_Y),
-    // Downstream: skirt the shallower east shoulder of the south basin, then follow
-    // the lowest natural southern valley saddle past 1024 m rider sight (-Z).
-    (-6.0, 16.0, -7.8),
-    (-78.0, 82.0, -9.0),
-    (-125.0, 185.0, -11.5),
-    (-45.0, 295.0, -12.0),
-    (115.0, 440.0, -12.5),
-    (225.0, 610.0, -12.8),
-    (255.0, 795.0, -13.0),
-    (145.0, 985.0, -13.2),
-    (285.0, 1165.0, -13.5),
-    (220.0, 1310.0, -13.8),
+    // Downstream: across the alluvial plain and into the southern foothills.
+    (-6.0, 16.0, -2.05),
+    (-78.0, 82.0, -2.15),
+    (-125.0, 185.0, -2.30),
+    (-45.0, 295.0, -2.45),
+    (115.0, 440.0, -2.60),
+    (225.0, 610.0, -2.75),
+    (255.0, 795.0, -2.90),
+    (145.0, 985.0, -3.05),
+    (285.0, 1165.0, -3.20),
+    (220.0, 1310.0, -3.35),
 ];
 
 fn push_creek_point(points: &mut Vec<Value>, x: f64, z: f64, water_y: f64) {
@@ -315,7 +314,7 @@ pub fn build_rivers(course: &Course, offset_x: f64, offset_z: f64) -> Vec<Value>
     vec![json!({
         "id": "village_creek",
         "width_m": 11.4,
-        "depth_m": 3.2,
+        "depth_m": 1.6,
         "points": points,
     })]
 }
@@ -494,6 +493,7 @@ pub fn build_named_segments(
             "start_m": (s_climb - 60.0).round(),
             "end_m": s_b0.round(),
             "category": "Cat 2",
+            "music": "drive",
         }),
         json!({
             "id": "col-du-pingouin",
@@ -502,6 +502,7 @@ pub fn build_named_segments(
             "start_m": (s_b1 - 60.0).round(),
             "end_m": s_ridge.round(),
             "category": "Cat 1",
+            "music": "heroic",
         }),
     ])
 }

@@ -121,15 +121,43 @@ fn config(
 fn from_view_distance_m_maps_near_and_lookahead() {
     let at_512 = PlannerConfig::from_view_distance_m(512);
     assert_eq!(at_512.near_radius_m, 512.0);
-    assert_eq!(at_512.lookahead_m, 1280.0);
-    assert_eq!(at_512.lookbehind_m, 256.0);
+    assert_eq!(at_512.lookahead_m, 768.0);
+    assert_eq!(at_512.lookbehind_m, 128.0);
     let at_1024 = PlannerConfig::from_view_distance_m(1024);
     assert_eq!(at_1024.near_radius_m, 1024.0);
-    assert_eq!(at_1024.lookahead_m, 2048.0);
+    assert_eq!(at_1024.lookahead_m, 1536.0);
+    assert_eq!(at_1024.lookbehind_m, 256.0);
     let at_2560 = PlannerConfig::from_view_distance_m(2560);
     assert_eq!(at_2560.near_radius_m, 2560.0);
-    assert_eq!(at_2560.lookahead_m, 5120.0);
+    assert_eq!(at_2560.lookahead_m, 2560.0);
+    assert_eq!(at_2560.lookbehind_m, 256.0);
     assert_eq!(PlannerConfig::default(), at_1024);
+}
+
+#[test]
+fn endless_haze_scales_with_view_distance_and_caps() {
+    let (start_512, end_512) = endless_haze(512);
+    assert!((end_512 - 716.8).abs() < 0.01);
+    assert!((start_512 - 399.36).abs() < 0.01);
+
+    let (start_1024, end_1024) = endless_haze(1024);
+    assert!((end_1024 - 1433.6).abs() < 0.01);
+    assert!((start_1024 - 600.0).abs() < 0.01);
+
+    let (start_2560, end_2560) = endless_haze(2560);
+    assert!((end_2560 - 2_500.0).abs() < 0.01);
+    assert!((start_2560 - 600.0).abs() < 0.01);
+
+    let (_, end_floor) = endless_haze(100);
+    assert!((end_floor - 420.0).abs() < 0.01);
+}
+
+#[test]
+fn world_haze_from_field_radius() {
+    let radius = 1_600.0_f32;
+    let (start, end) = world_haze(radius);
+    assert!((start - 720.0).abs() < 0.01);
+    assert!((end - 1_280.0).abs() < 0.01);
 }
 
 #[test]
@@ -202,7 +230,7 @@ fn try_new_rejects_bad_distances_and_default_samples_twenty_seven_times() {
         .is_err()
     );
     let planner = ChunkPlanner::default();
-    assert_eq!(planner.route_samples_per_update(), 39);
+    assert_eq!(planner.route_samples_per_update(), 31);
     assert_eq!(planner.pending_count(), 0);
     assert_eq!(planner.loaded().count(), 0);
 }
@@ -483,14 +511,14 @@ fn teleport_converges_within_a_budget_bound() {
 #[test]
 fn penguin_pass_lap_at_80_kph_stays_ahead_and_bounded() {
     // Measured maximum with PlannerConfig::default on this lap.
-    const LOADED_BOUND: usize = 278;
+    const LOADED_BOUND: usize = 266;
     let course = Course::penguin_pass();
     let cfg = PlannerConfig::default();
     let mut planner = ChunkPlanner::try_new(ChunkGrid::default(), cfg).unwrap();
     let prime_len = planner.prime(&course, 0.0).len();
-    assert_eq!(prime_len, 250);
-    assert_eq!(prime_len.div_ceil(cfg.max_loads_per_update), 42);
-    assert_eq!(planner.route_samples_per_update(), 39);
+    assert_eq!(prime_len, 239);
+    assert_eq!(prime_len.div_ceil(cfg.max_loads_per_update), 40);
+    assert_eq!(planner.route_samples_per_update(), 31);
     let mut max_loaded = planner.loaded().count();
     let step = (80.0 / 3.6) / 60.0;
     let lap = course.length_m();
@@ -546,7 +574,7 @@ fn endless_straight_for_200_km_stays_bounded() {
     // is 0.03125 m, so this ride does not mis-bin a chunk. f32 spacing
     // reaches 1 m near ±8.39e6 m.
     // Measured maximum with PlannerConfig::default on this ride.
-    const LOADED_BOUND: usize = 264;
+    const LOADED_BOUND: usize = 256;
     let cfg = PlannerConfig::default();
     let mut planner = ChunkPlanner::try_new(ChunkGrid::default(), cfg).unwrap();
     let _ = planner.prime(&StraightRoute, 0.0);

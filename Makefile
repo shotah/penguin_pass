@@ -9,6 +9,7 @@
 #   test-unit   fast lib tests (--lib); pre-push hook
 #   test-integration  integration tests (--test '*'); CI and manual
 #   fmt         cargo fmt --check (CRATE= optional)
+#   fmt-fix     cargo fmt, rewriting files (CRATE= optional)
 #   clippy      cargo clippy -D warnings (CRATE= optional)
 #   lint        fmt and clippy (CRATE= optional)
 #   typecheck   cargo check (CRATE= optional)
@@ -37,10 +38,13 @@ PROFILE ?= debug
 BUMP ?= patch
 COURSE ?= penguin_pass
 
-.PHONY: toolbox build test test-unit test-integration fmt clippy lint typecheck smoke shots course-shots run scan course-check fetch play export package licenses release
+.PHONY: toolbox build test test-unit test-integration fmt fmt-fix clippy lint typecheck smoke shots course-shots run scan course-check fetch play export package licenses release
 
 toolbox build test test-unit test-integration fmt clippy lint typecheck smoke shots run scan fetch play export package licenses:
 	PROFILE="$(PROFILE)" CRATE="$(CRATE)" ./x $@
+
+fmt-fix:
+	PROFILE="$(PROFILE)" CRATE="$(CRATE)" ./x fmt fix
 
 course-check:
 	./x course-check --built-in

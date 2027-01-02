@@ -84,6 +84,7 @@ Day to day:
 | `./x test-integration` | Long-running integration / property tests (`--test '*'`); CI |
 | `./x test` | Full Rust suite (unit + integration + doc tests) |
 | `./x lint` | `fmt` + `clippy` |
+| `./x fmt fix` | Rewrite Rust with rustfmt (`./x fmt` only checks) |
 | `./x typecheck` | `cargo check` workspace |
 | `./x smoke` | Headless Godot load smoke test |
 | `./x export` | Export player build to `dist/penguin-pass-linux-x86_64/` |

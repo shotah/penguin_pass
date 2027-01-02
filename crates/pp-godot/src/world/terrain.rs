@@ -14,17 +14,15 @@ use pp_course::{Course, PathSample};
 pub use pp_world::Field;
 use pp_world::PlannedChunk;
 
-/// Load a world `.gdshader` from `res://shaders/` as an independent [`Shader`].
+/// Load a cached world `.gdshader` from `res://shaders/`.
 ///
-/// [`load`] caches the resource. Copying code onto a fresh [`Shader`] keeps
-/// runtime `set_code` patches (horizon cull, road wetness) from mutating the
-/// cached resource.
+/// Returns the shared [`Shader`] resource from Godot's resource cache so each
+/// material reuses one Vulkan pipeline instead of compiling duplicate shaders.
+/// Callers that need a private copy with edited code (for example horizon cull)
+/// should allocate their own [`Shader::new_gd()`] like `upload::horizon_peak_material`.
 pub(crate) fn load_world_shader(file_name: &str) -> Gd<Shader> {
     let path = format!("res://shaders/{file_name}");
-    let loaded = load::<Shader>(path.as_str());
-    let mut shader = Shader::new_gd();
-    shader.set_code(&loaded.get_code());
-    shader
+    load::<Shader>(path.as_str())
 }
 
 #[cfg(test)]
@@ -46,6 +44,7 @@ pub(crate) fn emit_chunk(
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, material);
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Terrain);
     tris
 }
 
@@ -56,8 +55,6 @@ pub(crate) fn copy_haze(into: &mut Gd<ShaderMaterial>, from: &Gd<ShaderMaterial>
         "ridge_haze_start",
         "ridge_haze_end",
         "ridge_haze_strength",
-        "haze_start",
-        "haze_end",
         "snow_cover",
     ] {
         into.set_shader_parameter(name, &from.get_shader_parameter(name));
@@ -337,6 +334,7 @@ pub(crate) fn emit_field_chunk(
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, material);
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Terrain);
     tris
 }
 

@@ -300,7 +300,7 @@ radius 6, both cased in `ink`.
 **Ride list, last row.** `LAP` and the lap number on a loop. `LEFT` and
 the distance to the finish on a route that ends.
 
-**Minimap (draft).** Grok draft for the corner plan. Gemini may restyle
+**Minimap (draft).** Grok draft for the corner plan. Grok 5 may restyle
 later. The well shows a zoomed local window with the rider centred on
 the road, uniform scale, and strokes clipped to the square. The skyline stays.
 
@@ -475,8 +475,10 @@ Row kinds:
   12 px left of the value.
 - **Value** (`Rider weight`): a 112 px value slot, centred text, with a
   14 px arrow on each side. The arrows are always drawn so every right
-  edge lines up and the row says "left and right change this". At the end
-  of the range the arrow on that side drops to 25 %.
+  edge lines up and the row says "left and right change this". A pointer
+  click on an arrow steps the value; a click on the text between the
+  arrows does not. At the end of the range the arrow on that side drops to
+  25 %.
 - **Toggle** (`Full screen`): a 56 x 30 switch at the right, the word
   `On` or `Off` 12 px left of it. On: `good` track, knob right, tick in
   the knob. Off: `slate` track, knob left. Focused: `ink` track with a
@@ -560,7 +562,7 @@ ships it becomes the sixth menu item and A opens the picker.
 Opened from the title **Rider** group, child row **Rider & bike**
 (subtitle shows rider name and kit). Three rows: **Rider** `◀ … ▶`,
 **Kit** `◀ … ▶`, and **Bike** `◀ … ▶`. Left and right cycle the choice;
-Accept on Bike applies the frame to settings. The chase camera moves to a
+pointer clicks on the arrows do the same. Accept on Bike applies the frame to settings. The chase camera moves to a
 front-right showcase (`MenuFrame::RiderShowcase`): drive-side bike and
 rider on the right half of the 1280×800 frame, clear of the left menu
 panel. Choices write `rider`, `kit`, and `bike` in `settings.toml` and
@@ -870,6 +872,14 @@ roads still never reverse. Accept, left, and right on **Direction** flip
 course, not **Direction**. **Direction** is pinned at the top of the left
 list and stays visible while the course cards scroll.
 
+**Random closed loop** opens a fixed editor list: **Terrain**, **Theme**,
+**Distance**, **Seed**, then **Preview route**, **Build route**, and
+**Cancel**. Left and right adjust the draft only; nothing generates until
+**Preview route** (map, profile, and grades in the right pane) or **Build
+route** (install the loop and return to the title). The right pane always
+shows this loop while the editor is open. Left and right on the generator
+card in the catalog do nothing.
+
 **Endless Road** rows use `Endless · … m up · … %` on the list instead of
 a lap distance. The map and profile still preview the first 10 km.
 
@@ -889,9 +899,9 @@ tests cover them. The title screen has a **Ride together** row after
 session hosts and joins through the installed `Lobby` (direct UDP with
 mDNS, or Steam when built with `STEAM=1`). The module is strings and menu
 state: no network types, no engine handles. Godot maps
-[`TogetherStatus`](../../crates/pp-session/src/room.rs) through
-[`feed_from_status`](../../crates/pp-view/src/together/mod.rs) each frame and
-paints [`TogetherView`](../../crates/pp-view/src/together/mod.rs) on the title
+[`TogetherStatus`](../crates/pp-session/src/room.rs) through
+[`feed_from_status`](../crates/pp-view/src/together/mod.rs) each frame and
+paints [`TogetherView`](../crates/pp-view/src/together/mod.rs) on the title
 overlay.
 
 Every row is reachable with a controller. Join an address is the one
@@ -1043,7 +1053,9 @@ The buttons keep a 56 px minimum height so a thumb can hit them.
 
 - **Move:** D-pad or left stick. Up and down move between rows. Left and
   right change a value row, move between dialog buttons, and move
-  between seed cells.
+  between seed cells. On a stepper row (`◀ value ▶`), a left click on the
+  left or right arrow is the same as Left or Right; a click on the value
+  between the arrows or on the row label keeps Accept behaviour.
 - **A** selects, switches a toggle, or opens. **B** goes back one level.
   **Menu** opens the pause menu from the ride and closes every menu back
   to the ride.

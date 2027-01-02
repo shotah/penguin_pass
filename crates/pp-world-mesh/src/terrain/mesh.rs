@@ -549,35 +549,67 @@ pub fn build_field_chunk_mesh(
     build_chunk_mesh(field, theme, &chunk, textured, false)
 }
 
-/// Lightweight `32 m` (`4 × 4` = 32 surface triangles + border skirts) distant
-/// terrain proxy for an unloaded closed-course corridor chunk. Matches
-/// [`build_far_mesh`]'s `32 m` near-cell grid so distant valleys, fjords, and
-/// opposite shores never show empty square voids when corridor chunks stream out.
-#[must_use]
-pub fn build_corridor_proxy_mesh(
+const CORRIDOR_PROXY_CELL_M: f32 = 32.0;
+const CORRIDOR_PROXY_STEPS: i32 = 4;
+
+pub(crate) fn corridor_proxy_vertex_heights(
+    field: &Field,
+    chunk: Option<&PlannedChunk>,
+    cx: i32,
+    cz: i32,
+) -> Vec<f32> {
+    let steps = CORRIDOR_PROXY_STEPS;
+    let n = steps + 1;
+    let mut heights = vec![0.0_f32; (n * n) as usize];
+    let origin_x = cx as f32 * 128.0;
+    let origin_z = cz as f32 * 128.0;
+    let cell = CORRIDOR_PROXY_CELL_M;
+    if let Some(chunk) = chunk.filter(|chunk| {
+        chunk.cx == cx && chunk.cz == cz && chunk.steps >= 4 && chunk.steps % 4 == 0
+    }) {
+        let stride = chunk.steps / 4;
+        let grid_n = chunk.steps + 1;
+        for iz in 0..n {
+            for ix in 0..n {
+                let gi = (iz * stride) * grid_n + (ix * stride);
+                heights[(iz * n + ix) as usize] = chunk.heights[gi as usize];
+            }
+        }
+    } else {
+        for iz in 0..n {
+            for ix in 0..n {
+                let x = origin_x + ix as f32 * cell;
+                let z = origin_z + iz as f32 * cell;
+                heights[(iz * n + ix) as usize] = field.height(x, z);
+            }
+        }
+    }
+    heights
+}
+
+pub(crate) fn corridor_proxy_mesh_from_heights(
     field: &Field,
     theme: &Theme,
     cx: i32,
     cz: i32,
     textured: bool,
+    heights: &[f32],
+    steps: i32,
 ) -> MeshData {
-    let cell = 32.0_f32;
-    let steps = 4_i32;
+    let cell = 128.0 / steps as f32;
     let n = steps + 1;
     let origin_x = cx as f32 * 128.0;
     let origin_z = cz as f32 * 128.0;
     let snow = field.snow_line();
-    let mut heights = vec![0.0_f32; (n * n) as usize];
     let mut mesh = MeshData::default();
     for iz in 0..n {
         for ix in 0..n {
             let x = origin_x + ix as f32 * cell;
             let z = origin_z + iz as f32 * cell;
-            let y = field.height(x, z);
-            heights[(iz * n + ix) as usize] = y;
-            let (normal, slope) = slope_at_field(field, x, z);
+            let y = heights[(iz * n + ix) as usize];
+            let slope = grid_slope(heights, n, ix, iz, cell);
             mesh.positions.push([x, y, z]);
-            mesh.normals.push(normal);
+            mesh.normals.push(grid_normal_f32(heights, n, ix, iz, cell));
             mesh.colors.push(ground_color_rgba(
                 theme,
                 y,
@@ -649,6 +681,75 @@ pub fn build_corridor_proxy_mesh(
         );
     }
     mesh
+}
+
+/// Lightweight `32 m` (`4 × 4` = 32 surface triangles + border skirts) distant
+/// terrain proxy for an unloaded closed-course corridor chunk. Matches
+/// [`build_far_mesh`]'s `32 m` near-cell grid so distant valleys, fjords, and
+/// opposite shores never show empty square voids when corridor chunks stream out.
+#[must_use]
+pub fn build_corridor_proxy_mesh(
+    field: &Field,
+    theme: &Theme,
+    cx: i32,
+    cz: i32,
+    textured: bool,
+) -> MeshData {
+    let heights = corridor_proxy_vertex_heights(field, None, cx, cz);
+    let mut mesh = corridor_proxy_mesh_from_heights(
+        field,
+        theme,
+        cx,
+        cz,
+        textured,
+        &heights,
+        CORRIDOR_PROXY_STEPS,
+    );
+    // Normals and slope for the field-sampled path match [`slope_at_field`].
+    let cell = CORRIDOR_PROXY_CELL_M;
+    let steps = CORRIDOR_PROXY_STEPS;
+    let n = steps + 1;
+    let origin_x = cx as f32 * 128.0;
+    let origin_z = cz as f32 * 128.0;
+    for iz in 0..n {
+        for ix in 0..n {
+            let x = origin_x + ix as f32 * cell;
+            let z = origin_z + iz as f32 * cell;
+            let (normal, slope) = slope_at_field(field, x, z);
+            let idx = (iz * n + ix) as usize;
+            mesh.normals[idx] = normal;
+            mesh.colors[idx] = ground_color_rgba(
+                theme,
+                heights[idx],
+                slope,
+                detail_noise(x, z),
+                textured,
+                field.snow_line(),
+            );
+        }
+    }
+    mesh
+}
+
+/// Same footprint as [`build_corridor_proxy_mesh`], sampling vertex heights from
+/// [`PlannedChunk::heights`] when the chunk grid aligns with the `32 m` proxy grid.
+#[must_use]
+pub fn build_corridor_proxy_mesh_from_chunk(
+    field: &Field,
+    chunk: &PlannedChunk,
+    theme: &Theme,
+    textured: bool,
+) -> MeshData {
+    let heights = corridor_proxy_vertex_heights(field, Some(chunk), chunk.cx, chunk.cz);
+    corridor_proxy_mesh_from_heights(
+        field,
+        theme,
+        chunk.cx,
+        chunk.cz,
+        textured,
+        &heights,
+        CORRIDOR_PROXY_STEPS,
+    )
 }
 
 #[cfg(test)]

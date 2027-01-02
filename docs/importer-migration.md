@@ -43,10 +43,10 @@ Related specs that stay authoritative:
 - [art-direction.md](art-direction.md) — travel-poster look
 - [importer-migration-agents.md](importer-migration-agents.md) — who edits which file
 
-Look, colour, and shot judgement are visual work (`gemini-4-neon-high`).
+Look, colour, and shot judgement are visual work (`grok-5-beta-high`).
 A coding slice may wire the importer and loader (`grok-4.7-xhigh`).
-Capture, lint, typecheck, and smoke stay on Grok or Composer. Gemini
-inspects existing PNGs only.
+**I5a** captures shots; **I5b** (**Grok 5**) inspects PNGs and runs
+typecheck, lint, and smoke when it edits import settings or Rust.
 
 ---
 
@@ -422,7 +422,7 @@ One concern per slice. Shared files run in order.
 | **I3** | Full library import | Grok 4.7 XH | Import every catalog glTF and 3D/world image | Manifest ids, fallbacks | `./x smoke` loads imported set; pick stays live |
 | **I4** | Export ships imports | Grok 4.7 XH | Export `--import` converts; PCK has imported resources | Keep fallback for a missing import | Linux export no longer requires `importer="keep"` |
 | **I5a** | Shot capture | Grok or Composer | `./x shots` and named course tours | No look edits | PNG paths returned; no judgement |
-| **I5b** | Shot match | Gemini 4 Neon High | Inspect imported vs raw look | Importer defaults | Accept, or name the import setting to retune |
+| **I5b** | Shot match | Grok 5 | Inspect imported vs raw look | Importer defaults | Accept, or name the import setting to retune |
 | **I6** | Streamed 3D maps | Grok 4.7 XH (**Done**) | `Texture2D Streamed` for 3D/world maps | UI/2D on regular Texture2D | `.stex` / `StreamedTexture2D` present; streaming still off |
 | **I7** | G12 streaming toggle | Grok 4.7 XH; owner GPU ride (**Skipped**) | `rendering/textures/streaming/enabled` | Off unless VRAM pressure | Skip: no GPU ride showed VRAM pressure; toggle stays unset |
 
@@ -440,10 +440,11 @@ until I0 explains the 134 abort or proves 4.8 no longer aborts.
 
 1. Course pick keeps the title and settings live.
 2. No `Gd<T>` on a worker. No full-lap blocking upload.
-3. Grok or Composer runs `./x typecheck`, `./x lint`, and `./x smoke`
-   against the pinned 4.8 binary. Gemini does not.
-4. After a look-affecting import change, Grok or Composer captures
-   `./x shots` (and named course tours). Gemini inspects the PNGs only.
+3. The slice owner runs `./x typecheck`, `./x lint`, and `./x smoke`
+   against the pinned 4.8 binary (coding lanes: Grok 4.7 or Composer;
+   **I5b**: Grok 5).
+4. After a look-affecting import change, **I5a** captures `./x shots`
+   (and named course tours); **Grok 5** inspects the PNGs.
 5. Matching docs update in the same change: [assets.md](assets.md),
    [game.md](game.md), [blender-assets.md](blender-assets.md),
    [godot-adoption.md](godot-adoption.md) as the slice requires.

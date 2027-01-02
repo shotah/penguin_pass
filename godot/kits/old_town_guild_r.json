@@ -1,0 +1,33 @@
+{
+  "id": "old_town_guild_r",
+  "skip_terrain_pad": true,
+  "ops": [
+    {
+      "op": "street",
+      "paving": [
+        {"from": -42.0, "to": 42.0, "inner": 2.4, "outer": 3.15, "surface": "paving_granite"},
+        {"from": -42.0, "to": 42.0, "inner": 3.0, "outer": 13.8, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]}
+      ],
+      "props": [
+        {"name": "House10", "id": "pp_house_1", "along": -38.267, "out": 9.04},
+        {"name": "Arcade0", "id": "pp_oldtown_arcade", "along": -30.008, "out": 9.95, "footprint": [4.0, 4.5]},
+        {"name": "House30", "id": "pp_house_3", "along": -20.141, "out": 10.61, "turn_deg": 180.0},
+        {"name": "TerraceA0", "id": "pp_oldtown_terrace_a", "along": -11.275, "out": 9.6, "footprint": [3.0, 4.3]},
+        {"name": "ShopBike0", "id": "pp_shop_bike", "along": -4.375, "out": 9.24},
+        {"name": "GardenWall0", "id": "pp_stone_wall", "along": 6.0, "out": 7.2},
+        {"name": "GardenTree0", "id": "pp_broadleaf_2", "along": 6.0, "out": 12.0, "turn_deg": 18.0, "footprint": [0.7, 0.7]},
+        {"name": "House20", "id": "pp_house_2", "along": 15.164, "out": 9.98},
+        {"name": "Arcade1", "id": "pp_oldtown_arcade", "along": 22.613, "out": 10.0, "footprint": [4.0, 4.5]},
+        {"name": "TerraceB0", "id": "pp_oldtown_terrace_b", "along": 30.027, "out": 9.65, "footprint": [3.2, 4.3]},
+        {"name": "House11", "id": "pp_house_1", "along": 37.505, "out": 9.19},
+        {"name": "Lamp0", "id": "pp_street_lamp", "along": -16.0, "out": 3.55},
+        {"name": "Lamp1", "id": "pp_street_lamp", "along": 22.0, "out": 3.55}
+      ],
+      "fans": [
+        [-26.0, 4.4],
+        [18.0, 4.3],
+        [30.0, 4.5]
+      ]
+    }
+  ]
+}

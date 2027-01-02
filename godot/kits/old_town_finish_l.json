@@ -1,0 +1,41 @@
+{
+  "id": "old_town_finish_l",
+  "skip_terrain_pad": true,
+  "ops": [
+    {
+      "op": "street",
+      "paving": [
+        {"from": -48.0, "to": 48.0, "inner": 2.4, "outer": 3.15, "surface": "paving_granite"},
+        {"from": -48.0, "to": 48.0, "inner": 3.0, "outer": 13.8, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]}
+      ],
+      "props": [
+        {"name": "House20", "id": "pp_house_2", "along": 42.421, "out": 9.93},
+        {"name": "Arcade0", "id": "pp_oldtown_arcade", "along": 35.164, "out": 9.95, "footprint": [4.0, 4.5]},
+        {"name": "TerraceB0", "id": "pp_oldtown_terrace_b", "along": 27.91, "out": 9.6, "footprint": [3.2, 4.3]},
+        {"name": "TerraceA0", "id": "pp_oldtown_terrace_a", "along": 21.626, "out": 9.85, "footprint": [3.0, 4.3]},
+        {"name": "House10", "id": "pp_house_1", "along": 14.46, "out": 9.04},
+        {"name": "GardenWall0", "id": "pp_stone_wall", "along": 3.986, "out": 6.4},
+        {"name": "GardenWall1", "id": "pp_stone_wall_continuous", "along": -1.986, "out": 6.4},
+        {"name": "GardenTree0", "id": "pp_harbour_lime_1", "along": 1.0, "out": 11.2, "turn_deg": 18.0, "footprint": [0.7, 0.7]},
+        {"name": "Bench0", "id": "pp_bench_planter", "along": 1.0, "out": 4.6},
+        {"name": "ShopBike0", "id": "pp_shop_bike", "along": -17.236, "out": 9.34},
+        {"name": "TerraceA1", "id": "pp_oldtown_terrace_a", "along": -24.098, "out": 9.7, "footprint": [3.0, 4.3]},
+        {"name": "Arcade1", "id": "pp_oldtown_arcade", "along": -31.263, "out": 10.05, "footprint": [4.0, 4.5]},
+        {"name": "TerraceB1", "id": "pp_oldtown_terrace_b", "along": -38.631, "out": 10.0, "footprint": [3.2, 4.3]},
+        {"name": "TerraceA2", "id": "pp_oldtown_terrace_a", "along": -45.003, "out": 9.85, "footprint": [3.0, 4.3]},
+        {"name": "Lamp0", "id": "pp_street_lamp", "along": 24.0, "out": 3.55},
+        {"name": "Lamp1", "id": "pp_street_lamp", "along": -8.0, "out": 3.55},
+        {"name": "Lamp2", "id": "pp_street_lamp", "along": -36.0, "out": 3.55}
+      ],
+      "fans": [
+        [32.0, 4.4],
+        [-10.0, 4.3],
+        [-13.0, 4.6],
+        [-18.0, 4.2],
+        [-26.0, 4.3],
+        [-40.0, 4.2],
+        [-44.0, 4.5]
+      ]
+    }
+  ]
+}

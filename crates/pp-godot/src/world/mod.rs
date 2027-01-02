@@ -7,7 +7,6 @@ use godot::classes::directional_light_3d::{ShadowMode, SkyMode};
 use godot::classes::environment::{
     AmbientSource, BgMode, FogMode, GlowBlendMode, ReflectionSource, ToneMapper,
 };
-use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::light_3d::Param as LightParam;
 use godot::classes::{
     DirectionalLight3D, Environment, Material, MeshInstance3D, Node3D, ProceduralSkyMaterial, Sky,
@@ -20,11 +19,15 @@ pub(crate) mod animals;
 pub(crate) mod atmosphere;
 pub(crate) mod bake;
 pub(crate) mod crowds;
+pub(crate) mod far_road;
 pub(crate) mod landmarks;
 pub(crate) mod loader;
 pub(crate) mod scenery;
+pub(crate) mod shadows;
 pub(crate) mod stream;
+pub(crate) mod stream_items;
 pub(crate) mod terrain;
+pub(crate) mod trough;
 pub(crate) mod upload;
 pub(crate) mod water;
 
@@ -174,8 +177,13 @@ pub fn scatter_checksum(course: &Course, theme: &Theme) -> i64 {
         .collect();
     let mut field = terrain::closed_course_field(course, &raw, theme);
     field.set_branch_roads(course);
-    let mut placed = landmarks::prepare(course, &mut field, theme);
-    placed.extend(terrain::crossing_water_landmarks(course, &field));
+    let placed = if field.trough().is_some() {
+        Vec::new()
+    } else {
+        let mut placed = landmarks::prepare(course, &mut field, theme);
+        placed.extend(terrain::crossing_water_landmarks(course, &field));
+        placed
+    };
     let pads: Vec<(f32, f32, f32, f32)> = placed.iter().filter_map(|site| site.pad).collect();
     field.set_pads(pads);
     scenery::recompute_checksum(course, &field, theme, &placed, course.is_trail()).1
@@ -210,9 +218,11 @@ pub fn install_prepared_closed_course(
     }
     let elapsed = godot::classes::Time::singleton().get_ticks_msec() - started;
     let stats = &install.stats;
+    let bake_ms = install.closed_world.prepared.bake_timings.total_ms;
     godot_print!(
-        "PENGUIN_PASS_WORLD ms={} chunks={} terrain_tris={} fill_tris={} backdrop_tris={} road_tris={} samples={}",
+        "PENGUIN_PASS_WORLD ms={} bake_ms={} chunks={} terrain_tris={} fill_tris={} backdrop_tris={} road_tris={} samples={}",
         elapsed,
+        bake_ms,
         stats.chunks,
         stats.terrain_tris,
         stats.fill_tris,
@@ -289,6 +299,7 @@ pub(crate) fn add_road(
     catalog: &Catalog,
     crossing_spans: &[(f64, f64)],
     theme: &Theme,
+    road_materials: &mut upload::RoadMaterials,
 ) {
     if samples.len() < 2 {
         return;
@@ -300,15 +311,10 @@ pub(crate) fn add_road(
             samples,
             catalog,
             theme,
+            road_materials,
         );
         return;
     }
-    let asphalt = road::road_material(catalog, theme);
-    let cobble = road::road_cobble_material(catalog, theme);
-    let brick = road::road_brick_material(catalog, theme);
-    let road_gravel = road::road_gravel_material(catalog, theme);
-    let road_dirt = road::road_dirt_material(catalog, theme);
-    let road_salt = road::road_salt_material(catalog, theme);
     let mut run_start: Option<usize> = None;
     let mut run_kind = bake::RoadRunKind::Asphalt;
     let mut road_index = 1usize;
@@ -317,15 +323,7 @@ pub(crate) fn add_road(
             if let Some(start) = run_start.take()
                 && index - start >= 2
             {
-                let material = road_run_material(
-                    run_kind,
-                    &asphalt,
-                    &cobble,
-                    &brick,
-                    &road_gravel,
-                    &road_dirt,
-                    &road_salt,
-                );
+                let material = road_materials.material(run_kind, false, catalog, theme);
                 add_road_run(
                     parent,
                     course,
@@ -341,15 +339,7 @@ pub(crate) fn add_road(
             if let Some(start) = run_start.take()
                 && index - start >= 2
             {
-                let material = road_run_material(
-                    run_kind,
-                    &asphalt,
-                    &cobble,
-                    &brick,
-                    &road_gravel,
-                    &road_dirt,
-                    &road_salt,
-                );
+                let material = road_materials.material(run_kind, false, catalog, theme);
                 add_road_run(
                     parent,
                     course,
@@ -376,15 +366,7 @@ pub(crate) fn add_road(
             Some(start) if kind != run_kind => {
                 let end = index + 1;
                 if end - start >= 2 {
-                    let material = road_run_material(
-                        run_kind,
-                        &asphalt,
-                        &cobble,
-                        &brick,
-                        &road_gravel,
-                        &road_dirt,
-                        &road_salt,
-                    );
+                    let material = road_materials.material(run_kind, false, catalog, theme);
                     add_road_run(parent, course, &samples[start..end], &material, road_index);
                     road_index += 1;
                 }
@@ -397,35 +379,8 @@ pub(crate) fn add_road(
     if let Some(start) = run_start
         && samples.len() - start >= 2
     {
-        let material = road_run_material(
-            run_kind,
-            &asphalt,
-            &cobble,
-            &brick,
-            &road_gravel,
-            &road_dirt,
-            &road_salt,
-        );
+        let material = road_materials.material(run_kind, false, catalog, theme);
         add_road_run(parent, course, &samples[start..], &material, road_index);
-    }
-}
-
-fn road_run_material(
-    kind: bake::RoadRunKind,
-    asphalt: &Gd<godot::classes::ShaderMaterial>,
-    cobble: &Gd<godot::classes::ShaderMaterial>,
-    brick: &Gd<godot::classes::ShaderMaterial>,
-    road_gravel: &Gd<godot::classes::ShaderMaterial>,
-    road_dirt: &Gd<godot::classes::ShaderMaterial>,
-    road_salt: &Gd<godot::classes::ShaderMaterial>,
-) -> Gd<godot::classes::ShaderMaterial> {
-    match kind {
-        bake::RoadRunKind::Cobble => cobble.clone(),
-        bake::RoadRunKind::Brick => brick.clone(),
-        bake::RoadRunKind::RoadGravel => road_gravel.clone(),
-        bake::RoadRunKind::RoadDirt => road_dirt.clone(),
-        bake::RoadRunKind::RoadSalt => road_salt.clone(),
-        _ => asphalt.clone(),
     }
 }
 
@@ -446,17 +401,22 @@ fn trail_bed(course: &Course, distance_m: f64) -> TrailBed {
     }
 }
 
+fn trail_run_kind(bed: TrailBed) -> bake::RoadRunKind {
+    match bed {
+        TrailBed::Gravel => bake::RoadRunKind::TrailGravel,
+        TrailBed::Dirt => bake::RoadRunKind::TrailDirt,
+        TrailBed::Plank => bake::RoadRunKind::TrailPlank,
+    }
+}
+
 fn add_trail(
     parent: &mut Gd<Node3D>,
     course: &Course,
     samples: &[CenterSample],
     catalog: &Catalog,
     theme: &Theme,
+    road_materials: &mut upload::RoadMaterials,
 ) {
-    let desert = theme.trail_tint == "desert";
-    let gravel = road::trail_gravel_material(catalog, desert);
-    let dirt = road::trail_dirt_material(catalog, desert);
-    let plank = road::trail_plank_material();
     let mut run_start = 0usize;
     let mut run_bed = trail_bed(course, samples[0].distance_m);
     let mut trail_index = 1usize;
@@ -467,7 +427,8 @@ fn add_trail(
             // Share the boundary sample so gravel and dirt meet. A real gap does not.
             let end = if gap { index } else { index + 1 };
             if end - run_start >= 2 {
-                let material = trail_material(run_bed, &gravel, &dirt, &plank);
+                let kind = trail_run_kind(run_bed);
+                let material = road_materials.material(kind, false, catalog, theme);
                 add_trail_run(parent, &samples[run_start..end], &material, trail_index);
                 trail_index += 1;
             }
@@ -476,21 +437,9 @@ fn add_trail(
         }
     }
     if samples.len() - run_start >= 2 {
-        let material = trail_material(run_bed, &gravel, &dirt, &plank);
+        let kind = trail_run_kind(run_bed);
+        let material = road_materials.material(kind, false, catalog, theme);
         add_trail_run(parent, &samples[run_start..], &material, trail_index);
-    }
-}
-
-fn trail_material(
-    bed: TrailBed,
-    gravel: &Gd<godot::classes::ShaderMaterial>,
-    dirt: &Gd<godot::classes::ShaderMaterial>,
-    plank: &Gd<godot::classes::ShaderMaterial>,
-) -> Gd<godot::classes::ShaderMaterial> {
-    match bed {
-        TrailBed::Gravel => gravel.clone(),
-        TrailBed::Dirt => dirt.clone(),
-        TrailBed::Plank => plank.clone(),
     }
 }
 
@@ -512,10 +461,10 @@ fn add_trail_run(
     }
     trail.set_mesh(&mesh);
     trail.set_surface_override_material(0, material);
-    trail.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     trail.set_ignore_occlusion_culling(true);
     trail.set_position(Vector3::new(0.0, -pp_ground::ROAD_BED_CLEARANCE_M, 0.0));
     parent.add_child(&trail);
+    shadows::apply(&mut trail, pp_world::ShadowKind::Road);
 }
 
 fn inside_crossing_span(distance_m: f64, spans: &[(f64, f64)]) -> bool {
@@ -552,8 +501,7 @@ fn add_road_run(
     }
     road.set_mesh(&mesh);
     road.set_surface_override_material(0, material);
-    // The ribbon sits 8 cm up. It does not cast, so it cannot shadow-acne itself.
-    road.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     road.set_ignore_occlusion_culling(true);
     parent.add_child(&road);
+    shadows::apply(&mut road, pp_world::ShadowKind::Road);
 }

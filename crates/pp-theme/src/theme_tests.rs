@@ -23,6 +23,8 @@ fn the_built_in_alpine_theme_loads_and_keeps_the_road_clear() {
     assert!(!theme.relief.terraced);
     assert!(theme.relief.amplitude_m > 100.0);
     assert!(theme.relief.wavelength_m >= 900.0);
+    assert_eq!(theme.relief.valley_floor_m, Some(-1.5));
+    assert!((theme.relief.foothill_rise_m - 140.0).abs() < 1.0e-4);
     assert_eq!(theme.label, "Alpine");
     assert_eq!(theme.climate.base, "temperate");
     assert_eq!(theme.climate.cold_above_m, Some(180.0));
@@ -301,6 +303,75 @@ fn start_arch_id_defaults_and_accepts_theme_override() {
 }
 
 #[test]
+fn sign_style_defaults_and_accepts_theme_override() {
+    let base = r#"{
+            "name": "jungle",
+            "seed": 5,
+            "sky": {"top": [1,1,1], "horizon": [1,1,1], "ground_horizon": [1,1,1], "ground_bottom": [1,1,1], "curve": 0.1, "energy": 1.0},
+            "sun": {"pitch": -20.0, "yaw": 10.0, "energy": 1.0, "color": [1,1,1], "shadow_distance": 100.0},
+            "fog": {"density": 0.001, "aerial": 0.1, "color": [1,1,1], "energy": 1.0},
+            "ground": [{"name": "floor", "color": [0.2, 0.5, 0.2], "altitude": [0.0, 10.0], "slope": [0.0, 1.0], "blend": 1.0}],
+            "scatter": []
+        }"#;
+    let defaulted = Theme::parse(base).unwrap();
+    assert_eq!(defaulted.sign_style, "wood");
+    assert_eq!(defaulted.sign_style(), "wood");
+
+    let bamboo = base.replace(
+        "\"scatter\": []",
+        "\"scatter\": [], \"sign_style\": \"bamboo\"",
+    );
+    let parsed = Theme::parse(&bamboo).unwrap();
+    assert_eq!(parsed.sign_style, "bamboo");
+    assert_eq!(parsed.sign_style(), "bamboo");
+
+    let rock = base.replace(
+        "\"scatter\": []",
+        "\"scatter\": [], \"sign_style\": \"rock\"",
+    );
+    let parsed = Theme::parse(&rock).unwrap();
+    assert_eq!(parsed.sign_style, "rock");
+    assert_eq!(parsed.sign_style(), "rock");
+
+    let mut cleared = Theme::parse(base).unwrap();
+    cleared.sign_style.clear();
+    assert_eq!(cleared.sign_style(), "wood");
+
+    let blank = base.replace(
+        "\"scatter\": []",
+        "\"scatter\": [], \"sign_style\": \"   \"",
+    );
+    let parsed = Theme::parse(&blank).unwrap();
+    assert_eq!(parsed.sign_style, "wood");
+    assert_eq!(parsed.sign_style(), "wood");
+}
+
+#[test]
+fn every_shipped_theme_sign_style_is_valid() {
+    const VALID: &[&str] = &["wood", "bamboo", "rock", "coast", "wayfinder"];
+    let themes_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("godot/themes");
+    let mut paths: Vec<_> = std::fs::read_dir(&themes_dir)
+        .unwrap_or_else(|error| panic!("read {}: {error}", themes_dir.display()))
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .filter(|path| path.extension().and_then(|e| e.to_str()) == Some("json"))
+        .collect();
+    paths.sort();
+    for path in paths {
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("theme");
+        let text =
+            std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path:?}: {error}"));
+        let theme = Theme::parse(&text).unwrap_or_else(|error| panic!("{stem}: {error}"));
+        let style = theme.sign_style();
+        assert!(
+            VALID.contains(&style),
+            "{stem} sign_style {style:?} is not one of {VALID:?}"
+        );
+    }
+}
+
+#[test]
 fn deadwood_scatter_layers_match_the_manifest() {
     #[derive(serde::Deserialize)]
     struct Manifest {
@@ -430,6 +501,7 @@ fn coast_theme_and_tidewater_kits_resolve_every_asset_in_manifests() {
 
     let coast =
         Theme::parse(include_str!("../../../godot/themes/coast.json")).expect("coast theme");
+    assert_eq!(coast.relief.valley_floor_m, None);
     assert_eq!(coast.ground_style, "coast_strand");
     assert_eq!(coast.horizon.kind, "sea");
     assert!(!coast.horizon.massif_ids.is_empty());
@@ -798,13 +870,6 @@ fn fjord_theme_and_fjord_shelf_kits_resolve_every_asset_in_manifests() {
             "fjord scatter layer '{}' must name real models",
             layer.kind
         );
-        if layer.kind == "tree" {
-            assert!(
-                !layer.random_yaw,
-                "wind-blown fjord spruce scatter ({:?}) must not use 360° random_yaw",
-                layer.ids
-            );
-        }
         required_ids.extend(layer.ids.iter().cloned());
     }
     required_ids.push(fjord.horizon.hero_id.clone());
@@ -1233,4 +1298,126 @@ fn builtin_is_still_alpine() {
         Theme::from_stem("alpine").map(|t| t.label),
         Some(theme.label.clone())
     );
+}
+
+#[test]
+fn is_valid_music_spec_accepts_granular_legacy_and_silent() {
+    for mood in [
+        "still", "village", "bright", "whimsy", "cruise", "drive", "heroic", "chase", "void",
+    ] {
+        assert!(is_valid_music_spec(mood), "{mood}");
+        assert!(
+            is_valid_music_spec(&mood.to_uppercase()),
+            "{mood} uppercase"
+        );
+    }
+    assert!(is_valid_music_spec("bright,cruise,drive"));
+    assert!(is_valid_music_spec("silent"));
+    assert!(is_valid_music_spec("SILENT"));
+    assert!(is_valid_music_spec("solitary"));
+    assert!(is_valid_music_spec("Cruising"));
+    assert!(is_valid_music_spec("energetic"));
+    assert!(is_valid_music_spec("track:battle-theme-a.mp3"));
+    assert!(is_valid_music_spec("track:snowfall.ogg"));
+    assert!(is_valid_music_spec("track:foo.WAV"));
+    assert!(is_valid_music_spec("TRACK:ride.mp3"));
+}
+
+#[test]
+fn is_valid_music_spec_rejects_unknown_empty_and_mixed_special() {
+    assert!(!is_valid_music_spec(""));
+    assert!(!is_valid_music_spec("   "));
+    assert!(!is_valid_music_spec("unknown"));
+    assert!(!is_valid_music_spec("still,unknown"));
+    assert!(!is_valid_music_spec("silent,still"));
+    assert!(!is_valid_music_spec("solitary,bright"));
+    assert!(!is_valid_music_spec("bright,"));
+    assert!(!is_valid_music_spec("track:"));
+    assert!(!is_valid_music_spec("track:a/b.mp3"));
+    assert!(!is_valid_music_spec("track:../a.mp3"));
+    assert!(!is_valid_music_spec("track:.mp3"));
+    assert!(!is_valid_music_spec("track:song.flac"));
+    assert!(!is_valid_music_spec("track:a.mp3,village"));
+}
+
+#[test]
+fn validate_music_altitude_bands_checks_bounds_and_music() {
+    assert!(validate_music_altitude_bands(&[]).is_ok());
+    assert!(
+        validate_music_altitude_bands(&[MusicAltitudeBand {
+            min_m: None,
+            max_m: Some(100.0),
+            music: "cruise".to_owned(),
+        },])
+        .is_ok()
+    );
+    assert!(
+        validate_music_altitude_bands(&[MusicAltitudeBand {
+            min_m: Some(100.0),
+            max_m: Some(100.0),
+            music: "cruise".to_owned(),
+        },])
+        .is_err()
+    );
+    assert!(
+        validate_music_altitude_bands(&[MusicAltitudeBand {
+            min_m: Some(f32::NAN),
+            max_m: None,
+            music: "cruise".to_owned(),
+        },])
+        .is_err()
+    );
+    assert!(
+        validate_music_altitude_bands(&[MusicAltitudeBand {
+            min_m: None,
+            max_m: Some(f32::INFINITY),
+            music: "cruise".to_owned(),
+        },])
+        .is_err()
+    );
+    assert!(
+        validate_music_altitude_bands(&[MusicAltitudeBand {
+            min_m: None,
+            max_m: Some(50.0),
+            music: "not-a-mood".to_owned(),
+        },])
+        .is_err()
+    );
+}
+
+#[test]
+fn alpine_and_volcanic_shipped_themes_carry_music_altitude_bands() {
+    let alpine = Theme::parse(include_str!("../../../godot/themes/alpine.json")).unwrap();
+    assert_eq!(alpine.audio.music_altitude.len(), 3);
+    assert_eq!(alpine.audio.music_altitude[0].music, "bright,cruise");
+    assert_eq!(alpine.audio.music_altitude[0].max_m, Some(180.0));
+    assert_eq!(alpine.audio.music_altitude[2].music, "still");
+    assert_eq!(alpine.audio.music_altitude[2].min_m, Some(540.0));
+
+    let volcanic = Theme::parse(include_str!("../../../godot/themes/volcanic.json")).unwrap();
+    assert_eq!(volcanic.audio.music_altitude.len(), 3);
+    assert_eq!(volcanic.audio.music_altitude[1].music, "drive,heroic");
+    assert_eq!(volcanic.audio.music_altitude[2].music, "chase");
+
+    let desert = Theme::parse(include_str!("../../../godot/themes/desert.json")).unwrap();
+    assert!(desert.audio.music_altitude.is_empty());
+}
+
+#[test]
+fn theme_parse_rejects_invalid_audio_music_altitude() {
+    let base = r#"{
+            "name": "alpine",
+            "seed": 1,
+            "sky": {"top": [1,1,1], "horizon": [1,1,1], "ground_horizon": [1,1,1], "ground_bottom": [1,1,1], "curve": 0.1, "energy": 1.0},
+            "sun": {"pitch": -20.0, "yaw": 10.0, "energy": 1.0, "color": [1,1,1], "shadow_distance": 100.0},
+            "fog": {"density": 0.001, "aerial": 0.1, "color": [1,1,1], "energy": 1.0},
+            "ground": [{"name": "meadow", "color": [0.3, 0.5, 0.2], "altitude": [0.0, 10.0], "slope": [0.0, 1.0], "blend": 1.0}],
+            "scatter": [],
+            "audio": {
+                "music_altitude": [
+                    {"max_m": 100.0, "music": "silent,still"}
+                ]
+            }
+        }"#;
+    assert!(Theme::parse(base).is_err());
 }

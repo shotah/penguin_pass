@@ -1,0 +1,158 @@
+{
+  "pp_cow_brown": {
+    "body": [
+      0.0,
+      1.02
+    ],
+    "front": {
+      "hip": [
+        0.43,
+        0.95
+      ],
+      "knee": [
+        0.465,
+        0.41
+      ],
+      "ankle": [
+        0.452,
+        0.14
+      ]
+    },
+    "back": {
+      "hip": [
+        -0.6,
+        1.1
+      ],
+      "knee": [
+        -0.715,
+        0.52
+      ],
+      "ankle": [
+        -0.665,
+        0.15
+      ]
+    },
+    "graze_neck_rad": 1.185,
+    "neck_split": 0.7,
+    "graze_head_rad": -0.7,
+    "graze_dip_rad": -0.04,
+    "graze_drop_m": 0.015
+  },
+  "pp_cow_holstein": {
+    "body": [
+      0.0,
+      1.02
+    ],
+    "front": {
+      "hip": [
+        0.43,
+        0.95
+      ],
+      "knee": [
+        0.465,
+        0.41
+      ],
+      "ankle": [
+        0.452,
+        0.14
+      ]
+    },
+    "back": {
+      "hip": [
+        -0.6,
+        1.1
+      ],
+      "knee": [
+        -0.715,
+        0.52
+      ],
+      "ankle": [
+        -0.665,
+        0.15
+      ]
+    },
+    "graze_neck_rad": 1.185,
+    "neck_split": 0.7,
+    "graze_head_rad": -0.7,
+    "graze_dip_rad": -0.04,
+    "graze_drop_m": 0.015
+  },
+  "pp_pig": {
+    "body": [
+      0.0,
+      0.54
+    ],
+    "front": {
+      "hip": [
+        0.24,
+        0.5
+      ],
+      "knee": [
+        0.268,
+        0.19
+      ],
+      "ankle": [
+        0.26,
+        0.09
+      ]
+    },
+    "back": {
+      "hip": [
+        -0.38,
+        0.56
+      ],
+      "knee": [
+        -0.445,
+        0.22
+      ],
+      "ankle": [
+        -0.425,
+        0.09
+      ]
+    },
+    "graze_neck_rad": 0.765,
+    "neck_split": 0.7,
+    "graze_head_rad": -0.75,
+    "graze_dip_rad": -0.05,
+    "graze_drop_m": 0.01
+  },
+  "pp_sheep": {
+    "body": [
+      0.0,
+      0.58
+    ],
+    "front": {
+      "hip": [
+        0.23,
+        0.52
+      ],
+      "knee": [
+        0.255,
+        0.22
+      ],
+      "ankle": [
+        0.248,
+        0.08
+      ]
+    },
+    "back": {
+      "hip": [
+        -0.32,
+        0.6
+      ],
+      "knee": [
+        -0.39,
+        0.28
+      ],
+      "ankle": [
+        -0.36,
+        0.085
+      ]
+    },
+    "graze_neck_rad": 1.34,
+    "neck_split": 0.7,
+    "graze_head_rad": -0.65,
+    "graze_dip_rad": -0.04,
+    "graze_drop_m": 0.01
+  }
+}

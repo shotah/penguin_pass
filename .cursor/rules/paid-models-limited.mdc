@@ -1,14 +1,13 @@
 ---
-description: Gemini, Fable, and Opus only do the work they are needed for; cheaper agents capture shots and run lint and tests
+description: Fable and Opus only do the work they are needed for; cheaper agents capture shots and run lint and tests
 alwaysApply: true
 ---
 
 # Paid models are a limited commodity
 
-`gemini-4-neon-high`, Fable, Opus, and other expensive paid slugs
-cost a lot. Spend them only on the slice they are needed for:
-visual authoring and visual judgement for Gemini; the assigned
-hard slice for Fable or Opus.
+Fable, Opus, and other expensive paid slugs cost a lot. Spend them only on
+the slice they are needed for: the assigned hard slice for Fable; Opus slugs
+only when a brief names that slug for a hard slice.
 
 Do not have those models capture screenshots, run `./x shots`,
 `./x course-shots`, or menu shot capture, or run lint, tests, or
@@ -19,25 +18,23 @@ inexpensive slug that is listed.
 ## Split the job
 
 1. Cheap agent: pre-shots, baseline capture, gather existing PNGs
-2. Paid agent: only the needed task. Gemini may judge PNGs that
-   already exist. It does not run the capture command.
+2. Paid agent: only the needed task. They do not run capture or checks.
 3. Cheap agent: post-shots, lint, tests, typecheck
 
 If you are a paid model, hand capture, lint, and tests to a cheap
 worker. Do not run them yourself.
 
 ```text
-# ❌ BAD — Gemini runs shots, lint, and tests around a HUD restyle
-Task model=gemini-4-neon-high
-  "Restyle the HUD. Run ./x shots, ./x lint, and ./x test."
+# ❌ BAD — Fable runs lint, tests, and typecheck around a trainer reconnect fix
+Task model=claude-fable-5-2-high
+  "Fix the pp-trainer reconnect race. Run ./x lint, ./x typecheck, and CRATE=pp-trainer ./x test."
 
-# ✅ GOOD — Composer captures and verifies; Gemini only restyles and judges
+# ✅ GOOD — Composer verifies; Fable only fixes the race
 Task model=composer-2.5-fast
-  "Run ./x shots into target/shots/verify/. Return the PNG paths."
-Task model=gemini-4-neon-high
-  "Restyle the HUD. Judge the existing verify PNGs.
-   Do not run shots, lint, or tests."
+  "Run ./x lint, ./x typecheck, and CRATE=pp-trainer ./x test. Return commands and results."
+Task model=claude-fable-5-2-high
+  "Fix the trainer reconnect race in pp-trainer. Touch only the files that own reconnect backoff.
+   Do not run lint, tests, or typecheck."
 Task model=composer-2.5-fast
-  "Run ./x shots, ./x lint, ./x typecheck, and the crate tests.
-   Return commands and results."
+  "Run ./x lint, ./x typecheck, and CRATE=pp-trainer ./x test. Return commands and results."
 ```

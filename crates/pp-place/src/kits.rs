@@ -14,6 +14,7 @@ use crate::animals::{AnimalSpecies, ObstacleDisc};
 pub use crate::kit_wall_skip::{
     KitWallAssetMeta, KitWallOpenings, ShippedDoorMeta, is_door_building, is_kit_door_landmark,
 };
+use crate::street::{StreetLayout, validate_street_layout};
 
 /// Tiled fence or wall segments referenced by [`KitOp::TiledRun`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -216,6 +217,8 @@ pub enum KitOp {
     OasisPalms,
     /// Intentional no-op (for example spanning `bridge` with no props).
     Noop,
+    /// Road-following paving, props, and fans (`street` op).
+    Street(StreetLayout),
 }
 
 /// One prop inside a [`KitOp::PropVariants`] variant row.
@@ -350,6 +353,7 @@ impl LandmarkKit {
                 kit.id
             ));
         }
+        let mut street_ops = 0usize;
         for (index, op) in kit.ops.iter().enumerate() {
             if let KitOp::Herd {
                 species,
@@ -364,6 +368,16 @@ impl LandmarkKit {
                     kit.id
                 ));
             }
+            if let KitOp::Street(layout) = op {
+                street_ops += 1;
+                validate_street_layout(&kit.id, layout)?;
+            }
+        }
+        if street_ops > 1 {
+            return Err(format!(
+                "kit {:?}: at most one street op is allowed, found {street_ops}",
+                kit.id
+            ));
         }
         Ok(kit)
     }
@@ -371,6 +385,15 @@ impl LandmarkKit {
     /// Static manifest props in spawn order (ops expand at the landmark site).
     pub fn prepared_props(&self) -> Vec<PreparedProp> {
         self.props.iter().map(PreparedProp::from).collect()
+    }
+
+    /// Parsed `street` op body when this kit defines one.
+    #[must_use]
+    pub fn street_layout(&self) -> Option<&StreetLayout> {
+        self.ops.iter().find_map(|op| match op {
+            KitOp::Street(layout) => Some(layout),
+            _ => None,
+        })
     }
 }
 
@@ -659,7 +682,11 @@ mod tests {
             "silo_row",
             "windmill",
             "hay_barn",
+            "alpine_bothy",
+            "alpine_chalet_row",
             "alpine_chapel",
+            "alpine_cabin",
+            "alpine_lookout",
             "mill",
             "barn",
             "farmstead",

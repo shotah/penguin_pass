@@ -127,6 +127,11 @@ impl Field {
     }
 
     pub(crate) fn rebuild_river_state(&mut self) {
+        if let Some(ground) = &self.trough {
+            self.resolved_rivers = ground.streams().to_vec();
+            self.rebuild_river_bounds();
+            return;
+        }
         let water_table_y = self.water_table_y;
         self.resolved_rivers = self
             .rivers
@@ -286,6 +291,9 @@ impl Field {
     /// positive outside, and `None` when no rivers are configured.
     #[must_use]
     pub fn river_edge_distance_m(&self, x: f32, z: f32) -> Option<f32> {
+        if let Some(ground) = &self.trough {
+            return ground.stream_edge(x, z);
+        }
         self.closest_river_query(x, z)
             .map(|(sample, river)| sample.lateral_distance_m - river.width_m * 0.5)
     }

@@ -25,7 +25,10 @@ use tokio::sync::{Notify, mpsc::UnboundedReceiver};
 use uuid::Uuid;
 
 use crate::ble_radio::{join_timeout, run_bluetooth_worker};
-use crate::ble_scan::{Advertisement, BleScanner, ScannerAdapterWait, advertisement_matches_query};
+use crate::ble_scan::{
+    Advertisement, BleScanner, ScanPauseGuard, ScannerAdapterWait, advertisement_matches_query,
+    is_scan_collision_error,
+};
 use crate::config::TrainerConfig;
 use crate::error::TrainerError;
 use crate::session::{DeviceProfile, Engine, FieldClocks, InEvent, OutAction};
@@ -244,7 +247,7 @@ enum ControlCmd {
 enum OnceStop {
     Shutdown,
     Switch(String),
-    Lost,
+    Lost { scan_collision: bool },
 }
 
 /// A Bluetooth FTMS trainer on BlueZ.
@@ -490,11 +493,12 @@ async fn run(
                         notify: notify.as_ref(),
                         started,
                     };
-                    let stop = maintain(peripheral, name, &mut engine, &ctx, &mut cmd_rx).await;
+                    let stop =
+                        maintain(peripheral, name, &mut engine, &ctx, &mut cmd_rx, &scanner).await;
                     match stop {
                         OnceStop::Shutdown => break,
                         OnceStop::Switch(query) => pending_query = Some(query),
-                        OnceStop::Lost => {}
+                        OnceStop::Lost { .. } => {}
                     }
                 }
                 None => {
@@ -539,15 +543,30 @@ async fn maintain(
     engine: &mut Engine,
     ctx: &SessionCtx<'_>,
     cmd_rx: &mut UnboundedReceiver<ControlCmd>,
+    scanner: &Arc<BleScanner>,
 ) -> OnceStop {
     let mut published = FieldClocks::default();
+    let mut pause_scan_next = false;
     loop {
         engine.start_connect(elapsed_ms(ctx.started), name.clone());
         publish(engine, ctx.shared, &mut published);
-        match run_once(&mut peripheral, engine, ctx, cmd_rx, &mut published).await {
+        let use_pause = pause_scan_next;
+        match run_once(
+            &mut peripheral,
+            engine,
+            ctx,
+            cmd_rx,
+            &mut published,
+            scanner,
+            use_pause,
+        )
+        .await
+        {
             OnceStop::Shutdown => return OnceStop::Shutdown,
             OnceStop::Switch(query) => return OnceStop::Switch(query),
-            OnceStop::Lost => {}
+            OnceStop::Lost { scan_collision } => {
+                pause_scan_next = scan_collision && !use_pause;
+            }
         }
         loop {
             let actions = engine.poll(elapsed_ms(ctx.started));
@@ -581,17 +600,25 @@ async fn run_once(
     ctx: &SessionCtx<'_>,
     cmd_rx: &mut UnboundedReceiver<ControlCmd>,
     published: &mut FieldClocks,
+    scanner: &Arc<BleScanner>,
+    use_pause: bool,
 ) -> OnceStop {
     ctx.shared.set_state(ConnectionState::Connecting);
-    if let Err(err) = peripheral.connect().await {
-        let _ = engine.handle(
-            elapsed_ms(ctx.started),
-            InEvent::ConnectFailed {
-                reason: err.to_string(),
-            },
+    let pause_guard = if use_pause {
+        eprintln!(
+            "pp-trainer: pausing discovery for connect retry \"{}\"",
+            ctx.shared.name()
         );
+        Some(scanner.pause_discovery_for_connect().await)
+    } else {
+        None
+    };
+    if let Err(err) = peripheral.connect().await {
+        let reason = err.to_string();
+        let scan_collision = is_scan_collision_error(&reason);
+        let _ = engine.handle(elapsed_ms(ctx.started), InEvent::ConnectFailed { reason });
         publish(engine, ctx.shared, published);
-        return OnceStop::Lost;
+        return OnceStop::Lost { scan_collision };
     }
 
     let notifications = match peripheral.notifications().await {
@@ -599,7 +626,9 @@ async fn run_once(
         Err(err) => {
             let _ = peripheral.disconnect().await;
             fail_connect(engine, ctx, published, err.to_string());
-            return OnceStop::Lost;
+            return OnceStop::Lost {
+                scan_collision: false,
+            };
         }
     };
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
@@ -612,8 +641,17 @@ async fn run_once(
         }
     });
 
-    let stop = session_loop(peripheral, engine, ctx, cmd_rx, published, &mut rx).await;
-    if matches!(stop, OnceStop::Lost) {
+    let stop = session_loop(
+        peripheral,
+        engine,
+        ctx,
+        cmd_rx,
+        published,
+        &mut rx,
+        pause_guard,
+    )
+    .await;
+    if matches!(stop, OnceStop::Lost { .. }) {
         let actions = engine.release_flat();
         if !actions.is_empty() {
             let _ = tokio::time::timeout(Duration::from_millis(500), perform(peripheral, &actions))
@@ -639,10 +677,15 @@ async fn session_loop(
     cmd_rx: &mut UnboundedReceiver<ControlCmd>,
     published: &mut FieldClocks,
     rx: &mut UnboundedReceiver<ValueNotification>,
+    pause_guard: Option<ScanPauseGuard>,
 ) -> OnceStop {
-    if let Err(err) = peripheral.discover_services().await {
-        fail_connect(engine, ctx, published, err.to_string());
-        return OnceStop::Lost;
+    let discover_res = peripheral.discover_services().await;
+    drop(pause_guard);
+    if let Err(err) = discover_res {
+        let reason = err.to_string();
+        let scan_collision = is_scan_collision_error(&reason);
+        fail_connect(engine, ctx, published, reason);
+        return OnceStop::Lost { scan_collision };
     }
     let characteristics = peripheral.characteristics();
     let services = short_services(&characteristics);
@@ -652,14 +695,18 @@ async fn session_loop(
     let actions = engine.handle(elapsed_ms(ctx.started), InEvent::Ready(profile));
     if let Err(err) = perform(peripheral, &actions).await {
         fail_connect(engine, ctx, published, err);
-        return OnceStop::Lost;
+        return OnceStop::Lost {
+            scan_collision: false,
+        };
     }
     publish(engine, ctx.shared, published);
     if actions
         .iter()
         .any(|action| matches!(action, OutAction::Disconnect))
     {
-        return OnceStop::Lost;
+        return OnceStop::Lost {
+            scan_collision: false,
+        };
     }
 
     loop {
@@ -685,17 +732,23 @@ async fn session_loop(
                         });
                         if let Err(err) = perform(peripheral, &actions).await {
                             fail_connect(engine, ctx, published, err);
-                            return OnceStop::Lost;
+                            return OnceStop::Lost {
+            scan_collision: false,
+        };
                         }
                         publish(engine, ctx.shared, published);
                         if actions.iter().any(|action| matches!(action, OutAction::Disconnect)) {
-                            return OnceStop::Lost;
+                            return OnceStop::Lost {
+            scan_collision: false,
+        };
                         }
                     }
                     None => {
                         let _ = engine.handle(elapsed_ms(ctx.started), InEvent::LinkLost);
                         publish(engine, ctx.shared, published);
-                        return OnceStop::Lost;
+                        return OnceStop::Lost {
+            scan_collision: false,
+        };
                     }
                 }
             }
@@ -708,16 +761,22 @@ async fn session_loop(
                 let actions = engine.poll(elapsed_ms(ctx.started));
                 if let Err(err) = perform(peripheral, &actions).await {
                     fail_connect(engine, ctx, published, err);
-                    return OnceStop::Lost;
+                    return OnceStop::Lost {
+            scan_collision: false,
+        };
                 }
                 publish(engine, ctx.shared, published);
                 if actions.iter().any(|action| matches!(action, OutAction::Disconnect)) {
-                    return OnceStop::Lost;
+                    return OnceStop::Lost {
+            scan_collision: false,
+        };
                 }
                 if peripheral.is_connected().await.ok() == Some(false) {
                     let _ = engine.handle(elapsed_ms(ctx.started), InEvent::LinkLost);
                     publish(engine, ctx.shared, published);
-                    return OnceStop::Lost;
+                    return OnceStop::Lost {
+            scan_collision: false,
+        };
                 }
             }
         }
@@ -734,14 +793,18 @@ async fn apply_pending(
         let actions = engine.handle(elapsed_ms(ctx.started), InEvent::Command(command));
         if let Err(err) = perform(peripheral, &actions).await {
             fail_connect(engine, ctx, published, err);
-            return Some(OnceStop::Lost);
+            return Some(OnceStop::Lost {
+                scan_collision: false,
+            });
         }
         publish(engine, ctx.shared, published);
         if actions
             .iter()
             .any(|action| matches!(action, OutAction::Disconnect))
         {
-            return Some(OnceStop::Lost);
+            return Some(OnceStop::Lost {
+                scan_collision: false,
+            });
         }
     }
     if let Some(gear) = ctx.shared.take_pending_gear() {
@@ -751,14 +814,18 @@ async fn apply_pending(
         );
         if let Err(err) = perform(peripheral, &actions).await {
             fail_connect(engine, ctx, published, err);
-            return Some(OnceStop::Lost);
+            return Some(OnceStop::Lost {
+                scan_collision: false,
+            });
         }
         publish(engine, ctx.shared, published);
         if actions
             .iter()
             .any(|action| matches!(action, OutAction::Disconnect))
         {
-            return Some(OnceStop::Lost);
+            return Some(OnceStop::Lost {
+                scan_collision: false,
+            });
         }
     }
     if let Some(surface) = ctx.shared.take_pending_surface() {
@@ -768,14 +835,18 @@ async fn apply_pending(
         );
         if let Err(err) = perform(peripheral, &actions).await {
             fail_connect(engine, ctx, published, err);
-            return Some(OnceStop::Lost);
+            return Some(OnceStop::Lost {
+                scan_collision: false,
+            });
         }
         publish(engine, ctx.shared, published);
         if actions
             .iter()
             .any(|action| matches!(action, OutAction::Disconnect))
         {
-            return Some(OnceStop::Lost);
+            return Some(OnceStop::Lost {
+                scan_collision: false,
+            });
         }
     }
     if let Some((rider_mass_kg, bike_mass_kg)) = ctx.shared.take_pending_masses() {
@@ -788,14 +859,18 @@ async fn apply_pending(
         );
         if let Err(err) = perform(peripheral, &actions).await {
             fail_connect(engine, ctx, published, err);
-            return Some(OnceStop::Lost);
+            return Some(OnceStop::Lost {
+                scan_collision: false,
+            });
         }
         publish(engine, ctx.shared, published);
         if actions
             .iter()
             .any(|action| matches!(action, OutAction::Disconnect))
         {
-            return Some(OnceStop::Lost);
+            return Some(OnceStop::Lost {
+                scan_collision: false,
+            });
         }
     }
     if let Some(circumference_m) = ctx.shared.take_pending_wheel_circumference_m() {

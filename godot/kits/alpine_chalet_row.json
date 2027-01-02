@@ -1,0 +1,47 @@
+{
+  "id": "alpine_chalet_row",
+  "clearance_m": 5.5,
+  "pad_radius_m": 22.0,
+  "props": [
+    { "name": "GardenLimeA", "id": "pp_harbour_lime_1", "x": -18.5, "y": 0.0, "z": 10.5, "yaw": 0.4, "scale": 0.92 },
+    { "name": "GardenPineB", "id": "pp_pine_1", "x": 18.5, "y": 0.0, "z": 10.0, "yaw": 1.2, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "ChaletRowEntry", "cobble": true, "width_m": 4.2, "x": 0.0, "y": 0.0, "z": -3.5, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "sidewalk_strip", "xs": [-14.0, -4.5, 5.0, 14.5], "yaw": 3.1415927 },
+    { "op": "plaza_pad", "name": "ChaletCourtyard", "rows": [[9.5, -0.02], [21.0, -0.025]], "cols": [-12.0, 0.0, 12.0], "yaw": 3.1415927 },
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": -9.45,
+      "curb_relative": false,
+      "jitter_z": false,
+      "variants": [
+        [
+          { "name": "ChaletL", "id": "pp_house_3", "x": -12.8, "y": 0.12, "z": 4.5, "yaw": 3.2415927, "scale": 1.0 },
+          { "name": "ChaletC", "id": "pp_house_2", "x": 0.0, "y": 0.12, "z": 5.2, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "ChaletR", "id": "pp_shop_bakery", "x": 12.8, "y": 0.12, "z": 3.8, "yaw": 3.0415927, "scale": 1.0 },
+          { "name": "MarketStall", "id": "pp_market_stall", "x": -6.2, "y": 0.12, "z": -2.4, "yaw": 3.3015927, "scale": 1.0 },
+          { "name": "PlanterBench", "id": "pp_bench_planter", "x": 5.8, "y": 0.12, "z": -3.2, "yaw": 3.1415927, "scale": 1.0 }
+        ],
+        [
+          { "name": "ChaletL", "id": "pp_shop_bike", "x": -12.8, "y": 0.12, "z": 3.8, "yaw": 3.2415927, "scale": 1.0 },
+          { "name": "ChaletC", "id": "pp_house_3", "x": 0.0, "y": 0.12, "z": 4.8, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "ChaletR", "id": "pp_house_1", "x": 12.8, "y": 0.12, "z": 4.6, "yaw": 3.0415927, "scale": 1.0 },
+          { "name": "PlanterBench", "id": "pp_bench_planter", "x": -5.8, "y": 0.12, "z": -3.2, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "MarketStall", "id": "pp_market_stall", "x": 6.4, "y": 0.12, "z": -2.4, "yaw": 2.9815927, "scale": 1.0 }
+        ],
+        [
+          { "name": "ChaletL", "id": "pp_house_2", "x": -12.8, "y": 0.12, "z": 4.8, "yaw": 3.2415927, "scale": 1.0 },
+          { "name": "ChaletC", "id": "pp_farmhouse", "x": 0.0, "y": 0.12, "z": 6.2, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "ChaletR", "id": "pp_house_3", "x": 12.8, "y": 0.12, "z": 4.4, "yaw": 3.0415927, "scale": 1.0 },
+          { "name": "PlanterBenchL", "id": "pp_bench_planter", "x": -6.0, "y": 0.12, "z": -3.2, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "SkiBenchR", "id": "pp_ski_rack_bench", "x": 6.2, "y": 0.12, "z": -3.0, "yaw": -0.18, "scale": 1.0 }
+        ]
+      ]
+    },
+    { "op": "curb_prop", "name": "ChaletLamp0", "id": "pp_street_lamp", "x": -11.5, "y": 0.16, "dz": 2.4, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "ChaletLamp1", "id": "pp_street_lamp", "x": 0.0, "y": 0.16, "dz": 2.4, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "ChaletLamp2", "id": "pp_street_lamp", "x": 11.5, "y": 0.16, "dz": 2.4, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "crowd", "seed_xor": 1732459102 }
+  ]
+}

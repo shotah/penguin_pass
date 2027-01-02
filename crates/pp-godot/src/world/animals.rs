@@ -1,15 +1,19 @@
 //! Animated four-legged pasture animals driven by [`pp_world::Herd`].
 
-use godot::classes::{INode3D, MeshInstance3D, Node3D};
+use godot::classes::{INode3D, Node3D, Skeleton3D};
 use godot::obj::Gd;
 use godot::prelude::*;
-use pp_world::{AnimalPose, AnimalSpecies, HeightPatch, Herd, PastureBounds, PlacedLandmark};
+use pp_world::{
+    ANIMAL_BONES, AnimalPose, AnimalSpecies, GroundPlan, HeightPatch, Herd, PastureBounds,
+    PlacedLandmark,
+};
 
+use super::crowds::find_skeleton;
+use super::terrain::{Field, drawn_terrain_y};
 use crate::assets::Catalog;
-use crate::world::terrain::Field;
 
 /// Maximum camera distance (metres) at which a herd ticks its animation.
-const HERD_TICK_DISTANCE_M: f32 = 165.0;
+const HERD_TICK_DISTANCE_M: f32 = 115.0;
 
 /// Maximum landmark-local distance (metres) for rider head-tracking awareness.
 const RIDER_AWARENESS_DISTANCE_M: f32 = 45.0;
@@ -17,13 +21,9 @@ const RIDER_AWARENESS_DISTANCE_M: f32 = 45.0;
 struct AnimalActor {
     pose_index: usize,
     root: Gd<Node3D>,
-    body: Option<(Gd<MeshInstance3D>, Vector3)>,
-    head: Option<(Gd<MeshInstance3D>, Vector3)>,
-    tail: Option<(Gd<MeshInstance3D>, Vector3)>,
-    leg_fl: Option<(Gd<MeshInstance3D>, Vector3)>,
-    leg_fr: Option<(Gd<MeshInstance3D>, Vector3)>,
-    leg_bl: Option<(Gd<MeshInstance3D>, Vector3)>,
-    leg_br: Option<(Gd<MeshInstance3D>, Vector3)>,
+    skeleton: Gd<Skeleton3D>,
+    /// Skeleton index and rest transform of each bone in [`ANIMAL_BONES`].
+    bones: [(i32, Transform3D); ANIMAL_BONES.len()],
 }
 
 /// One landmark's animated herd of pasture animals.
@@ -33,6 +33,7 @@ pub struct PastureHerd {
     base: Base<Node3D>,
     herd: Option<Herd>,
     actors: Vec<AnimalActor>,
+    lod_accum_s: f32,
 }
 
 #[godot_api]
@@ -42,6 +43,7 @@ impl INode3D for PastureHerd {
             base,
             herd: None,
             actors: Vec::new(),
+            lod_accum_s: 0.0,
         }
     }
 
@@ -57,17 +59,25 @@ impl INode3D for PastureHerd {
         else {
             return;
         };
-        if cam_pos.distance_squared_to(self.base().get_global_position())
-            > HERD_TICK_DISTANCE_M * HERD_TICK_DISTANCE_M
-        {
+        let dist_sq = cam_pos.distance_squared_to(self.base().get_global_position());
+        if dist_sq > HERD_TICK_DISTANCE_M * HERD_TICK_DISTANCE_M {
             return;
         }
+        let step_dt = if dist_sq > 45.0 * 45.0 {
+            self.lod_accum_s += delta as f32;
+            if self.lod_accum_s < 0.05 {
+                return;
+            }
+            std::mem::take(&mut self.lod_accum_s)
+        } else {
+            delta as f32 + std::mem::take(&mut self.lod_accum_s)
+        };
         let local_cam = self.base().to_local(cam_pos);
         let rider_local = (local_cam.x * local_cam.x + local_cam.z * local_cam.z
             <= RIDER_AWARENESS_DISTANCE_M * RIDER_AWARENESS_DISTANCE_M)
             .then_some((local_cam.x, local_cam.z));
         if let Some(herd) = self.herd.as_mut() {
-            herd.tick(delta as f32, rider_local);
+            herd.tick(step_dt, rider_local);
             apply_poses(&mut self.actors, herd.poses());
         }
     }
@@ -89,48 +99,39 @@ fn apply_poses(actors: &mut [AnimalActor], poses: &[AnimalPose]) {
             .root
             .set_basis(root_basis.scaled(Vector3::splat(pose.scale)));
 
-        if let Some((node, rest)) = actor.body.as_mut() {
-            node.set_position(*rest + Vector3::new(0.0, pose.body_bob_m, 0.0));
-            node.set_basis(Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(0.0, 0.0, pose.body_roll_rad),
-            ));
+        // Every bone rests unrotated, so a turn in animal axes is the bone's own.
+        for (i, (&(bone, rest), turn)) in actor.bones.iter().zip(pose.bone_turns()).enumerate() {
+            if bone < 0 {
+                continue;
+            }
+            let mut at = rest.origin + Vector3::new(0.0, 0.0, -turn.shift_m);
+            match ANIMAL_BONES[i] {
+                "Body" => at.y += pose.body_bob_m,
+                "Belly" => {
+                    let swell = 1.0 + pose.breath;
+                    actor
+                        .skeleton
+                        .set_bone_pose_scale(bone, Vector3::new(swell, swell, 1.0));
+                    continue;
+                }
+                _ => {}
+            }
+            actor.skeleton.set_bone_pose_position(bone, at);
+            actor.skeleton.set_bone_pose_rotation(
+                bone,
+                Quaternion::from_euler(Vector3::new(turn.pitch_rad, turn.yaw_rad, turn.roll_rad)),
+            );
         }
-        if let Some((node, rest)) = actor.head.as_mut() {
-            node.set_position(*rest + Vector3::new(0.0, pose.body_bob_m, 0.0));
-            node.set_basis(Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(pose.head_pitch_rad, pose.head_yaw_rad, pose.body_roll_rad),
-            ));
-        }
-        if let Some((node, rest)) = actor.tail.as_mut() {
-            node.set_position(*rest + Vector3::new(0.0, pose.body_bob_m, 0.0));
-            node.set_basis(Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(pose.tail_pitch_rad, pose.tail_yaw_rad, 0.0),
-            ));
-        }
-        apply_leg(&mut actor.leg_fl, pose.leg_fl_pitch_rad);
-        apply_leg(&mut actor.leg_fr, pose.leg_fr_pitch_rad);
-        apply_leg(&mut actor.leg_bl, pose.leg_bl_pitch_rad);
-        apply_leg(&mut actor.leg_br, pose.leg_br_pitch_rad);
-    }
-}
-
-fn apply_leg(part: &mut Option<(Gd<MeshInstance3D>, Vector3)>, pitch_rad: f32) {
-    if let Some((node, rest)) = part.as_mut() {
-        node.set_position(*rest);
-        node.set_basis(Basis::from_euler(
-            EulerOrder::YXZ,
-            Vector3::new(pitch_rad, 0.0, 0.0),
-        ));
     }
 }
 
 /// Spawn an animated herd under a landmark node.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_herd(
     parent: &mut Gd<Node3D>,
     field: &Field,
+    ground_plan: &GroundPlan,
+    trail: bool,
     site: &PlacedLandmark,
     catalog: &Catalog,
     seed: u64,
@@ -147,11 +148,17 @@ pub(crate) fn spawn_herd(
     let rows = ((max_z - min_z) / step_m).ceil() as usize + 1;
     let patch = HeightPatch::sample(min_x, min_z, step_m, cols, rows, |lx, lz| {
         let (wx, wz) = super::landmarks::child_world_xz(site, lx, lz);
-        let local_y = field.height(wx, wz) - site.ground_y;
+        let local_y = drawn_terrain_y(field, ground_plan, wx, wz, trail) - site.ground_y;
         let walkable = super::landmarks::child_clears_road(field, wx, wz, 1.35);
         (local_y, walkable)
     });
 
+    let shadow_bounds = pp_world::ShadowBounds {
+        min_x: bounds.min_x - pad_m,
+        min_z: bounds.min_z - pad_m,
+        max_x: bounds.max_x + pad_m,
+        max_z: bounds.max_z + pad_m,
+    };
     let herd = Herd::new(seed, species, bounds, patch);
     if herd.is_empty() {
         return;
@@ -162,47 +169,36 @@ pub(crate) fn spawn_herd(
 
     let mut actors = Vec::with_capacity(herd.len());
     for (idx, pose) in herd.poses().iter().enumerate() {
-        let Some(prop) = catalog.part_prop(pose.species.manifest_id()) else {
+        let Some(instance) = catalog
+            .skinned_scene(pose.species.manifest_id())
+            .and_then(|scene| scene.instantiate())
+        else {
             continue;
         };
-        let mut animal_root = Node3D::new_alloc();
-        animal_root.set_name(&format!("Animal_{idx}"));
-
-        let mut actor = AnimalActor {
-            pose_index: idx,
-            root: animal_root.clone(),
-            body: None,
-            head: None,
-            tail: None,
-            leg_fl: None,
-            leg_fr: None,
-            leg_bl: None,
-            leg_br: None,
+        let Some(skeleton) = find_skeleton(&instance).and_then(|n| n.try_cast::<Skeleton3D>().ok())
+        else {
+            instance.free();
+            continue;
         };
-
-        for part in prop.parts {
-            let mut mesh_node = MeshInstance3D::new_alloc();
-            mesh_node.set_name(&part.name);
-            mesh_node.set_mesh(&part.mesh);
-            mesh_node.set_position(part.rest_offset);
-            animal_root.add_child(&mesh_node);
-            let slot = match part.name.as_str() {
-                "Body" => Some(&mut actor.body),
-                "Head" => Some(&mut actor.head),
-                "Tail" => Some(&mut actor.tail),
-                "LegFL" => Some(&mut actor.leg_fl),
-                "LegFR" => Some(&mut actor.leg_fr),
-                "LegBL" => Some(&mut actor.leg_bl),
-                "LegBR" => Some(&mut actor.leg_br),
-                _ => None,
+        let mut root = Node3D::new_alloc();
+        root.set_name(&format!("Animal_{idx}"));
+        root.add_child(&instance);
+        herd_node.add_child(&root);
+        let bones = ANIMAL_BONES.map(|name| {
+            let bone = skeleton.find_bone(name);
+            let rest = if bone < 0 {
+                Transform3D::IDENTITY
+            } else {
+                skeleton.get_bone_rest(bone)
             };
-            if let Some(target) = slot {
-                *target = Some((mesh_node, part.rest_offset));
-            }
-        }
-
-        herd_node.add_child(&animal_root);
-        actors.push(actor);
+            (bone, rest)
+        });
+        actors.push(AnimalActor {
+            pose_index: idx,
+            root,
+            skeleton,
+            bones,
+        });
     }
 
     if actors.is_empty() {
@@ -217,4 +213,5 @@ pub(crate) fn spawn_herd(
         bound.actors = actors;
     }
     parent.add_child(&herd_node);
+    crate::world::shadows::register_group(&herd_node.clone().upcast::<Node3D>(), shadow_bounds);
 }

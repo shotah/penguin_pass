@@ -20,9 +20,9 @@ use godot::classes::base_material_3d::{DiffuseMode, Flags, SpecularMode, Transpa
 use godot::classes::file_access::ModeFlags;
 use godot::classes::mesh::ArrayType;
 use godot::classes::{
-    DirAccess, FileAccess, GltfDocument, GltfState, Image, ImageTexture, ImporterMesh, Material,
-    Mesh, MeshInstance3D, Node, Node3D, Os, PackedScene, ResourceLoader, StandardMaterial3D,
-    Texture2D,
+    Animation, AnimationPlayer, DirAccess, FileAccess, GltfDocument, GltfState, Image,
+    ImageTexture, ImporterMesh, Material, Mesh, MeshInstance3D, Node, Node3D, Os, PackedScene,
+    ResourceLoader, ShaderMaterial, StandardMaterial3D, Texture2D, animation::LoopMode,
 };
 use godot::global::Error;
 use godot::obj::Gd;
@@ -30,6 +30,27 @@ use godot::prelude::*;
 use serde::Deserialize;
 
 use crate::theme::ScatterLayer;
+use crate::world::atmosphere::register_weather_material;
+use crate::world::terrain::load_world_shader;
+
+#[derive(Clone, Eq, PartialEq, Hash)]
+struct StreetPavingMaterialKey {
+    surface: String,
+    tint_bits: [u32; 3],
+    lift_bits: u32,
+    inner_bits: u32,
+}
+
+impl StreetPavingMaterialKey {
+    fn from_band(surface: &str, tint: [f32; 3], lift: f32, inner: f32) -> Self {
+        Self {
+            surface: surface.to_owned(),
+            tint_bits: tint.map(f32::to_bits),
+            lift_bits: lift.to_bits(),
+            inner_bits: inner.to_bits(),
+        }
+    }
+}
 
 /// One mesh the scatterer can instance.
 pub struct ScatterProp {
@@ -67,9 +88,10 @@ pub struct Catalog {
     variant_pools: HashMap<String, Vec<usize>>,
     warned: RefCell<HashSet<String>>,
     meshes: RefCell<HashMap<String, Option<ScatterProp>>>,
-    part_meshes: RefCell<HashMap<String, Option<PartProp>>>,
+    skinned_scenes: RefCell<HashMap<String, Option<Gd<PackedScene>>>>,
     rider_part_meshes: RefCell<HashMap<String, Option<PartProp>>>,
     images: RefCell<HashMap<String, Option<Gd<Texture2D>>>>,
+    street_paving_materials: RefCell<HashMap<StreetPavingMaterialKey, Gd<ShaderMaterial>>>,
     models_loaded: Cell<i32>,
     textures_loaded: Cell<i32>,
     sky_loaded: Cell<i32>,
@@ -93,6 +115,10 @@ struct Entry {
     lift_m: f32,
     #[serde(default)]
     footprint_radius_m: f32,
+    #[serde(default)]
+    aabb_min_m: Option<[f32; 3]>,
+    #[serde(default)]
+    aabb_size_m: Option<[f32; 3]>,
     #[serde(default)]
     maps: Maps,
     #[serde(default)]
@@ -127,9 +153,10 @@ impl Catalog {
             variant_pools: HashMap::new(),
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
-            part_meshes: RefCell::new(HashMap::new()),
+            skinned_scenes: RefCell::new(HashMap::new()),
             rider_part_meshes: RefCell::new(HashMap::new()),
             images: RefCell::new(HashMap::new()),
+            street_paving_materials: RefCell::new(HashMap::new()),
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
             sky_loaded: Cell::new(0),
@@ -213,15 +240,44 @@ impl Catalog {
             variant_pools,
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
-            part_meshes: RefCell::new(HashMap::new()),
+            skinned_scenes: RefCell::new(HashMap::new()),
             rider_part_meshes: RefCell::new(HashMap::new()),
             images: RefCell::new(HashMap::new()),
+            street_paving_materials: RefCell::new(HashMap::new()),
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
             sky_loaded: Cell::new(0),
             cold_mesh_budget: Cell::new(None),
             threaded_requested: RefCell::new(HashSet::new()),
         }
+    }
+
+    /// Cached `street_paving.gdshader` material for one paved band signature.
+    pub(crate) fn street_paving_material(
+        &self,
+        surface: &str,
+        tint: [f32; 3],
+        lift: f32,
+        inner: f32,
+    ) -> Gd<ShaderMaterial> {
+        let key = StreetPavingMaterialKey::from_band(surface, tint, lift, inner);
+        let mut cache = self.street_paving_materials.borrow_mut();
+        if let Some(existing) = cache.get(&key) {
+            return existing.clone();
+        }
+        let shader = load_world_shader("street_paving.gdshader");
+        let mut material = ShaderMaterial::new_gd();
+        material.set_shader(&shader);
+        self.bind_road_surface(&mut material, surface);
+        material.set_shader_parameter(
+            "tint",
+            &Vector3::new(tint[0], tint[1], tint[2]).to_variant(),
+        );
+        material.set_shader_parameter("band_lift", &lift.to_variant());
+        material.set_shader_parameter("band_inner", &inner.to_variant());
+        register_weather_material(&material, true);
+        cache.insert(key, material.clone());
+        material
     }
 
     /// Pace cold glTF loads during one world-upload `step` (see W3).
@@ -253,6 +309,17 @@ impl Catalog {
                 self.request_threaded(&entry.path, "Texture2D");
             }
         }
+    }
+
+    /// Manifest AABB size for `id`, without loading the mesh.
+    #[must_use]
+    pub fn manifest_aabb_size_m(&self, id: &str) -> Option<[f32; 3]> {
+        let entry = self.entry(id)?;
+        if let Some(size) = entry.aabb_size_m {
+            return Some(size);
+        }
+        let base = entry.variant_of.as_deref()?;
+        self.entry(base).and_then(|base| base.aabb_size_m)
     }
 
     /// Manifest entry exists but the single-mesh cache has no row yet.
@@ -333,9 +400,9 @@ impl Catalog {
         Some((entry.id.clone(), flip))
     }
 
-    /// Manifest entry exists but the part-mesh cache has no row yet.
-    pub fn part_mesh_pending(&self, id: &str) -> bool {
-        self.by_id.contains_key(id) && !self.part_meshes.borrow().contains_key(id)
+    /// Manifest entry exists but the skinned-scene cache has no row yet.
+    pub fn skinned_scene_pending(&self, id: &str) -> bool {
+        self.by_id.contains_key(id) && !self.skinned_scenes.borrow().contains_key(id)
     }
 
     /// Every scatter id for the layer is cached (success or failure).
@@ -414,6 +481,22 @@ impl Catalog {
             );
         }
         props
+    }
+
+    /// Model-space clearance rectangle for street prop planning (manifest AABB or radius).
+    #[must_use]
+    pub fn prop_footprint_rect(&self, prop_id: &str) -> pp_world::street::PropFootprintRect {
+        let Some(&index) = self.by_id.get(prop_id) else {
+            return pp_world::street::PropFootprintRect::from_radius(4.0);
+        };
+        let entry = &self.entries[index];
+        if let (Some(min), Some(size)) = (entry.aabb_min_m, entry.aabb_size_m) {
+            pp_world::street::PropFootprintRect::from_aabb(min, size)
+        } else if entry.footprint_radius_m > 0.0 {
+            pp_world::street::PropFootprintRect::from_radius(entry.footprint_radius_m)
+        } else {
+            pp_world::street::PropFootprintRect::from_radius(4.0)
+        }
     }
 
     /// One manifest prop by id, using the same glTF cache as scatter layers.
@@ -659,38 +742,59 @@ impl Catalog {
         }
     }
 
-    /// One multi-part rigid glTF prop by id, preserving named sub-meshes and pivots.
-    pub fn part_prop(&self, id: &str) -> Option<PartProp> {
+    /// One skinned glTF scene by id (fans and pasture animals).
+    pub fn skinned_scene(&self, id: &str) -> Option<Gd<PackedScene>> {
         let index = *self.by_id.get(id)?;
         let entry = &self.entries[index];
         let path = entry.path.clone();
-        let footprint_radius_m = entry.footprint_radius_m;
-        if let Some(cached) = self.part_meshes.borrow().get(id) {
+        if let Some(cached) = self.skinned_scenes.borrow().get(id) {
             return cached.clone();
         }
         if !self.try_cold_mesh_load() {
             return None;
         }
-        let loaded = self.load_part_meshes(&path, true).map(|parts| PartProp {
-            parts,
-            footprint_radius_m,
-        });
+        let loaded = self.load_skinned_scene(&path);
         if loaded.is_some() {
             self.models_loaded.set(self.models_loaded.get() + 1);
         }
         if loaded.is_none() {
-            self.warn_once(id, &format!("could not load model '{id}' ({path})"));
+            self.warn_once(id, &format!("could not load skinned scene '{id}' ({path})"));
         }
         let out = loaded.clone();
-        self.part_meshes.borrow_mut().insert(id.to_owned(), loaded);
+        self.skinned_scenes
+            .borrow_mut()
+            .insert(id.to_owned(), loaded);
         out
     }
 
-    fn load_part_meshes(&self, path: &str, tune_matte: bool) -> Option<Vec<NamedPart>> {
+    fn load_skinned_scene(&self, path: &str) -> Option<Gd<PackedScene>> {
         if scene_import_ready(path) {
             match self.poll_threaded_scene(path) {
                 ThreadedScene::Ready(packed) => {
-                    if let Some(parts) = parts_from_packed_scene(&packed, tune_matte) {
+                    if tune_skinned_packed_scene(&packed) {
+                        log_asset_load(path, "imported");
+                        return Some(packed);
+                    }
+                    self.warn_once(
+                        &format!("import-skin:{path}"),
+                        &format!("imported skinned scene failed for ({path}); using GLTFDocument"),
+                    );
+                }
+                ThreadedScene::Pending | ThreadedScene::Failed => {
+                    // Fall through to runtime GLTFDocument while import decodes or after failure.
+                }
+            }
+        }
+        let scene = load_gltf_skinned_scene(path)?;
+        log_asset_load(path, "raw");
+        Some(scene)
+    }
+
+    fn load_part_meshes(&self, path: &str) -> Option<Vec<NamedPart>> {
+        if scene_import_ready(path) {
+            match self.poll_threaded_scene(path) {
+                ThreadedScene::Ready(packed) => {
+                    if let Some(parts) = parts_from_packed_scene(&packed) {
                         log_asset_load(path, "imported");
                         return Some(parts);
                     }
@@ -706,7 +810,7 @@ impl Catalog {
                 }
             }
         }
-        let parts = load_gltf_parts(path, tune_matte);
+        let parts = load_gltf_parts(path);
         if parts.is_some() {
             log_asset_load(path, "raw");
         }
@@ -725,7 +829,7 @@ impl Catalog {
         if !self.try_cold_mesh_load() {
             return None;
         }
-        let loaded = self.load_part_meshes(&path, false).map(|parts| PartProp {
+        let loaded = self.load_part_meshes(&path).map(|parts| PartProp {
             parts,
             footprint_radius_m,
         });
@@ -1222,6 +1326,105 @@ fn mesh_from_packed_scene(packed: &Gd<PackedScene>) -> Option<Gd<Mesh>> {
     Some(mesh)
 }
 
+const FAN_CLIP_NAMES: &[&str] = &["Idle", "Wave", "Cheer"];
+
+fn tune_skinned_packed_scene(packed: &Gd<PackedScene>) -> bool {
+    let Some(scene) = packed.instantiate() else {
+        return false;
+    };
+    if let Some(mut mesh) = find_mesh(&scene) {
+        tune_prop_materials(&mut mesh);
+    }
+    if let Some(player) = find_animation_player(&scene) {
+        tune_fan_animation_loops(&player);
+    }
+    scene.free();
+    true
+}
+
+fn tune_skinned_raw_scene_graph(scene: &Gd<Node>) {
+    if let Some(mesh) = find_mesh(scene) {
+        let mut with_lods = generate_mesh_lods(mesh);
+        tune_prop_materials(&mut with_lods);
+        if let Some(mut mesh_node) = find_mesh_instance(scene) {
+            mesh_node.set_mesh(&with_lods);
+        }
+    }
+    if let Some(player) = find_animation_player(scene) {
+        tune_fan_animation_loops(&player);
+    }
+}
+
+fn tune_fan_animation_loops(player: &Gd<AnimationPlayer>) {
+    for &clip in FAN_CLIP_NAMES {
+        if let Some(mut anim) = fan_animation_resource(player, clip) {
+            anim.set_loop_mode(LoopMode::LINEAR);
+        }
+    }
+}
+
+pub(crate) fn fan_animation_length(player: &Gd<AnimationPlayer>, name: &str) -> Option<f64> {
+    fan_animation_resource(player, name).map(|anim| anim.get_length())
+}
+
+fn fan_animation_resource(player: &Gd<AnimationPlayer>, name: &str) -> Option<Gd<Animation>> {
+    let libraries = player.get_animation_library_list();
+    for index in 0..libraries.len() {
+        let Some(lib_name) = libraries.get(index) else {
+            continue;
+        };
+        let Some(lib) = player.get_animation_library(&lib_name) else {
+            continue;
+        };
+        if let Some(anim) = lib.get_animation(&StringName::from(name)) {
+            return Some(anim);
+        }
+    }
+    None
+}
+
+fn find_mesh_instance(node: &Gd<Node>) -> Option<Gd<MeshInstance3D>> {
+    if let Ok(mesh_node) = node.clone().try_cast::<MeshInstance3D>() {
+        return Some(mesh_node);
+    }
+    for child in node.get_children().iter_shared() {
+        if let Some(found) = find_mesh_instance(&child) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn find_animation_player(node: &Gd<Node>) -> Option<Gd<AnimationPlayer>> {
+    if let Ok(player) = node.clone().try_cast::<AnimationPlayer>() {
+        return Some(player);
+    }
+    for child in node.get_children().iter_shared() {
+        if let Some(found) = find_animation_player(&child) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn load_gltf_skinned_scene(path: &str) -> Option<Gd<PackedScene>> {
+    let mut document = GltfDocument::new_gd();
+    let state = GltfState::new_gd();
+    let error = document.append_from_file(path, &state);
+    if error != Error::OK {
+        return None;
+    }
+    let scene = document.generate_scene(&state)?;
+    tune_skinned_raw_scene_graph(&scene);
+    let mut packed = PackedScene::new_gd();
+    if packed.pack(&scene) != Error::OK {
+        scene.free();
+        return None;
+    }
+    scene.free();
+    Some(packed)
+}
+
 fn load_gltf(path: &str) -> Option<Gd<Mesh>> {
     let mut document = GltfDocument::new_gd();
     let state = GltfState::new_gd();
@@ -1244,20 +1447,15 @@ fn load_gltf(path: &str) -> Option<Gd<Mesh>> {
     Some(mesh)
 }
 
-fn parts_from_packed_scene(packed: &Gd<PackedScene>, tune_matte: bool) -> Option<Vec<NamedPart>> {
+fn parts_from_packed_scene(packed: &Gd<PackedScene>) -> Option<Vec<NamedPart>> {
     let scene = packed.instantiate()?;
     let mut parts = Vec::new();
     collect_gltf_parts(&scene, Vector3::ZERO, true, &mut parts);
     scene.free();
-    if tune_matte {
-        for part in &mut parts {
-            tune_prop_materials(&mut part.mesh);
-        }
-    }
     (!parts.is_empty()).then_some(parts)
 }
 
-fn load_gltf_parts(path: &str, tune_matte: bool) -> Option<Vec<NamedPart>> {
+fn load_gltf_parts(path: &str) -> Option<Vec<NamedPart>> {
     let mut document = GltfDocument::new_gd();
     let state = GltfState::new_gd();
     let error = document.append_from_file(path, &state);
@@ -1272,11 +1470,6 @@ fn load_gltf_parts(path: &str, tune_matte: bool) -> Option<Vec<NamedPart>> {
     scene.free();
     for part in &mut parts {
         part.mesh = generate_mesh_lods(part.mesh.clone());
-    }
-    if tune_matte {
-        for part in &mut parts {
-            tune_prop_materials(&mut part.mesh);
-        }
     }
     (!parts.is_empty()).then_some(parts)
 }
@@ -1375,6 +1568,12 @@ fn load_image(path: &str) -> Option<Gd<Texture2D>> {
     ImageTexture::create_from_image(&image).map(|texture| texture.upcast::<Texture2D>())
 }
 
+impl pp_world::street::StreetPropFootprint for Catalog {
+    fn footprint_rect(&self, prop_id: &str) -> pp_world::street::PropFootprintRect {
+        self.prop_footprint_rect(prop_id)
+    }
+}
+
 fn solid(color: [f32; 3]) -> Gd<Texture2D> {
     let mut image = Image::create_empty(1, 1, false, godot::classes::image::Format::RGB8)
         .unwrap_or_else(Image::new_gd);
@@ -1409,6 +1608,8 @@ mod variant_tests {
             path: format!("res://assets/penguin-pass/models/{id}.gltf"),
             lift_m: 0.0,
             footprint_radius_m: 4.0,
+            aabb_min_m: None,
+            aabb_size_m: None,
             maps: Maps::default(),
             tile_m: 0.0,
             variant_of: variant_of.map(str::to_owned),

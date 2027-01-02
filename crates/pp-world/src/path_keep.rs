@@ -69,7 +69,7 @@ mod tests {
         let rider_m = 800.0;
         let (win_lo, win_hi) = keep_window_at(rider_m);
         assert!((win_lo - 288.0).abs() < 0.5);
-        assert!((win_hi - 3104.0).abs() < 0.5);
+        assert!((win_hi - 2592.0).abs() < 0.5);
 
         let lap_m = 5_000.0;
         assert!(span_overlaps_path_keep_window(

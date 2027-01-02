@@ -44,6 +44,10 @@ var _course := ""
 var _tour_stops: Array = []
 var _tour_course_requested := false
 var _tour_loaded := false
+var _tour_frames := 120
+var _tour_bench_samples: Array[float] = []
+var _tour_draw_samples: Array[int] = []
+var _tour_gpu_samples: Array[float] = []
 var _view := 0
 var _settle := 0
 var _view_samples: Array[float] = []
@@ -59,6 +63,10 @@ var _game: Node
 func _init() -> void:
 	_read_args()
 	BackgroundWindow.apply()
+	if _bench and not _tour_file.is_empty():
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+		OS.low_processor_usage_mode_sleep_usec = 0
 	if not _tour_file.is_empty():
 		if not _load_tour_stops():
 			quit(1)
@@ -132,6 +140,8 @@ func _init() -> void:
 	_game = packed.instantiate()
 	_viewport.add_child(_game)
 	_last_usec = Time.get_ticks_usec()
+	if _bench and not _tour_file.is_empty():
+		RenderingServer.viewport_set_measure_render_time(_viewport.get_viewport_rid(), true)
 	# Headless does not always emit frame_post_draw. process_frame still runs.
 	process_frame.connect(_on_drawn)
 
@@ -174,7 +184,8 @@ func _read_args() -> void:
 	_dir = _arg(args, "--dir", "")
 	_tour_file = _arg(args, "--tour-file", "")
 	_course = _arg(args, "--course", "")
-	if _bench:
+	_tour_frames = int(_arg(args, "--tour-frames", str(_tour_frames)))
+	if _bench and _tour_file.is_empty():
 		_frames = max(_frames, 240)
 		_warmup = 60
 
@@ -188,6 +199,9 @@ func _arg(args: PackedStringArray, name: String, fallback: String) -> String:
 
 func _on_drawn() -> void:
 	BackgroundWindow.apply()
+	if _bench and not _tour_file.is_empty():
+		RenderingServer.render_loop_enabled = false
+		RenderingServer.force_draw(false)
 	var now := Time.get_ticks_usec()
 	var dt_ms := float(now - _last_usec) / 1000.0
 	_last_usec = now
@@ -751,6 +765,19 @@ func _load_tour_stops() -> bool:
 	return true
 
 
+func _tour_bench_draws_and_gpu() -> Array:
+	var rid := _viewport.get_viewport_rid()
+	var visible := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE
+	var shadow := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW
+	var draws_kind := RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME
+	var draws := (
+		RenderingServer.viewport_get_render_info(rid, visible, draws_kind)
+		+ RenderingServer.viewport_get_render_info(rid, shadow, draws_kind)
+	)
+	var gpu_ms := RenderingServer.viewport_get_measured_render_time_gpu(rid)
+	return [draws, gpu_ms]
+
+
 func _on_tour_frame(dt_ms: float) -> void:
 	if _seen < 3:
 		return
@@ -783,8 +810,10 @@ func _on_tour_frame(dt_ms: float) -> void:
 		return
 	if _settle == 0:
 		if _view >= _tour_stops.size():
-			if RenderingServer.frame_post_draw.is_connected(_on_drawn):
-				RenderingServer.frame_post_draw.disconnect(_on_drawn)
+			if process_frame.is_connected(_on_drawn):
+				process_frame.disconnect(_on_drawn)
+			if _bench:
+				_print_tour_bench_summary()
 			print("PENGUIN_PASS_TOUR_DONE")
 			_release()
 			quit(0)
@@ -799,16 +828,29 @@ func _on_tour_frame(dt_ms: float) -> void:
 		_settle = 1
 		return
 	_settle += 1
-	if _settle > 3:
-		_view_samples.append(dt_ms)
-	if _settle < 12:
-		return
+	if _bench:
+		const TOUR_BENCH_WARMUP := 30
+		if _settle <= TOUR_BENCH_WARMUP:
+			return
+		if _settle <= TOUR_BENCH_WARMUP + _tour_frames:
+			var metrics := _tour_bench_draws_and_gpu()
+			_view_samples.append(dt_ms)
+			_tour_bench_samples.append(dt_ms)
+			_tour_draw_samples.append(metrics[0])
+			_tour_gpu_samples.append(metrics[1])
+			return
+	else:
+		if _settle > 3:
+			_view_samples.append(dt_ms)
+		if _settle < 12:
+			return
 	var stop: Array = _tour_stops[_view]
-	var path := _dir.path_join(str(stop[0]) + ".png")
-	if _save(path) != OK:
-		_release()
-		quit(1)
-		return
+	if not _bench:
+		var path := _dir.path_join(str(stop[0]) + ".png")
+		if _save(path) != OK:
+			_release()
+			quit(1)
+			return
 	if _view_samples.size() > 0:
 		var copy := _view_samples.duplicate()
 		copy.sort()
@@ -822,6 +864,64 @@ func _on_tour_frame(dt_ms: float) -> void:
 		)
 	_view += 1
 	_settle = 0
+
+
+func _print_tour_bench_summary() -> void:
+	if _game.has_method("debug_stream_stats"):
+		var stats: Variant = _game.call("debug_stream_stats")
+		if stats is Dictionary:
+			print(
+				"PENGUIN_PASS_TOUR_STREAM chunks=%s scenery=%s landmarks=%s worst_ms=%s"
+				% [
+					stats.get("chunks", 0),
+					stats.get("scenery", 0),
+					stats.get("landmarks", 0),
+					stats.get("worst_ms", 0),
+				]
+			)
+	if _tour_bench_samples.is_empty():
+		print(
+			"PENGUIN_PASS_TOUR_BENCH ready_ms=%d stops=%d n=0 avg=0.00 p95=0.00 max=0.00 draws=0.0 gpu=0.000"
+			% [_game.debug_ready_ms(), _tour_stops.size()]
+		)
+		return
+	var copy := _tour_bench_samples.duplicate()
+	copy.sort()
+	var total := 0.0
+	for sample in copy:
+		total += sample
+	var p95 := int(float(copy.size() - 1) * 0.95)
+	print(
+		"PENGUIN_PASS_TOUR_BENCH ready_ms=%d stops=%d n=%d avg=%.2f p95=%.2f max=%.2f draws=%.1f gpu=%.3f"
+		% [
+			_game.debug_ready_ms(),
+			_tour_stops.size(),
+			copy.size(),
+			total / float(copy.size()),
+			copy[p95],
+			copy[copy.size() - 1],
+			_avg_ints(_tour_draw_samples),
+			_avg_floats(_tour_gpu_samples),
+		]
+	)
+
+
+func _avg_ints(values: Array[int]) -> float:
+	if values.is_empty():
+		return 0.0
+	var total := 0.0
+	for value in values:
+		total += float(value)
+	return total / float(values.size())
+
+
+func _avg_floats(values: Array[float]) -> float:
+	if values.is_empty():
+		return 0.0
+	var total := 0.0
+	for value in values:
+		total += value
+	return total / float(values.size())
 
 
 func _save(path: String) -> int:

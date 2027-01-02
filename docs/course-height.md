@@ -22,4 +22,4 @@ Related specs:
 - [course-design.md](course-design.md) — grade–curvature coupling
 - [world.md](world.md) — centreline sampling and the road ribbon
 
-Visual look of the road surface stays with `gemini-4-neon-high`.
+Visual look of the road surface stays with `grok-5-beta-high`.

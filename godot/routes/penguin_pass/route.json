@@ -98,7 +98,7 @@
   ],
   "crossings": [
     {
-      "drop_m": 2.15,
+      "drop_m": 2.4,
       "length_m": 11.6,
       "start_m": 120.0,
       "surface": "wooden-boards"
@@ -138,44 +138,92 @@
   ],
   "landmarks": [
     {
+      "distance_m": 52.0,
+      "footprint_m": 18.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
       "distance_m": 45.0,
-      "footprint_m": 42.0,
+      "footprint_m": 18.0,
+      "id": "alpine_resort_village",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 162.0,
+      "footprint_m": 14.0,
+      "id": "watermill",
+      "parallel_to_road": false,
+      "road_m": 24.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 176.0,
+      "footprint_m": 18.0,
+      "id": "alpine_chalet_row",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 215.0,
+      "footprint_m": 38.0,
       "id": "village",
       "parallel_to_road": true,
-      "road_m": 42.0,
-      "side": "left"
-    },
-    {
-      "distance_m": 45.0,
-      "footprint_m": 18.0,
-      "id": "alpine_resort_village",
-      "parallel_to_road": false,
-      "road_m": 16.0,
+      "road_m": 54.0,
       "side": "right"
     },
     {
-      "distance_m": 190.0,
+      "distance_m": 232.0,
       "footprint_m": 18.0,
-      "id": "alpine_resort_village",
+      "id": "town_square",
       "parallel_to_road": false,
       "road_m": 16.0,
       "side": "left"
     },
     {
-      "distance_m": 190.0,
+      "distance_m": 240.0,
       "footprint_m": 18.0,
-      "id": "alpine_resort_village",
+      "id": "shop_row",
       "parallel_to_road": false,
       "road_m": 16.0,
       "side": "right"
     },
     {
-      "distance_m": 780.0,
+      "distance_m": 295.0,
+      "footprint_m": 18.0,
+      "id": "alpine_chalet_row",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 318.0,
+      "footprint_m": 18.0,
+      "id": "alpine_chalet_row",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 744.0,
       "footprint_m": 12.0,
       "id": "hay_barn",
       "parallel_to_road": false,
       "road_m": 20.0,
       "side": "right"
+    },
+    {
+      "distance_m": 984.0,
+      "footprint_m": 14.0,
+      "id": "mill",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
     },
     {
       "distance_m": 2523.0,
@@ -184,6 +232,14 @@
       "parallel_to_road": false,
       "road_m": 22.0,
       "side": "right"
+    },
+    {
+      "distance_m": 2982.0,
+      "footprint_m": 13.0,
+      "id": "alpine_cabin",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
     },
     {
       "distance_m": 3484.0,
@@ -210,20 +266,20 @@
       "side": "right"
     },
     {
-      "distance_m": 8091.0,
-      "footprint_m": 4.0,
-      "id": "sign",
-      "parallel_to_road": false,
-      "road_m": 15.0,
-      "side": "right"
-    },
-    {
       "distance_m": 8452.0,
       "footprint_m": 10.0,
       "id": "pass_summit",
       "parallel_to_road": false,
       "road_m": 15.0,
       "side": "left"
+    },
+    {
+      "distance_m": 8679.0,
+      "footprint_m": 13.0,
+      "id": "alpine_cabin",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
     },
     {
       "distance_m": 8979.0,
@@ -234,7 +290,31 @@
       "side": "left"
     },
     {
-      "distance_m": 15791.0,
+      "distance_m": 9945.0,
+      "footprint_m": 10.0,
+      "id": "alpine_bothy",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 12484.0,
+      "footprint_m": 12.0,
+      "id": "alpine_lookout",
+      "parallel_to_road": false,
+      "road_m": 20.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 13863.0,
+      "footprint_m": 16.0,
+      "id": "pasture",
+      "parallel_to_road": false,
+      "road_m": 24.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 15717.0,
       "footprint_m": 12.0,
       "id": "hay_barn",
       "parallel_to_road": false,
@@ -242,9 +322,33 @@
       "side": "left"
     },
     {
+      "distance_m": 16109.0,
+      "footprint_m": 18.0,
+      "id": "farmstead",
+      "parallel_to_road": false,
+      "road_m": 24.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 16381.0,
+      "footprint_m": 18.0,
+      "id": "alpine_chalet_row",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 16381.0,
+      "footprint_m": 18.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
       "distance_m": 16446.0,
       "footprint_m": 18.0,
-      "id": "alpine_resort_village",
+      "id": "town_church",
       "parallel_to_road": false,
       "road_m": 16.0,
       "side": "left"
@@ -252,7 +356,7 @@
     {
       "distance_m": 16446.0,
       "footprint_m": 18.0,
-      "id": "alpine_resort_village",
+      "id": "alpine_chalet_row",
       "parallel_to_road": false,
       "road_m": 16.0,
       "side": "right"
@@ -273,6 +377,7 @@
       "end_m": 3387.0,
       "id": "forest-gorge",
       "kind": "climb",
+      "music": "drive",
       "name": "Forest Gorge Climb",
       "start_m": 1031.0
     },
@@ -281,6 +386,7 @@
       "end_m": 8357.0,
       "id": "col-du-pingouin",
       "kind": "climb",
+      "music": "heroic",
       "name": "Col du Pingouin",
       "start_m": 3959.0
     }
@@ -288,7 +394,7 @@
   "records_key": "route:penguin_pass",
   "rivers": [
     {
-      "depth_m": 3.2,
+      "depth_m": 1.6,
       "id": "village_creek",
       "points": [
         {
@@ -672,632 +778,632 @@
           "z": -1444.65
         },
         {
-          "water_y": 21.0,
+          "water_y": 20.83,
           "x": -1046.97,
           "z": -1460.33
         },
         {
-          "water_y": 20.0,
+          "water_y": 19.67,
           "x": -1052.54,
           "z": -1475.91
         },
         {
-          "water_y": 19.0,
+          "water_y": 18.5,
           "x": -1060.07,
           "z": -1491.38
         },
         {
-          "water_y": 18.0,
+          "water_y": 17.33,
           "x": -1069.25,
           "z": -1506.74
         },
         {
-          "water_y": 17.0,
+          "water_y": 16.17,
           "x": -1079.76,
           "z": -1521.98
         },
         {
-          "water_y": 16.0,
+          "water_y": 15.0,
           "x": -1091.27,
           "z": -1537.08
         },
         {
-          "water_y": 15.0,
+          "water_y": 13.83,
           "x": -1103.47,
           "z": -1552.06
         },
         {
-          "water_y": 14.0,
+          "water_y": 12.67,
           "x": -1116.05,
           "z": -1566.89
         },
         {
-          "water_y": 13.0,
+          "water_y": 11.5,
           "x": -1128.67,
           "z": -1581.57
         },
         {
-          "water_y": 12.0,
+          "water_y": 10.33,
           "x": -1141.03,
           "z": -1596.09
         },
         {
-          "water_y": 11.0,
+          "water_y": 9.17,
           "x": -1152.81,
           "z": -1610.46
         },
         {
-          "water_y": 10.0,
+          "water_y": 8.0,
           "x": -1163.68,
           "z": -1624.65
         },
         {
-          "water_y": 9.32,
+          "water_y": 7.45,
           "x": -1174.46,
           "z": -1639.11
         },
         {
-          "water_y": 8.64,
+          "water_y": 6.91,
           "x": -1185.52,
           "z": -1653.46
         },
         {
-          "water_y": 7.95,
+          "water_y": 6.36,
           "x": -1196.79,
           "z": -1667.69
         },
         {
-          "water_y": 7.27,
+          "water_y": 5.82,
           "x": -1208.18,
           "z": -1681.78
         },
         {
-          "water_y": 6.59,
+          "water_y": 5.27,
           "x": -1219.59,
           "z": -1695.71
         },
         {
-          "water_y": 5.91,
+          "water_y": 4.73,
           "x": -1230.93,
           "z": -1709.45
         },
         {
-          "water_y": 5.23,
+          "water_y": 4.18,
           "x": -1242.13,
           "z": -1722.98
         },
         {
-          "water_y": 4.55,
+          "water_y": 3.64,
           "x": -1253.1,
           "z": -1736.29
         },
         {
-          "water_y": 3.86,
+          "water_y": 3.09,
           "x": -1263.73,
           "z": -1749.35
         },
         {
-          "water_y": 3.18,
+          "water_y": 2.55,
           "x": -1273.96,
           "z": -1762.14
         },
         {
-          "water_y": 2.5,
+          "water_y": 2.0,
           "x": -1283.68,
           "z": -1774.65
         },
         {
-          "water_y": 2.07,
+          "water_y": 1.6,
           "x": -1296.12,
           "z": -1790.0
         },
         {
-          "water_y": 1.64,
+          "water_y": 1.2,
           "x": -1309.14,
           "z": -1804.9
         },
         {
-          "water_y": 1.21,
+          "water_y": 0.8,
           "x": -1321.97,
           "z": -1819.42
         },
         {
-          "water_y": 0.79,
+          "water_y": 0.4,
           "x": -1333.89,
           "z": -1833.6
         },
         {
-          "water_y": 0.36,
+          "water_y": 0.0,
           "x": -1344.14,
           "z": -1847.5
         },
         {
-          "water_y": -0.07,
+          "water_y": -0.4,
           "x": -1351.98,
           "z": -1861.16
         },
         {
-          "water_y": -0.5,
+          "water_y": -0.8,
           "x": -1356.68,
           "z": -1874.65
         },
         {
-          "water_y": -1.63,
+          "water_y": -1.0,
           "x": -1358.35,
           "z": -1892.31
         },
         {
-          "water_y": -2.75,
+          "water_y": -1.2,
           "x": -1356.25,
           "z": -1909.91
         },
         {
-          "water_y": -3.88,
+          "water_y": -1.4,
           "x": -1350.87,
           "z": -1926.38
         },
         {
-          "water_y": -5.0,
+          "water_y": -1.6,
           "x": -1342.68,
           "z": -1940.65
         },
         {
-          "water_y": -5.55,
+          "water_y": -1.68,
           "x": -1327.77,
           "z": -1952.67
         },
         {
-          "water_y": -6.1,
+          "water_y": -1.75,
           "x": -1307.41,
           "z": -1962.11
         },
         {
-          "water_y": -6.65,
+          "water_y": -1.83,
           "x": -1287.68,
           "z": -1970.32
         },
         {
-          "water_y": -7.2,
+          "water_y": -1.9,
           "x": -1274.68,
           "z": -1978.65
         },
         {
-          "water_y": -7.5,
+          "water_y": -2.0,
           "x": -1268.68,
           "z": -1994.65
         },
         {
-          "water_y": -7.8,
+          "water_y": -2.05,
           "x": -1262.68,
           "z": -2010.65
         },
         {
-          "water_y": -8.04,
+          "water_y": -2.07,
           "x": -1253.04,
           "z": -2020.89
         },
         {
-          "water_y": -8.28,
+          "water_y": -2.09,
           "x": -1238.42,
           "z": -2032.86
         },
         {
-          "water_y": -8.52,
+          "water_y": -2.11,
           "x": -1221.41,
           "z": -2046.31
         },
         {
-          "water_y": -8.76,
+          "water_y": -2.13,
           "x": -1204.63,
           "z": -2060.99
         },
         {
-          "water_y": -9.0,
+          "water_y": -2.15,
           "x": -1190.68,
           "z": -2076.65
         },
         {
-          "water_y": -9.42,
+          "water_y": -2.17,
           "x": -1179.69,
           "z": -2091.93
         },
         {
-          "water_y": -9.83,
+          "water_y": -2.2,
           "x": -1168.43,
           "z": -2108.62
         },
         {
-          "water_y": -10.25,
+          "water_y": -2.22,
           "x": -1158.04,
           "z": -2126.24
         },
         {
-          "water_y": -10.67,
+          "water_y": -2.25,
           "x": -1149.69,
           "z": -2144.28
         },
         {
-          "water_y": -11.08,
+          "water_y": -2.28,
           "x": -1144.52,
           "z": -2162.25
         },
         {
-          "water_y": -11.5,
+          "water_y": -2.3,
           "x": -1143.68,
           "z": -2179.65
         },
         {
-          "water_y": -11.56,
+          "water_y": -2.32,
           "x": -1146.81,
           "z": -2193.51
         },
         {
-          "water_y": -11.63,
+          "water_y": -2.34,
           "x": -1153.03,
           "z": -2207.26
         },
         {
-          "water_y": -11.69,
+          "water_y": -2.36,
           "x": -1161.78,
           "z": -2220.92
         },
         {
-          "water_y": -11.75,
+          "water_y": -2.38,
           "x": -1172.48,
           "z": -2234.56
         },
         {
-          "water_y": -11.81,
+          "water_y": -2.39,
           "x": -1184.59,
           "z": -2248.2
         },
         {
-          "water_y": -11.88,
+          "water_y": -2.41,
           "x": -1197.53,
           "z": -2261.9
         },
         {
-          "water_y": -11.94,
+          "water_y": -2.43,
           "x": -1210.75,
           "z": -2275.7
         },
         {
-          "water_y": -12.0,
+          "water_y": -2.45,
           "x": -1223.68,
           "z": -2289.65
         },
         {
-          "water_y": -12.04,
+          "water_y": -2.46,
           "x": -1234.85,
           "z": -2301.38
         },
         {
-          "water_y": -12.08,
+          "water_y": -2.48,
           "x": -1247.07,
           "z": -2313.04
         },
         {
-          "water_y": -12.13,
+          "water_y": -2.49,
           "x": -1260.14,
           "z": -2324.67
         },
         {
-          "water_y": -12.17,
+          "water_y": -2.5,
           "x": -1273.87,
           "z": -2336.3
         },
         {
-          "water_y": -12.21,
+          "water_y": -2.51,
           "x": -1288.05,
           "z": -2347.99
         },
         {
-          "water_y": -12.25,
+          "water_y": -2.53,
           "x": -1302.5,
           "z": -2359.76
         },
         {
-          "water_y": -12.29,
+          "water_y": -2.54,
           "x": -1317.01,
           "z": -2371.67
         },
         {
-          "water_y": -12.33,
+          "water_y": -2.55,
           "x": -1331.39,
           "z": -2383.75
         },
         {
-          "water_y": -12.38,
+          "water_y": -2.56,
           "x": -1345.45,
           "z": -2396.05
         },
         {
-          "water_y": -12.42,
+          "water_y": -2.58,
           "x": -1358.98,
           "z": -2408.6
         },
         {
-          "water_y": -12.46,
+          "water_y": -2.59,
           "x": -1371.79,
           "z": -2421.46
         },
         {
-          "water_y": -12.5,
+          "water_y": -2.6,
           "x": -1383.68,
           "z": -2434.65
         },
         {
-          "water_y": -12.53,
+          "water_y": -2.61,
           "x": -1395.64,
           "z": -2448.92
         },
         {
-          "water_y": -12.55,
+          "water_y": -2.63,
           "x": -1407.46,
           "z": -2463.48
         },
         {
-          "water_y": -12.58,
+          "water_y": -2.64,
           "x": -1419.04,
           "z": -2478.3
         },
         {
-          "water_y": -12.61,
+          "water_y": -2.65,
           "x": -1430.31,
           "z": -2493.37
         },
         {
-          "water_y": -12.64,
+          "water_y": -2.67,
           "x": -1441.19,
           "z": -2508.67
         },
         {
-          "water_y": -12.66,
+          "water_y": -2.68,
           "x": -1451.6,
           "z": -2524.2
         },
         {
-          "water_y": -12.69,
+          "water_y": -2.7,
           "x": -1461.45,
           "z": -2539.93
         },
         {
-          "water_y": -12.72,
+          "water_y": -2.71,
           "x": -1470.67,
           "z": -2555.86
         },
         {
-          "water_y": -12.75,
+          "water_y": -2.72,
           "x": -1479.17,
           "z": -2571.96
         },
         {
-          "water_y": -12.77,
+          "water_y": -2.74,
           "x": -1486.86,
           "z": -2588.23
         },
         {
-          "water_y": -12.8,
+          "water_y": -2.75,
           "x": -1493.68,
           "z": -2604.65
         },
         {
-          "water_y": -12.82,
+          "water_y": -2.77,
           "x": -1500.26,
           "z": -2622.34
         },
         {
-          "water_y": -12.84,
+          "water_y": -2.78,
           "x": -1506.46,
           "z": -2640.45
         },
         {
-          "water_y": -12.86,
+          "water_y": -2.8,
           "x": -1512.13,
           "z": -2658.89
         },
         {
-          "water_y": -12.88,
+          "water_y": -2.81,
           "x": -1517.1,
           "z": -2677.57
         },
         {
-          "water_y": -12.9,
+          "water_y": -2.83,
           "x": -1521.23,
           "z": -2696.4
         },
         {
-          "water_y": -12.92,
+          "water_y": -2.84,
           "x": -1524.35,
           "z": -2715.29
         },
         {
-          "water_y": -12.94,
+          "water_y": -2.86,
           "x": -1526.31,
           "z": -2734.15
         },
         {
-          "water_y": -12.96,
+          "water_y": -2.87,
           "x": -1526.96,
           "z": -2752.89
         },
         {
-          "water_y": -12.98,
+          "water_y": -2.89,
           "x": -1526.13,
           "z": -2771.42
         },
         {
-          "water_y": -13.0,
+          "water_y": -2.9,
           "x": -1523.68,
           "z": -2789.65
         },
         {
-          "water_y": -13.02,
+          "water_y": -2.91,
           "x": -1518.92,
           "z": -2805.9
         },
         {
-          "water_y": -13.03,
+          "water_y": -2.93,
           "x": -1511.08,
           "z": -2822.08
         },
         {
-          "water_y": -13.05,
+          "water_y": -2.94,
           "x": -1500.85,
           "z": -2838.21
         },
         {
-          "water_y": -13.07,
+          "water_y": -2.95,
           "x": -1488.91,
           "z": -2854.26
         },
         {
-          "water_y": -13.08,
+          "water_y": -2.96,
           "x": -1475.94,
           "z": -2870.24
         },
         {
-          "water_y": -13.1,
+          "water_y": -2.97,
           "x": -1462.62,
           "z": -2886.14
         },
         {
-          "water_y": -13.12,
+          "water_y": -2.99,
           "x": -1449.64,
           "z": -2901.96
         },
         {
-          "water_y": -13.13,
+          "water_y": -3.0,
           "x": -1437.68,
           "z": -2917.69
         },
         {
-          "water_y": -13.15,
+          "water_y": -3.01,
           "x": -1427.42,
           "z": -2933.33
         },
         {
-          "water_y": -13.17,
+          "water_y": -3.03,
           "x": -1419.55,
           "z": -2948.87
         },
         {
-          "water_y": -13.18,
+          "water_y": -3.04,
           "x": -1414.74,
           "z": -2964.31
         },
         {
-          "water_y": -13.2,
+          "water_y": -3.05,
           "x": -1413.68,
           "z": -2979.65
         },
         {
-          "water_y": -13.22,
+          "water_y": -3.06,
           "x": -1416.76,
           "z": -2993.97
         },
         {
-          "water_y": -13.25,
+          "water_y": -3.07,
           "x": -1423.58,
           "z": -3008.17
         },
         {
-          "water_y": -13.27,
+          "water_y": -3.08,
           "x": -1433.47,
           "z": -3022.27
         },
         {
-          "water_y": -13.29,
+          "water_y": -3.1,
           "x": -1445.77,
           "z": -3036.27
         },
         {
-          "water_y": -13.32,
+          "water_y": -3.11,
           "x": -1459.8,
           "z": -3050.2
         },
         {
-          "water_y": -13.34,
+          "water_y": -3.12,
           "x": -1474.89,
           "z": -3064.04
         },
         {
-          "water_y": -13.36,
+          "water_y": -3.13,
           "x": -1490.36,
           "z": -3077.82
         },
         {
-          "water_y": -13.38,
+          "water_y": -3.14,
           "x": -1505.54,
           "z": -3091.55
         },
         {
-          "water_y": -13.41,
+          "water_y": -3.15,
           "x": -1519.77,
           "z": -3105.22
         },
         {
-          "water_y": -13.43,
+          "water_y": -3.17,
           "x": -1532.37,
           "z": -3118.86
         },
         {
-          "water_y": -13.45,
+          "water_y": -3.18,
           "x": -1542.67,
           "z": -3132.47
         },
         {
-          "water_y": -13.48,
+          "water_y": -3.19,
           "x": -1550.0,
           "z": -3146.07
         },
         {
-          "water_y": -13.5,
+          "water_y": -3.2,
           "x": -1553.68,
           "z": -3159.65
         },
         {
-          "water_y": -13.53,
+          "water_y": -3.22,
           "x": -1553.72,
           "z": -3175.97
         },
         {
-          "water_y": -13.57,
+          "water_y": -3.23,
           "x": -1550.36,
           "z": -3192.19
         },
         {
-          "water_y": -13.6,
+          "water_y": -3.25,
           "x": -1544.27,
           "z": -3208.34
         },
         {
-          "water_y": -13.63,
+          "water_y": -3.27,
           "x": -1536.14,
           "z": -3224.42
         },
         {
-          "water_y": -13.67,
+          "water_y": -3.28,
           "x": -1526.65,
           "z": -3240.47
         },
         {
-          "water_y": -13.7,
+          "water_y": -3.3,
           "x": -1516.47,
           "z": -3256.49
         },
         {
-          "water_y": -13.73,
+          "water_y": -3.32,
           "x": -1506.3,
           "z": -3272.52
         },
         {
-          "water_y": -13.77,
+          "water_y": -3.33,
           "x": -1496.81,
           "z": -3288.56
         },
         {
-          "water_y": -13.8,
+          "water_y": -3.35,
           "x": -1488.68,
           "z": -3304.65
         }
@@ -1306,6 +1412,43 @@
     }
   ],
   "segments": [{"length_m":275.0,"type":"line"},{"angle_rad":-0.6108652381980153,"radius_m":240.0,"type":"arc"},{"length_m":71.75857546986965,"type":"line"},{"angle_rad":0.5585053606381855,"radius_m":200.0,"type":"arc"},{"length_m":172.22058112768718,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":210.0,"type":"arc"},{"angle_rad":-0.5934119456780721,"radius_m":105.0,"type":"arc"},{"angle_rad":-0.3141592653589793,"radius_m":210.0,"type":"arc"},{"length_m":119.5976257831161,"type":"line"},{"angle_rad":-0.3839724354387525,"radius_m":250.0,"type":"arc"},{"length_m":138.7332459084147,"type":"line"},{"angle_rad":0.6632251157578453,"radius_m":210.0,"type":"arc"},{"length_m":258.3308716915308,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":190.0,"type":"arc"},{"angle_rad":-0.767944870877505,"radius_m":92.0,"type":"arc"},{"angle_rad":-0.3141592653589793,"radius_m":190.0,"type":"arc"},{"length_m":287.0343018794786,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":210.0,"type":"arc"},{"angle_rad":0.6283185307179586,"radius_m":100.0,"type":"arc"},{"angle_rad":0.2792526803190927,"radius_m":210.0,"type":"arc"},{"length_m":205.70791634695968,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":200.0,"type":"arc"},{"angle_rad":-0.6981317007977318,"radius_m":95.0,"type":"arc"},{"angle_rad":-0.3141592653589793,"radius_m":200.0,"type":"arc"},{"length_m":296.6021119421279,"type":"line"},{"angle_rad":-0.6108652381980153,"radius_m":210.0,"type":"arc"},{"length_m":177.00448615901183,"type":"line"},{"angle_rad":0.9599310885968813,"radius_m":215.0,"type":"arc"},{"length_m":235.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":230.0,"type":"arc"},{"length_m":110.0298157204668,"type":"line"},{"length_m":243.97915659755685,"type":"line"},{"angle_rad":0.4886921905584123,"radius_m":205.0,"type":"arc"},{"length_m":282.25039684815397,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":165.0,"type":"arc"},{"angle_rad":1.5707963267948966,"radius_m":68.0,"type":"arc"},{"angle_rad":0.2792526803190927,"radius_m":165.0,"type":"arc"},{"length_m":282.25039684815397,"type":"line"},{"angle_rad":-0.6981317007977318,"radius_m":220.0,"type":"arc"},{"length_m":253.54696666020612,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":250.0,"type":"arc"},{"length_m":287.0343018794786,"type":"line"},{"angle_rad":-0.33161255787892263,"radius_m":185.0,"type":"arc"},{"angle_rad":-1.7802358370342162,"radius_m":74.0,"type":"arc"},{"angle_rad":-0.33161255787892263,"radius_m":185.0,"type":"arc"},{"length_m":234.41134653490755,"type":"line"},{"angle_rad":0.4886921905584123,"radius_m":220.0,"type":"arc"},{"length_m":181.78839119033648,"type":"line"},{"angle_rad":-0.9250245035569946,"radius_m":220.0,"type":"arc"},{"length_m":275.0,"type":"line"},{"angle_rad":0.4537856055185257,"radius_m":210.0,"type":"arc"},{"length_m":167.43667609636253,"type":"line"},{"angle_rad":-0.4537856055185257,"radius_m":230.0,"type":"arc"},{"length_m":215.0,"type":"line"},{"angle_rad":-0.4886921905584123,"radius_m":205.0,"type":"arc"},{"length_m":196.1401062843104,"type":"line"},{"angle_rad":0.4886921905584123,"radius_m":205.0,"type":"arc"},{"length_m":190.0,"type":"line"},{"angle_rad":0.4188790204786391,"radius_m":220.0,"type":"arc"},{"angle_rad":-0.4188790204786391,"radius_m":220.0,"type":"arc"},{"length_m":67.41811616115865,"type":"line"},{"angle_rad":-0.5934119456780721,"radius_m":210.0,"type":"arc"},{"length_m":86.11029056384359,"type":"line"},{"angle_rad":0.5934119456780721,"radius_m":210.0,"type":"arc"},{"length_m":93.10120803207624,"type":"line"},{"angle_rad":-0.6108652381980153,"radius_m":210.0,"type":"arc"},{"length_m":81.32638553251894,"type":"line"},{"angle_rad":-0.5235987755982988,"radius_m":215.0,"type":"arc"},{"length_m":205.70791634695968,"type":"line"},{"angle_rad":1.0821041362364845,"radius_m":220.0,"type":"arc"},{"length_m":253.54696666020612,"type":"line"},{"angle_rad":-0.4886921905584123,"radius_m":220.0,"type":"arc"},{"length_m":200.92401131563503,"type":"line"},{"angle_rad":-1.0297442586766543,"radius_m":210.0,"type":"arc"},{"length_m":268.1106581177939,"type":"line"},{"angle_rad":0.4886921905584123,"radius_m":240.0,"type":"arc"},{"length_m":265.0,"type":"line"},{"angle_rad":-0.4886921905584123,"radius_m":240.0,"type":"arc"},{"length_m":321.7327897413527,"type":"line"},{"angle_rad":-0.3839724354387525,"radius_m":250.0,"type":"arc"},{"angle_rad":0.3839724354387525,"radius_m":250.0,"type":"arc"},{"length_m":303.8587458668331,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":200.0,"type":"arc"},{"angle_rad":-1.1868238913561442,"radius_m":88.0,"type":"arc"},{"angle_rad":-0.3141592653589793,"radius_m":200.0,"type":"arc"},{"length_m":181.78839119033648,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":210.0,"type":"arc"},{"angle_rad":0.9075712110370514,"radius_m":98.0,"type":"arc"},{"angle_rad":0.3141592653589793,"radius_m":210.0,"type":"arc"},{"length_m":285.0,"type":"line"},{"angle_rad":-0.9773843811168246,"radius_m":240.0,"type":"arc"},{"length_m":186.5722962216611,"type":"line"},{"angle_rad":-1.117010721276371,"radius_m":200.0,"type":"arc"},{"length_m":148.30105597106396,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":200.0,"type":"arc"},{"angle_rad":1.53588974175501,"radius_m":96.0,"type":"arc"},{"angle_rad":0.3490658503988659,"radius_m":200.0,"type":"arc"},{"length_m":138.7332459084147,"type":"line"},{"angle_rad":-1.117010721276371,"radius_m":200.0,"type":"arc"},{"length_m":177.00448615901183,"type":"line"},{"angle_rad":0.4537856055185257,"radius_m":230.0,"type":"arc"},{"length_m":196.1401062843104,"type":"line"},{"angle_rad":-0.5061454830783556,"radius_m":220.0,"type":"arc"},{"length_m":205.70791634695968,"type":"line"},{"angle_rad":0.13962634015954636,"radius_m":250.0,"type":"arc"},{"length_m":224.84353647225828,"type":"line"},{"angle_rad":-0.5585053606381855,"radius_m":220.0,"type":"arc"},{"length_m":234.41134653490755,"type":"line"},{"angle_rad":0.5585053606381855,"radius_m":240.0,"type":"arc"},{"length_m":200.92401131563503,"type":"line"},{"angle_rad":-0.4014257279586957,"radius_m":260.0,"type":"arc"},{"length_m":95.0,"type":"line"}],
+  "signs": [
+    {
+      "back_title": "Leaving Pingouin",
+      "distance_m": 32.0,
+      "road_m": 4.6,
+      "side": "right",
+      "style": "wood",
+      "subtitle": "Alpine Resort Village",
+      "title": "Welcome to Pingouin"
+    },
+    {
+      "distance_m": 292.0,
+      "one_way": true,
+      "road_m": 4.5,
+      "side": "right",
+      "style": "wayfinder",
+      "target_distance_m": 8452.0,
+      "title": "Col du Pingouin"
+    },
+    {
+      "distance_m": 8417.0,
+      "road_m": 4.5,
+      "side": "left",
+      "style": "rock",
+      "subtitle": "Summit · 642 m",
+      "title": "Col du Pingouin"
+    },
+    {
+      "distance_m": 16081.0,
+      "one_way": true,
+      "road_m": 4.5,
+      "side": "right",
+      "style": "wayfinder",
+      "target_distance_m": 16461.0,
+      "title": "Pingouin Village"
+    }
+  ],
   "start": {
     "heading_rad": 3.141592653589793,
     "x": -1142.8778686523438,
@@ -1316,9 +1459,10 @@
       "crowds": "high",
       "cut_side": "none",
       "enclosure": "village-lane",
-      "end_m": 310.0,
+      "end_m": 360.0,
       "furniture": "town-lamps",
       "id": "resort-village-launch",
+      "music": "village",
       "scatter_density": 0.3,
       "start_m": 0.0
     },
@@ -1329,8 +1473,9 @@
       "end_m": 873.4,
       "furniture": "none",
       "id": "meadow-creek-bends",
+      "music": "bright",
       "scatter_density": 0.8,
-      "start_m": 310.0
+      "start_m": 360.0
     },
     {
       "crowds": "low",
@@ -1339,6 +1484,7 @@
       "end_m": 1091.3,
       "furniture": "wood-fence",
       "id": "meadow-pasture-approach",
+      "music": "bright",
       "scatter_density": 0.9,
       "start_m": 873.4
     },
@@ -1349,6 +1495,7 @@
       "end_m": 1469.2,
       "furniture": "none",
       "id": "lower-pine-gorge",
+      "music": "cruise",
       "scatter_density": 1.25,
       "start_m": 1091.3
     },
@@ -1359,6 +1506,7 @@
       "end_m": 1836.0,
       "furniture": "none",
       "id": "pine-gorge-clearing",
+      "music": "cruise",
       "scatter_density": 0.85,
       "start_m": 1469.2
     },
@@ -1369,6 +1517,7 @@
       "end_m": 2202.8,
       "furniture": "none",
       "id": "gorge-granite-cut",
+      "music": "cruise",
       "scatter_density": 1.15,
       "start_m": 1836.0
     },
@@ -1379,6 +1528,7 @@
       "end_m": 2372.1,
       "furniture": "none",
       "id": "spruce-corridor",
+      "music": "cruise",
       "scatter_density": 1.25,
       "start_m": 2202.8
     },
@@ -1387,8 +1537,9 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 2541.3,
-      "furniture": "guardrail",
+      "furniture": "timber-rail",
       "id": "gorge-ledge-view",
+      "music": "cruise",
       "scatter_density": 0.65,
       "start_m": 2372.1
     },
@@ -1399,6 +1550,7 @@
       "end_m": 2710.5,
       "furniture": "none",
       "id": "rock-chimney-climb",
+      "music": "cruise",
       "scatter_density": 1.1,
       "start_m": 2541.3
     },
@@ -1409,6 +1561,7 @@
       "end_m": 2879.7,
       "furniture": "none",
       "id": "spruce-balcony",
+      "music": "cruise",
       "scatter_density": 0.7,
       "start_m": 2710.5
     },
@@ -1419,6 +1572,7 @@
       "end_m": 3049.0,
       "furniture": "none",
       "id": "upper-pine-wall",
+      "music": "cruise",
       "scatter_density": 1.2,
       "start_m": 2879.7
     },
@@ -1429,6 +1583,7 @@
       "end_m": 3218.2,
       "furniture": "none",
       "id": "viaduct1-approach",
+      "music": "cruise",
       "scatter_density": 0.65,
       "start_m": 3049.0
     },
@@ -1439,6 +1594,7 @@
       "end_m": 3387.4,
       "furniture": "none",
       "id": "spruce-corridor-7",
+      "music": "cruise",
       "scatter_density": 1.25,
       "start_m": 3218.2
     },
@@ -1449,6 +1605,7 @@
       "end_m": 3703.4,
       "furniture": "none",
       "id": "viaduct1-balcony-west",
+      "music": "bright,cruise",
       "scatter_density": 0.55,
       "start_m": 3387.4
     },
@@ -1459,6 +1616,7 @@
       "end_m": 4019.5,
       "furniture": "parapet",
       "id": "viaduct1-terrace",
+      "music": "bright,cruise",
       "scatter_density": 0.55,
       "start_m": 3703.4
     },
@@ -1469,6 +1627,7 @@
       "end_m": 4177.0,
       "furniture": "none",
       "id": "pass-ramp-forest",
+      "music": "drive",
       "scatter_density": 1.1,
       "start_m": 4019.5
     },
@@ -1479,6 +1638,7 @@
       "end_m": 4334.5,
       "furniture": "none",
       "id": "pass-ramp-balcony",
+      "music": "drive",
       "scatter_density": 0.6,
       "start_m": 4177.0
     },
@@ -1489,6 +1649,7 @@
       "end_m": 4492.0,
       "furniture": "none",
       "id": "hairpin1-approach",
+      "music": "drive",
       "scatter_density": 0.55,
       "start_m": 4334.5
     },
@@ -1499,6 +1660,7 @@
       "end_m": 4649.5,
       "furniture": "none",
       "id": "pass-ramp-forest-4",
+      "music": "drive",
       "scatter_density": 1.1,
       "start_m": 4492.0
     },
@@ -1507,8 +1669,9 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 4849.0,
-      "furniture": "parapet",
+      "furniture": "pass-bollards",
       "id": "hairpin1-terrace",
+      "music": "drive",
       "scatter_density": 0.5,
       "start_m": 4649.5
     },
@@ -1519,6 +1682,7 @@
       "end_m": 5001.9,
       "furniture": "stone-wall",
       "id": "chapel-bluff-overlook",
+      "music": "drive",
       "scatter_density": 0.55,
       "start_m": 4849.0
     },
@@ -1529,6 +1693,7 @@
       "end_m": 5154.7,
       "furniture": "none",
       "id": "cliff-cut-traverse",
+      "music": "drive",
       "scatter_density": 0.8,
       "start_m": 5001.9
     },
@@ -1539,6 +1704,7 @@
       "end_m": 5307.6,
       "furniture": "none",
       "id": "alpine-meadow-shelf",
+      "music": "drive",
       "scatter_density": 0.6,
       "start_m": 5154.7
     },
@@ -1549,6 +1715,7 @@
       "end_m": 5460.4,
       "furniture": "none",
       "id": "gondola-ridge-terrace",
+      "music": "drive",
       "scatter_density": 0.55,
       "start_m": 5307.6
     },
@@ -1559,6 +1726,7 @@
       "end_m": 5613.3,
       "furniture": "none",
       "id": "hairpin2-approach",
+      "music": "drive",
       "scatter_density": 0.5,
       "start_m": 5460.4
     },
@@ -1569,6 +1737,7 @@
       "end_m": 5766.1,
       "furniture": "none",
       "id": "chapel-bluff-overlook-6",
+      "music": "drive",
       "scatter_density": 0.55,
       "start_m": 5613.3
     },
@@ -1579,6 +1748,7 @@
       "end_m": 5919.0,
       "furniture": "none",
       "id": "cliff-cut-traverse-7",
+      "music": "drive",
       "scatter_density": 0.8,
       "start_m": 5766.1
     },
@@ -1587,8 +1757,9 @@
       "cut_side": "left",
       "enclosure": "open-right",
       "end_m": 6174.1,
-      "furniture": "none",
+      "furniture": "pass-bollards",
       "id": "hairpin2-cliff-terrace",
+      "music": "drive",
       "scatter_density": 0.45,
       "start_m": 5919.0
     },
@@ -1599,6 +1770,7 @@
       "end_m": 6320.4,
       "furniture": "none",
       "id": "subalpine-timber-edge",
+      "music": "heroic",
       "scatter_density": 0.55,
       "start_m": 6174.1
     },
@@ -1609,6 +1781,7 @@
       "end_m": 6466.7,
       "furniture": "none",
       "id": "subalpine-cliff-cut",
+      "music": "heroic",
       "scatter_density": 0.45,
       "start_m": 6320.4
     },
@@ -1619,6 +1792,7 @@
       "end_m": 6613.0,
       "furniture": "none",
       "id": "subalpine-vista-balcony",
+      "music": "heroic",
       "scatter_density": 0.4,
       "start_m": 6466.7
     },
@@ -1629,6 +1803,7 @@
       "end_m": 6759.3,
       "furniture": "none",
       "id": "subalpine-pass-approach",
+      "music": "heroic",
       "scatter_density": 0.4,
       "start_m": 6613.0
     },
@@ -1639,6 +1814,7 @@
       "end_m": 6905.6,
       "furniture": "none",
       "id": "subalpine-timber-edge-5",
+      "music": "heroic",
       "scatter_density": 0.55,
       "start_m": 6759.3
     },
@@ -1649,6 +1825,7 @@
       "end_m": 7043.9,
       "furniture": "none",
       "id": "upper-pass-cliff-shelf",
+      "music": "heroic",
       "scatter_density": 0.45,
       "start_m": 6905.6
     },
@@ -1659,6 +1836,7 @@
       "end_m": 7182.2,
       "furniture": "none",
       "id": "upper-pass-granite-cut",
+      "music": "heroic",
       "scatter_density": 0.45,
       "start_m": 7043.9
     },
@@ -1669,6 +1847,7 @@
       "end_m": 7366.9,
       "furniture": "none",
       "id": "snowline-granite-cut",
+      "music": "heroic",
       "scatter_density": 0.45,
       "start_m": 7182.2
     },
@@ -1679,6 +1858,7 @@
       "end_m": 7551.5,
       "furniture": "none",
       "id": "viaduct2-snowline-approach",
+      "music": "heroic",
       "scatter_density": 0.4,
       "start_m": 7366.9
     },
@@ -1689,6 +1869,7 @@
       "end_m": 7766.8,
       "furniture": "parapet",
       "id": "viaduct2-snow-gorge",
+      "music": "heroic",
       "scatter_density": 0.45,
       "start_m": 7551.5
     },
@@ -1699,6 +1880,7 @@
       "end_m": 7914.3,
       "furniture": "none",
       "id": "summit-kick-snow-cut",
+      "music": "heroic",
       "scatter_density": 0.45,
       "start_m": 7766.8
     },
@@ -1709,6 +1891,7 @@
       "end_m": 8061.7,
       "furniture": "none",
       "id": "avalanche-gallery-shelf",
+      "music": "heroic",
       "scatter_density": 0.4,
       "start_m": 7914.3
     },
@@ -1719,6 +1902,7 @@
       "end_m": 8209.1,
       "furniture": "snow-poles",
       "id": "summit-kick-balcony",
+      "music": "heroic",
       "scatter_density": 0.4,
       "start_m": 8061.7
     },
@@ -1729,6 +1913,7 @@
       "end_m": 8356.5,
       "furniture": "none",
       "id": "summit-crest-gate",
+      "music": "heroic",
       "scatter_density": 0.4,
       "start_m": 8209.1
     },
@@ -1739,6 +1924,7 @@
       "end_m": 8596.0,
       "furniture": "snow-poles",
       "id": "col-du-pingouin-saddle",
+      "music": "still",
       "scatter_density": 0.4,
       "start_m": 8356.5
     },
@@ -1749,6 +1935,7 @@
       "end_m": 8855.5,
       "furniture": "snow-fence",
       "id": "glacier-ridge-west",
+      "music": "still",
       "scatter_density": 0.45,
       "start_m": 8596.0
     },
@@ -1759,6 +1946,7 @@
       "end_m": 9115.0,
       "furniture": "snow-poles",
       "id": "refuge-ridge-balcony",
+      "music": "still",
       "scatter_density": 0.45,
       "start_m": 8855.5
     },
@@ -1769,6 +1957,7 @@
       "end_m": 9359.2,
       "furniture": "none",
       "id": "high-pass-overlook",
+      "music": "still",
       "scatter_density": 0.45,
       "start_m": 9115.0
     },
@@ -1779,6 +1968,7 @@
       "end_m": 9669.2,
       "furniture": "snow-poles",
       "id": "upper-snow-chute",
+      "music": "chase",
       "scatter_density": 0.55,
       "start_m": 9359.2
     },
@@ -1789,6 +1979,7 @@
       "end_m": 10369.5,
       "furniture": "none",
       "id": "upper-canyon-chute",
+      "music": "chase",
       "scatter_density": 0.65,
       "start_m": 9669.2
     },
@@ -1799,6 +1990,7 @@
       "end_m": 11240.3,
       "furniture": "none",
       "id": "rock-tunnel-gorge",
+      "music": "chase",
       "scatter_density": 0.85,
       "start_m": 10369.5
     },
@@ -1806,11 +1998,23 @@
       "crowds": "low",
       "cut_side": "right",
       "enclosure": "open-left",
-      "end_m": 12179.5,
-      "furniture": "guardrail",
-      "id": "canyon-plunge-shelf",
+      "end_m": 11520.3,
+      "furniture": "timber-rail",
+      "id": "canyon-plunge-rail",
+      "music": "chase",
       "scatter_density": 0.75,
       "start_m": 11240.3
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 12179.5,
+      "furniture": "none",
+      "id": "canyon-plunge-shelf",
+      "music": "chase",
+      "scatter_density": 0.75,
+      "start_m": 11520.3
     },
     {
       "crowds": "normal",
@@ -1819,6 +2023,7 @@
       "end_m": 12813.7,
       "furniture": "guardrail",
       "id": "canyon-horseshoe-overlook",
+      "music": "chase",
       "scatter_density": 0.65,
       "start_m": 12179.5
     },
@@ -1829,6 +2034,7 @@
       "end_m": 13359.1,
       "furniture": "none",
       "id": "viaduct3-canyon",
+      "music": "chase",
       "scatter_density": 0.85,
       "start_m": 12813.7
     },
@@ -1839,6 +2045,7 @@
       "end_m": 15346.1,
       "furniture": "none",
       "id": "lower-canyon-sweepers",
+      "music": "chase",
       "scatter_density": 0.95,
       "start_m": 13359.1
     },
@@ -1849,6 +2056,7 @@
       "end_m": 16266.2,
       "furniture": "none",
       "id": "valley-return-meadow",
+      "music": "bright",
       "scatter_density": 0.8,
       "start_m": 15346.1
     },
@@ -1859,6 +2067,7 @@
       "end_m": 16501.2,
       "furniture": "town-lamps",
       "id": "resort-village-finish",
+      "music": "village",
       "scatter_density": 0.3,
       "start_m": 16266.2
     }

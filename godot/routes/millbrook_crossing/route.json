@@ -96,103 +96,207 @@
       "side": "right"
     },
     {
-      "distance_m": 65.0,
+      "distance_m": 5637.0,
       "footprint_m": 14.0,
-      "id": "shop_row",
+      "id": "old_town_west_gate_l",
       "parallel_to_road": false,
-      "road_m": 10.5,
+      "road_m": 10.0,
       "side": "left"
     },
     {
-      "distance_m": 65.0,
+      "distance_m": 5717.0,
       "footprint_m": 14.0,
-      "id": "shop_row",
+      "id": "old_town_guild_l",
       "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "right"
-    },
-    {
-      "distance_m": 135.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
+      "road_m": 10.0,
       "side": "left"
     },
     {
-      "distance_m": 135.0,
+      "distance_m": 5810.0,
       "footprint_m": 14.0,
-      "id": "shop_row",
+      "id": "old_town_bend_outer_l",
       "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "right"
-    },
-    {
-      "distance_m": 205.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
+      "road_m": 10.0,
       "side": "left"
     },
     {
-      "distance_m": 205.0,
+      "distance_m": 5906.0,
       "footprint_m": 14.0,
-      "id": "shop_row",
+      "id": "old_town_finish_l",
       "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "right"
-    },
-    {
-      "distance_m": 275.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
+      "road_m": 10.0,
       "side": "left"
     },
     {
-      "distance_m": 275.0,
+      "distance_m": 5998.0,
       "footprint_m": 14.0,
-      "id": "shop_row",
+      "id": "old_town_start_plaza_l",
       "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "right"
-    },
-    {
-      "distance_m": 345.0,
-      "footprint_m": 18.0,
-      "id": "town_square",
-      "parallel_to_road": false,
-      "road_m": 13.0,
+      "road_m": 10.0,
       "side": "left"
     },
     {
-      "distance_m": 345.0,
+      "distance_m": 82.0,
       "footprint_m": 14.0,
-      "id": "shop_row",
+      "id": "old_town_high_street_l",
       "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "right"
-    },
-    {
-      "distance_m": 425.0,
-      "footprint_m": 18.0,
-      "id": "town_church",
-      "parallel_to_road": false,
-      "road_m": 13.0,
+      "road_m": 10.0,
       "side": "left"
     },
     {
-      "distance_m": 425.0,
+      "distance_m": 162.0,
       "footprint_m": 14.0,
-      "id": "shop_row",
+      "id": "old_town_bakers_alley_l",
       "parallel_to_road": false,
-      "road_m": 10.5,
+      "road_m": 10.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 250.0,
+      "footprint_m": 14.0,
+      "id": "old_town_cobble_crescent_l",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 342.0,
+      "footprint_m": 14.0,
+      "id": "old_town_market_square_l",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 415.0,
+      "footprint_m": 14.0,
+      "id": "old_town_church_close_l",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 463.0,
+      "footprint_m": 14.0,
+      "id": "old_town_east_gate_l",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 5637.0,
+      "footprint_m": 14.0,
+      "id": "old_town_west_gate_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
       "side": "right"
     },
     {
-      "distance_m": 165.0,
+      "distance_m": 5714.0,
+      "footprint_m": 14.0,
+      "id": "old_town_guild_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 5806.0,
+      "footprint_m": 14.0,
+      "id": "old_town_courtyard_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 5905.0,
+      "footprint_m": 14.0,
+      "id": "old_town_finish_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 5998.0,
+      "footprint_m": 14.0,
+      "id": "old_town_start_plaza_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 82.0,
+      "footprint_m": 14.0,
+      "id": "old_town_high_street_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 159.0,
+      "footprint_m": 14.0,
+      "id": "old_town_bend_inner_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 228.0,
+      "footprint_m": 14.0,
+      "id": "old_town_tanners_nook_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 284.0,
+      "footprint_m": 14.0,
+      "id": "old_town_market_approach_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 347.0,
+      "footprint_m": 14.0,
+      "id": "old_town_market_row_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 415.0,
+      "footprint_m": 14.0,
+      "id": "old_town_millers_row_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 463.0,
+      "footprint_m": 14.0,
+      "id": "old_town_east_gate_r",
+      "parallel_to_road": false,
+      "road_m": 10.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 5616.0,
+      "footprint_m": 16.0,
+      "id": "old_town_gate",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 466.0,
+      "footprint_m": 16.0,
+      "id": "old_town_gate",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 5720.0,
       "footprint_m": 14.0,
       "id": "bunting",
       "parallel_to_road": true,
@@ -200,7 +304,7 @@
       "side": "span"
     },
     {
-      "distance_m": 310.0,
+      "distance_m": 5845.0,
       "footprint_m": 14.0,
       "id": "bunting",
       "parallel_to_road": true,
@@ -208,7 +312,7 @@
       "side": "span"
     },
     {
-      "distance_m": 455.0,
+      "distance_m": 160.0,
       "footprint_m": 14.0,
       "id": "bunting",
       "parallel_to_road": true,
@@ -222,110 +326,6 @@
       "parallel_to_road": false,
       "road_m": 13.0,
       "side": "right"
-    },
-    {
-      "distance_m": 5635.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "left"
-    },
-    {
-      "distance_m": 5635.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "right"
-    },
-    {
-      "distance_m": 5705.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "left"
-    },
-    {
-      "distance_m": 5705.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "right"
-    },
-    {
-      "distance_m": 5775.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "left"
-    },
-    {
-      "distance_m": 5775.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "right"
-    },
-    {
-      "distance_m": 5845.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "left"
-    },
-    {
-      "distance_m": 5845.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "right"
-    },
-    {
-      "distance_m": 5915.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "left"
-    },
-    {
-      "distance_m": 5915.0,
-      "footprint_m": 14.0,
-      "id": "shop_row",
-      "parallel_to_road": false,
-      "road_m": 10.5,
-      "side": "right"
-    },
-    {
-      "distance_m": 5670.0,
-      "footprint_m": 14.0,
-      "id": "bunting",
-      "parallel_to_road": true,
-      "road_m": 0.0,
-      "side": "span"
-    },
-    {
-      "distance_m": 5810.0,
-      "footprint_m": 14.0,
-      "id": "bunting",
-      "parallel_to_road": true,
-      "road_m": 0.0,
-      "side": "span"
-    },
-    {
-      "distance_m": 5945.0,
-      "footprint_m": 14.0,
-      "id": "bunting",
-      "parallel_to_road": true,
-      "road_m": 0.0,
-      "side": "span"
     }
   ],
   "layout_seed": 3,
@@ -1950,7 +1950,7 @@
     "x": -70.5692138671875,
     "z": -975.2206420898438
   },
-  "surfaces": [{"length_m":310.0,"start_m":0.0,"surface":"cobblestones-hard"},{"length_m":237.5,"start_m":310.0,"surface":"brick-road"},{"length_m":734.5,"start_m":565.5,"surface":"gravel"},{"length_m":603.5,"start_m":1300.0,"surface":"off-road"},{"length_m":324.28713863918665,"start_m":1923.5,"surface":"smooth"},{"length_m":973.7876648662373,"start_m":2247.7871386391867,"surface":"cobblestones-soft"},{"length_m":2042.625196494576,"start_m":3221.574803505424,"surface":"smooth"},{"length_m":302.7978804851,"start_m":5296.2,"surface":"concrete-plates"},{"length_m":402.38747956425414,"start_m":5598.9978804851,"surface":"smooth"}],
+  "surfaces": [{"length_m":305.0,"start_m":0.0,"surface":"cobblestones-soft"},{"length_m":242.5,"start_m":305.0,"surface":"brick-road"},{"length_m":734.5,"start_m":565.5,"surface":"gravel"},{"length_m":603.5,"start_m":1300.0,"surface":"off-road"},{"length_m":324.28713863918665,"start_m":1923.5,"surface":"smooth"},{"length_m":973.7876648662373,"start_m":2247.7871386391867,"surface":"cobblestones-soft"},{"length_m":2042.625196494576,"start_m":3221.574803505424,"surface":"smooth"},{"length_m":302.7978804851,"start_m":5296.2,"surface":"concrete-plates"},{"length_m":402.38747956425414,"start_m":5598.9978804851,"surface":"brick-road"}],
   "theme": "alpine",
   "water_table_y": -2.4,
   "zones": [
@@ -1959,7 +1959,7 @@
       "cut_side": "none",
       "enclosure": "village-lane",
       "end_m": 260.0,
-      "furniture": "town-lamps",
+      "furniture": "paved-street",
       "id": "old-town-launch",
       "start_m": 0.0
     },
@@ -1968,7 +1968,7 @@
       "cut_side": "none",
       "enclosure": "village-lane",
       "end_m": 481.794229670264,
-      "furniture": "town-lamps",
+      "furniture": "paved-street",
       "id": "market-square",
       "start_m": 260.0
     },
@@ -2081,7 +2081,7 @@
       "cut_side": "none",
       "enclosure": "village-lane",
       "end_m": 6001.385360049354,
-      "furniture": "town-lamps",
+      "furniture": "paved-street",
       "id": "finish-corridor",
       "start_m": 5598.9978804851
     }

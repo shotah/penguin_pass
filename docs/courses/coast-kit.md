@@ -38,14 +38,17 @@ Distant isles sit on the sea skyline.
 
 | Role | Who | Owns |
 | --- | --- | --- |
-| Meshes, Blender scripts, textures, preview judgement | Until 1 Jan 2027: Grok 4.7 XH, one mesh id and one pass per worker. After that date: follow the repo visual rule | `tools/models/<id>.py`, glTF, shared PNGs, `tools/models/previews/` |
+| Meshes, Blender scripts, textures, preview judgement | Grok 5 | `tools/models/<id>.py`, glTF, shared PNGs, `tools/models/previews/` |
 | Mechanical JSON, manifest, kit wiring, theme id lists, tests | Coding workers | `godot/assets/manifests/*.json`, `godot/kits/*.json`, `godot/themes/coast.json`, `docs/assets.md` rows |
 | Docs | Matching slice owner | This file when a mesh or kit lands; course geometry stays on [tidewater-headland.md](tidewater-headland.md) |
 
 Rules:
 
-- One mesh id and one pass per worker. Never bundle two ids in one
-  agent. Never bundle draft and final in one agent.
+> The per-model worker splits in this plan are historical. Current practice
+> allows a related family in one pass and shows the user a draft first
+> ([`.cursor/rules/do-the-work.mdc`](../../.cursor/rules/do-the-work.mdc)).
+
+- One model or related family per pass; keep draft and final apart.
 - Each owned id owns `tools/models/<id>.py`. Two workers never edit
   the same script path in the same wave.
 - A later mesh worker may **import** helpers from an earlier sibling
@@ -596,10 +599,9 @@ mesh is accepted. It still reuses `pp_harbour_warehouse`.
 ## Wave plan
 
 Draft pass: silhouette, scale, buried skirt, readable masses from the
-parts list. One id per worker.
+parts list.
 
-Final pass: trim, bevels, `COLOR_0`, textures, slope seating. One id
-per worker. Final waits on that id’s draft.
+Final pass: trim, bevels, `COLOR_0`, textures, slope seating. Final waits on that id’s draft.
 
 Texture-authoring meshes finish before any later mesh that reuses
 their PNG. Parallel drafts run only when script paths differ.
@@ -625,7 +627,7 @@ their PNG. Parallel drafts run only when script paths differ.
 | Manifest | Coding after each accepted final | Matching family file; `docs/assets.md` | Mesh export. Mesh workers do not edit manifests |
 | Kits | Coding | One `godot/kits/<id>.json` per kit when props exist | Owned finals, plus Harbour warehouse when that mesh exists |
 | Theme | Coding last among data wiring | `godot/themes/coast.json` | Meshes, kits, sea-table and `sea` horizon slices from the course plan |
-| Shots | Visual worker for the date rule above | Inspect `./x shots` | Theme + meshes |
+| Shots | Grok 5 | Inspect `./x shots` | Theme + meshes |
 
 Wave 1 drafts may run together: each id owns a different script.
 A reuse mesh never starts its draft until the authoring mesh’s
@@ -638,7 +640,7 @@ This file does not start that work.
 
 1. Coastal sea-table and `sea` horizon engine slices from
    [tidewater-headland.md](tidewater-headland.md).
-2. Mesh waves in the table above, one id and one pass per worker.
+2. Mesh waves in the table above.
 3. Manifest rows, `coast.json` family file, kits, then theme `coast`.
 4. Harbour warehouse stays on the Harbour kit schedule. Coast kits
    wait on that shared id before `harbour_front` is complete.

@@ -7,6 +7,7 @@ mod kits;
 mod placer;
 mod requests;
 pub(crate) mod stream;
+mod visibility;
 
 use kits::kit_library;
 
@@ -29,7 +30,8 @@ pub(crate) use compose::site_seed;
 pub(crate) use placer::{
     CONNECTING_ROAD_BRANCH_MARGIN_M, CONNECTING_ROAD_EMERGE_END_M, CONNECTING_ROAD_RIVER_MARGIN_M,
     CONNECTING_ROAD_TERRAIN_LIFT_M, connecting_road_ribbon_data, connecting_road_samples,
-    connecting_road_surface_y, paving_prop_allowed, road_edge_local_from, sidewalk_curb_local_z,
+    connecting_road_surface_y, paving_prop_allowed, paving_slab_footprint_ground_y,
+    road_edge_local_from, sidewalk_curb_local_z,
 };
 
 #[allow(unused_imports)] // re-exported for landmark unit tests via `super::*`
@@ -212,12 +214,25 @@ pub(crate) fn prewarm_kits() {
     let _ = kit_library();
 }
 
+/// Flush street gutter bands from authored `street` kit ops on placed landmarks.
+pub(crate) fn road_gutter_coverage(
+    course: &Course,
+    placed: &[PlacedLandmark],
+) -> pp_world_mesh::RoadGutterCoverage {
+    pp_world_mesh::RoadGutterCoverage::collect(course, placed, |site| {
+        kit_library()
+            .get(&site.id)
+            .and_then(|kit| kit.street_layout())
+    })
+}
+
 /// Choose sites and level pads into `field` before the ground mesh is built.
 pub fn prepare(course: &Course, field: &mut Field, theme: &Theme) -> Vec<PlacedLandmark> {
     let requests = requests_for_theme(theme);
     let mut placed = plan_landmarks_for_field(course, theme.seed, &requests, field);
     for site in &mut placed {
         if let Some(kit) = kit_library().get(&site.id) {
+            kit.fit_pen_off_road(course, field, site);
             if kit.skip_terrain_pad || kit.spans_road {
                 site.pad = None;
             }
@@ -399,8 +414,8 @@ pub(crate) fn spawn_site(
     ground_plan: &pp_world::GroundPlan,
     theme: &Theme,
     catalog: &Catalog,
-) {
-    compose::spawn_one(
+) -> compose::LandmarkComposeResult {
+    let composed = compose::spawn_one(
         group,
         course,
         site,
@@ -410,6 +425,10 @@ pub(crate) fn spawn_site(
         theme,
         catalog,
     );
+    let site_name = format!("Landmark_{}_{index}", site.id);
+    if let Some(root) = group.try_get_node_as::<Node3D>(site_name.as_str()) {
+        visibility::apply_site_ranges(&root);
+    }
     godot_print!(
         "PENGUIN_PASS_LANDMARK id={} dist={:.0} x={:.1} z={:.1} yaw={:.2}",
         site.id,
@@ -418,6 +437,7 @@ pub(crate) fn spawn_site(
         site.z,
         site.yaw
     );
+    composed
 }
 
 #[cfg(test)]

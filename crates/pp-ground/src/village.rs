@@ -216,7 +216,13 @@ fn village_terrace_lateral_blend(road_dist: f32) -> f32 {
 mod tests {
     use super::*;
     use pp_course::{Course, CourseRiver, RiverPoint};
-    use pp_theme::Theme;
+    use pp_theme::{Relief, Theme};
+
+    fn relief_without_valley_floor() -> Relief {
+        let mut r = Theme::builtin().relief.clone();
+        r.valley_floor_m = None;
+        r
+    }
 
     #[test]
     fn snug_landmark_pad_levels_at_9m_without_touching_roadbed() {
@@ -313,14 +319,15 @@ mod tests {
         };
         let bed_y = -2.0 - 5.0;
 
+        let relief = relief_without_valley_floor();
         let mut town = Field::new(&raw, 4);
         town.set_course_zones(&course);
-        town.use_relief_reach(Theme::builtin().relief, 4, 512.0);
+        town.use_relief_reach(relief.clone(), 4, 512.0);
         town.set_rivers(vec![river]);
 
         let mut hills = Field::new(&raw, 4);
         hills.set_course_zones(&cut_only);
-        hills.use_relief_reach(Theme::builtin().relief, 4, 512.0);
+        hills.use_relief_reach(relief, 4, 512.0);
 
         let along_m = 300.0_f64;
         let tangent = course.tangent_at(along_m);

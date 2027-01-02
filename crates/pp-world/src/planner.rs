@@ -74,16 +74,32 @@ impl PlannerConfig {
     #[must_use]
     pub fn from_view_distance_m(view_distance_m: u16) -> Self {
         let near_radius_m = f64::from(view_distance_m);
-        let lookahead_m = (near_radius_m * 2.0).max(1280.0);
+        let lookahead_m = (near_radius_m * 1.5).clamp(512.0, 2560.0);
+        let lookbehind_m = (near_radius_m * 0.25).clamp(128.0, 256.0);
         Self {
             near_radius_m,
             lookahead_m,
-            lookbehind_m: 256.0,
+            lookbehind_m,
             corridor_half_width_m: 96.0,
             unload_margin_m: 64.0,
             max_loads_per_update: 6,
             max_unloads_per_update: 6,
         }
+    }
+
+    /// Closed-course scenery keep window around `rider_m`, in meters.
+    ///
+    /// Matches the historical Godot `closed_path_keep_window`: lookbehind and
+    /// lookahead, plus the unload margin, plus a pad of
+    /// `min(192, near_radius * 0.25)`. The window may fall outside `[0, lap)`.
+    #[must_use]
+    pub fn closed_path_keep_window(&self, rider_m: f64) -> (f64, f64) {
+        const CLOSED_SCENERY_PAD_M: f64 = 192.0;
+        let pad = CLOSED_SCENERY_PAD_M.min(self.near_radius_m * 0.25);
+        (
+            rider_m - self.lookbehind_m - self.unload_margin_m - pad,
+            rider_m + self.lookahead_m + self.unload_margin_m + pad,
+        )
     }
 
     fn validate(self) -> Result<Self, WorldError> {
@@ -100,6 +116,31 @@ impl PlannerConfig {
         }
         Ok(self)
     }
+}
+
+const ENDLESS_HAZE_START_CAP_M: f32 = 600.0;
+const ENDLESS_HAZE_END_CAP_M: f32 = 2_500.0;
+const ENDLESS_HAZE_END_FLOOR_M: f32 = 420.0;
+
+/// Distance haze for endless rides from Settings → View distance (metres).
+///
+/// Returns `(haze_start_m, haze_end_m)` for the terrain shader.
+#[must_use]
+pub fn endless_haze(view_distance_m: u16) -> (f32, f32) {
+    let view = f32::from(view_distance_m);
+    let haze_end = (view * 1.40).clamp(ENDLESS_HAZE_END_FLOOR_M, ENDLESS_HAZE_END_CAP_M);
+    let haze_start = (haze_end * 0.56)
+        .min(ENDLESS_HAZE_START_CAP_M)
+        .min(view * 0.78);
+    (haze_start, haze_end)
+}
+
+/// Distance haze for closed-course terrain and horizon peaks from field radius.
+///
+/// Returns `(haze_start_m, haze_end_m)` for the terrain shader.
+#[must_use]
+pub fn world_haze(haze_radius_m: f32) -> (f32, f32) {
+    (haze_radius_m * 0.45, haze_radius_m * 0.80)
 }
 
 /// Chunks to spawn and chunks to free after one planner step.

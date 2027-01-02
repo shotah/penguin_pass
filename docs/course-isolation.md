@@ -85,7 +85,7 @@ helpers may remain as thin loaders after C2–C3).
 | --- | --- | --- |
 | **Course pack** | `godot/routes/<id>/route.json`; optional `courses/<id>/generate.rs` and `courses/<id>/*.rs`; course row in [course.md](course.md) | Parse rules, `Course::reversed`, lint, physics |
 | **Theme JSON** | Choose `theme` stem on the route; optional new `godot/themes/<stem>.json` only after W1 fields exist and kits are listed in [assets.md](assets.md) | `pp-theme` schema and defaults; scatter/relief interpretation in `pp-view` / world crates |
-| **Asset kit** | Pin existing `landmarks[].id` values; request new meshes via [blender-assets.md](blender-assets.md) / `tools/models/` (visual work: Gemini 4 Neon High) | `Catalog`, `godot/kits/<id>.json`, kit spawn path, shared `KitOp` interpreter in `world/landmarks/compose/` |
+| **Asset kit** | Pin existing `landmarks[].id` values; request new meshes via [blender-assets.md](blender-assets.md) / `tools/models/` (visual work: Grok 5) | `Catalog`, `godot/kits/<id>.json`, kit spawn path, shared `KitOp` interpreter in `world/landmarks/compose/` |
 | **Rust engine** | Nothing for a course that reuses current primitives | Registration catalog, multiplayer wire, world bake, shared kit-`ops` interpreter |
 
 ---
@@ -190,7 +190,7 @@ HUD paths that still call them.
 
 New meshes still flow through `tools/models/`, `godot/assets/manifests/`, and
 [assets.md](assets.md). That is kit work, not course-pack work. UI look, images,
-and 3D authoring slices use **Gemini 4 Neon High** per project rules.
+and 3D authoring slices use **Grok 5** per project rules.
 
 ---
 
@@ -239,7 +239,7 @@ bare-id compatibility for old saves.
 ## Ordered migration slices
 
 One concern per slice. Slices that touch the same files run **sequentially**.
-Worker class: **Coding** for Rust/JSON schema/tests/docs; **Gemini 4 Neon High**
+Worker class: **Coding** for Rust/JSON schema/tests/docs; **Grok 5**
 only for visual/3D/theme art called out in [world-building.md](world-building.md).
 
 ### C1. Pack metadata on `route.json`
@@ -284,7 +284,7 @@ only for visual/3D/theme art called out in [world-building.md](world-building.md
 | --- | --- |
 | **Concern** | Add optional `climate`, `ground_style`, `horizon`, `water`, `audio` to theme JSON per [world-building.md](world-building.md) §6B (W1); defaults reproduce current behaviour. |
 | **Depends on** | [world-building.md](world-building.md) **X1** (`pp-theme`) and registration **R5b** ([course-isolation-agents.md](course-isolation-agents.md) **G-C4**). World track does **not** grow `pp-view/src/theme.rs`. |
-| **Worker** | Coding (schema + parse); **Gemini 4 Neon High** if default JSON values need visual tuning |
+| **Worker** | Coding (schema + parse); **Grok 5** if default JSON values need visual tuning |
 | **Files** | [course-isolation-agents.md](course-isolation-agents.md) wave **W1** (G-C4): `crates/pp-theme/`, `godot/themes/{alpine,desert,farmland,jungle}.json` |
 | **Status** | Implemented. Theme JSON carries W1 blocks; `pp-theme` owns parse, defaults, and validation. |
 | **Done when** | Themes parse with new blocks optional; missing blocks behave as today’s `theme.name` branches. |
@@ -295,10 +295,10 @@ only for visual/3D/theme art called out in [world-building.md](world-building.md
 | --- | --- |
 | **Concern** | Drive horizon, terrain shader uniforms, verge colours, trail tint, crowds, atmosphere, and ambience from `Theme` fields; load theme files without closed `include_str!` name lists. |
 | **Depends on** | C4 |
-| **Worker** | Coding; **Gemini 4 Neon High** for any visual regression fixes after `./x shots` |
+| **Worker** | Coding; **Grok 5** for any visual regression fixes after `./x shots` |
 | **Files** | See [course-isolation-agents.md](course-isolation-agents.md) world waves **W2–W5** (same work as [world-building.md](world-building.md) W2). C8 lint slice is scheduled there as **G-C8-lint**, parallel with other W2 agents. |
-| **Status** | Implemented / closed. Horizon, ground, crowds, ambience, labels, and auto-landmarks read `Theme` fields; `kinds_for` removed. Gemini 4 Neon High signed off recaptured alpine, desert, and farmland visual parity after `horizon.bearing_rad`. Remaining documented fallbacks: `pp-theme` `NameDefaults` omission fills; lint `MISSING_THEME_MAX_STRAIGHT_M` (1500 m) when the theme file is missing. |
-| **Done when** | No production `theme.name` branches remain for shipped themes; omission defaults either live on JSON or are acceptable documented fallbacks; **Coding** runs `./x shots`; **Gemini 4 Neon High** inspects `target/shots/verify/` for alpine, desert, and farmland and signs off on visual parity **after** any bearing or horizon field changes. |
+| **Status** | Implemented / closed. Horizon, ground, crowds, ambience, labels, and auto-landmarks read `Theme` fields; `kinds_for` removed. Visual review signed off recaptured alpine, desert, and farmland visual parity after `horizon.bearing_rad`. Remaining documented fallbacks: `pp-theme` `NameDefaults` omission fills; lint `MISSING_THEME_MAX_STRAIGHT_M` (1500 m) when the theme file is missing. |
+| **Done when** | No production `theme.name` branches remain for shipped themes; omission defaults either live on JSON or are acceptable documented fallbacks; **Coding** runs `./x shots`; **Grok 5** inspects `target/shots/verify/` for alpine, desert, and farmland and signs off on visual parity **after** any bearing or horizon field changes. |
 
 ### C6. Landmark kinds as data
 
@@ -306,7 +306,7 @@ only for visual/3D/theme art called out in [world-building.md](world-building.md
 | --- | --- |
 | **Concern** | Declare kit ids, static props, optional procedural `ops`, offsets, clearance, and `spans_road` in `godot/kits/<id>.json`; the engine runs a shared `KitOp` interpreter, not per-landmark Rust composers. |
 | **Depends on** | C5 (theme load path) |
-| **Worker** | Coding; **Gemini 4 Neon High** for new mesh kits |
+| **Worker** | Coding; **Grok 5** for new mesh kits |
 | **Files** | `godot/kits/*.json`, `world/landmarks/`, `crates/pp-course/src/lint.rs` (unknown pinned landmark id) |
 | **Status** | Closed. `LandmarkKind` is removed. `spawn_one` loads kits only; `compose/kit_ops` executes kit `ops`. Kit metadata drives spanning, clearance, and pads. Lint resolves pinned ids against kit ids and aliases. |
 | **Done when** | `./x course-check --strict` fails on unknown pinned landmark id; new landmarks ship as kit JSON (props and existing `ops`) without new per-id composer tables. |
@@ -363,7 +363,7 @@ only for visual/3D/theme art called out in [world-building.md](world-building.md
 | `godot/routes/<id>/route.json` | `courses/<id>/generate.rs`, `courses/<id>/*.rs` |
 | [course.md](course.md) player summary | [course-design.md](course-design.md) only if proposing new global rules |
 | [course-lessons.md](course-lessons.md) retrospective entry | `godot/themes/<stem>.json` when using a new biome stem after W1 |
-| | `tools/models/`, `godot/assets/manifests/`, [assets.md](assets.md) for new meshes (Gemini 4 Neon High) |
+| | `tools/models/`, `godot/assets/manifests/`, [assets.md](assets.md) for new meshes (Grok 5) |
 
 A course build does **not** touch `course_sel.rs`, `session.rs` `register_routes`
 ignore lists, `play.rs` per-id tables, or new `KitOp` handlers when it stays
@@ -416,7 +416,7 @@ After theme metadata (**C4** done), `theme.name` removal and visual signoff
    handler, or a `course.name()` fallback in engine code.
 2. Unknown pinned landmark ids fail `./x course-check --strict`.
 3. A **new biome** ships as a `godot/themes/<stem>.json` file plus the kit rows
-   in [assets.md](assets.md); **Gemini 4 Neon High** runs `./x shots` and
+   in [assets.md](assets.md); **Grok 5** runs `./x shots` and
    inspects `target/shots/verify/` for that theme.
 
 Both gates must pass before the migration is complete.

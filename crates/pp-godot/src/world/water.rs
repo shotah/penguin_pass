@@ -47,7 +47,7 @@ const RIVER_RIBBON_SAMPLE_M: f32 = 3.0;
 /// never open a sky seam along the cut bank, metres.
 pub(crate) const RIVER_HIDDEN_TUCK_M: f32 = 0.85;
 /// Target grid cell size for a flat valley water-table plane, metres.
-const WATER_TABLE_CELL_M: f32 = 24.0;
+const WATER_TABLE_CELL_M: f32 = 128.0;
 
 /// Vertical span of a damp bank decal box (`[water_y - 0.75, water_y + 1.25]`), metres.
 const BANK_DECAL_HEIGHT_M: f32 = 2.00;
@@ -95,10 +95,10 @@ pub(crate) fn upload_water_surface(
     node.set_name(&format!("River_{}", river.id));
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, &material);
-    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     attach_bank_decals(&mut node.clone().upcast::<Node3D>(), &river.kind, theme);
     if let Some(mut group) = terrain_group.try_get_node_as::<Node3D>("Rivers") {
         group.add_child(&node);
+        super::shadows::apply(&mut node, pp_world::ShadowKind::Water);
     }
 }
 
@@ -353,37 +353,12 @@ fn chunk_budget_record(counts: &mut HashMap<(i32, i32), u8>, plan: &BankDecalPla
 
 /// Plan Mobile-safe damp-bank `Decal` boxes for a prepared water surface.
 ///
-/// A flat valley `WaterTable` emits one seamless shoreline collar decal (1 per
-/// terrain chunk surface). A sloped `Ribbon` emits a compact chain of oriented
-/// decals along the centerline, strictly capped below Godot Mobile's 8-per-surface
-/// decal limit.
+/// Flat valley `WaterTable` water skips bank decals (shader-only surface). A sloped
+/// `Ribbon` emits a compact chain of oriented decals along the centerline,
+/// strictly capped below Godot Mobile's 8-per-surface decal limit.
 fn plan_bank_decals(kind: &PreparedWaterKind) -> Vec<BankDecalPlan> {
     match kind {
-        PreparedWaterKind::WaterTable {
-            water_y, bounds_xz, ..
-        } => {
-            let [min_x, max_x, min_z, max_z] = *bounds_xz;
-            if !(min_x.is_finite()
-                && max_x.is_finite()
-                && min_z.is_finite()
-                && max_z.is_finite()
-                && max_x > min_x
-                && max_z > min_z)
-            {
-                return Vec::new();
-            }
-            vec![BankDecalPlan {
-                center: [
-                    0.5 * (min_x + max_x),
-                    *water_y + BANK_DECAL_CENTER_Y_OFFSET_M,
-                    0.5 * (min_z + max_z),
-                ],
-                size: [max_x - min_x, BANK_DECAL_HEIGHT_M, max_z - min_z],
-                pitch: 0.0,
-                yaw: 0.0,
-                is_water_table: true,
-            }]
-        }
+        PreparedWaterKind::WaterTable { .. } => Vec::new(),
         PreparedWaterKind::Ribbon {
             width_m,
             centerline,
@@ -907,9 +882,7 @@ mod tests {
             flow_dir: [1.0, 0.0],
         };
         let table_plans = plan_bank_decals(&table);
-        assert_eq!(table_plans.len(), 1);
-        assert!(table_plans[0].is_water_table);
-        assert!((table_plans[0].center[1] - (-2.4 + BANK_DECAL_CENTER_Y_OFFSET_M)).abs() < 1.0e-5);
+        assert!(table_plans.is_empty());
 
         // Dense meandering creek inside a single 128 m chunk must stay strictly <= 8/surface.
         let mut meander = Vec::new();

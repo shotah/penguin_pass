@@ -102,6 +102,18 @@ pub struct GroundPlan {
 /// Build the corridor grids and the one far mesh for `field`.
 #[must_use]
 pub fn plan(field: &Field) -> GroundPlan {
+    if field.trough().is_some() {
+        // Trough terrain is one resident mesh; nothing streams from this plan.
+        return GroundPlan {
+            chunks: Vec::new(),
+            far: PlannedFar {
+                vertices: Vec::new(),
+                triangles: Vec::new(),
+                skirts: Vec::new(),
+            },
+            borders: Vec::new(),
+        };
+    }
     let occupied: HashSet<(i32, i32)> = field.corridor().iter().copied().collect();
     let mut chunks = Vec::with_capacity(occupied.len());
     for &(cx, cz) in field.corridor() {

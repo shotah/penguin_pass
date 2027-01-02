@@ -277,12 +277,30 @@ impl Hud {
         self.minimap_orient_dirty = true;
     }
 
-    /// Refresh every readout from one telemetry snapshot.
-    ///
-    /// This keeps the console current even when [`Self::present`] is not
-    /// called. Power here is always a number: a missing trainer sample is
-    /// `Some` only on the session readout.
-    pub fn apply_telemetry(&mut self, telemetry: &Telemetry) {
+    /// Telemetry fields and elevation strip marker without recomputing the console.
+    pub fn apply_telemetry_deferred(&mut self, telemetry: &Telemetry) {
+        self.set_telemetry_fields(telemetry);
+        if let Some(strip) = self.strip.as_mut() {
+            strip
+                .bind_mut()
+                .set_marker(telemetry.lap_distance_m, telemetry.grade_pct);
+        }
+    }
+
+    /// Frame path: telemetry, status, and one console refresh via [`Self::present`].
+    pub fn present_telemetry(
+        &mut self,
+        telemetry: &Telemetry,
+        status: &str,
+        session: &Session,
+        dt: f64,
+    ) {
+        self.apply_telemetry_deferred(telemetry);
+        self.set_status(status);
+        self.present(session, dt);
+    }
+
+    fn set_telemetry_fields(&mut self, telemetry: &Telemetry) {
         self.applied = Some(*telemetry);
         self.marker_m = telemetry.lap_distance_m;
         self.last.power_w = Some(telemetry.power_w);
@@ -298,17 +316,11 @@ impl Hud {
         self.last.distance_left_m = (self.length_m - telemetry.lap_distance_m).max(0.0);
         self.last.is_loop = self.is_loop;
         self.note_hint(Some(telemetry.power_w), telemetry.elapsed_s);
-        self.recompute();
-        if let Some(strip) = self.strip.as_mut() {
-            strip
-                .bind_mut()
-                .set_marker(telemetry.lap_distance_m, telemetry.grade_pct);
-        }
     }
 
     /// Pull zone, connection, and the road ahead from the session.
     ///
-    /// Call this every frame after [`Self::apply_telemetry`]. A `None` sensor
+    /// Call this every frame after [`Self::apply_telemetry_deferred`]. A `None` sensor
     /// on the telemetry just applied stays a dash, so a forged missing
     /// cadence is not overwritten by a live sample. `dt` advances the
     /// reconnecting spinner.
@@ -351,7 +363,7 @@ impl Hud {
         self.last.heart_profile = session.effective_heart_profile();
         self.last.distance_left_m = session.distance_left_m();
         self.last.is_loop = self.is_loop;
-        self.last.w_prime_fraction = session.coach_snapshot().w_prime_fraction;
+        self.last.w_prime_fraction = session.w_prime_fraction();
         self.last.braking = session.is_braking();
         self.marker_m = telemetry.lap_distance_m;
         if (self.marker_m - self.ahead_at).abs() >= 2.5 {
@@ -363,7 +375,9 @@ impl Hud {
             self.ahead_at = self.marker_m;
             self.ahead_dirty = true;
         }
-        self.spin = (self.spin + dt as f32 * TAU) % TAU;
+        if self.chip.kind.spins() {
+            self.spin = (self.spin + dt as f32 * TAU) % TAU;
+        }
         self.note_hint(readout.power_w, telemetry.elapsed_s);
         self.recompute();
     }

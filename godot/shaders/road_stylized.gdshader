@@ -1,7 +1,10 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, depth_prepass_alpha;
 
+#include "res://shaders/road_haze.gdshaderinc"
+
 varying vec3 world_pos;
+varying float cam_y;
 
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -30,6 +33,7 @@ vec3 srgb_to_linear(vec3 c) {
 
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    cam_y = INV_VIEW_MATRIX[3].y;
 }
 
 uniform sampler2D surface_tex : source_color, repeat_enable, filter_linear_mipmap;
@@ -53,7 +57,10 @@ void fragment() {
     vec2 across = vec2((u - 0.5) * 7.2, along);
     vec2 surf_uv = across / surface_tile;
     vec3 photo_surf = texture(surface_tex, surf_uv).rgb;
-    vec3 photo_norm = texture(surface_normal, surf_uv).rgb;
+    vec3 photo_norm = vec3(0.5, 0.5, 1.0);
+    if (road_style != 0 || temple_weather <= 0.5) {
+        photo_norm = texture(surface_normal, surf_uv).rgb;
+    }
 
     float side = step(0.5, u);
     float full_shoulder = smoothstep(0.38, 0.43, from_center);
@@ -72,7 +79,10 @@ void fragment() {
         float mid_detail = 1.0 - smoothstep(26.0, 140.0, dist);
         float verge_macro = fbm2(world_pos.xz * 0.16 + vec2(17.1, 29.4));
         float verge_grit = fbm2(world_pos.xz * 0.88 + vec2(3.7, 11.2));
-        float verge_fine = vnoise(world_pos.xz * 2.4 + vec2(9.3, 21.7));
+        float verge_fine = 0.5;
+        if (near_detail > 0.005) {
+            verge_fine = vnoise(world_pos.xz * 2.4 + vec2(9.3, 21.7));
+        }
 
         float town_shoulder = smoothstep(0.336, 0.350, from_center);
         shoulder = town_shoulder;
@@ -188,7 +198,10 @@ void fragment() {
         float d_round = (dx_m < r_corner && dy_m < r_corner)
             ? (r_corner - length(vec2(r_corner - dx_m, r_corner - dy_m)))
             : min(dx_m, dy_m);
-        float edge_chip = (vnoise(across * 6.4 + stone_id * 5.7) - 0.5) * 0.016 * near_detail;
+        float edge_chip = 0.0;
+        if (near_detail > 0.005) {
+            edge_chip = (vnoise(across * 6.4 + stone_id * 5.7) - 0.5) * 0.016 * near_detail;
+        }
         float d_stone = d_round + edge_chip;
 
         // Central twin riding tracks vs. damp eroded outer third
@@ -210,20 +223,25 @@ void fragment() {
         float seam_aa = mix(0.011, 0.044, 1.0 - mid_detail);
         float mortar = 1.0 - smoothstep(seam_hw, seam_hw + seam_aa, d_stone);
         float mortar_vis = mortar * mix(0.45, 1.0, mid_detail);
-        float bevel_shadow = (1.0 - smoothstep(seam_hw, seam_hw + 0.068, d_stone)) * (1.0 - mortar * 0.5);
-        float bevel_lip = smoothstep(seam_hw + 0.020, seam_hw + 0.062, d_stone)
-            * (1.0 - smoothstep(seam_hw + 0.068, seam_hw + 0.145, d_stone));
+        float bevel_shadow = 0.0;
+        float bevel_lip = 0.0;
+        float crack = 0.0;
+        if (mid_detail > 0.005) {
+            bevel_shadow = (1.0 - smoothstep(seam_hw, seam_hw + 0.068, d_stone)) * (1.0 - mortar * 0.5);
+            bevel_lip = smoothstep(seam_hw + 0.020, seam_hw + 0.062, d_stone)
+                * (1.0 - smoothstep(seam_hw + 0.068, seam_hw + 0.145, d_stone));
 
-        // Occasional diagonal split crack on ~26% of stones (soft weathered fissure)
-        float crack_sel = step(0.74, stone_h4);
-        float crack_ang = mix(0.55, 1.25, stone_h2) * (stone_h1 > 0.5 ? 1.0 : -1.0);
-        float crack_off = (stone_h3 - 0.5) * 0.24;
-        float crack_warp = (fbm2(across * 4.2 + stone_id * 3.7) - 0.5) * 0.16;
-        float crack_line = abs((col_f - 0.5) + (row_f - 0.5) * crack_ang + crack_off + crack_warp);
-        float crack = crack_sel
-            * (1.0 - smoothstep(0.007, 0.026, crack_line))
-            * (1.0 - mortar)
-            * mid_detail;
+            // Occasional diagonal split crack on ~26% of stones (soft weathered fissure)
+            float crack_sel = step(0.74, stone_h4);
+            float crack_ang = mix(0.55, 1.25, stone_h2) * (stone_h1 > 0.5 ? 1.0 : -1.0);
+            float crack_off = (stone_h3 - 0.5) * 0.24;
+            float crack_warp = (fbm2(across * 4.2 + stone_id * 3.7) - 0.5) * 0.16;
+            float crack_line = abs((col_f - 0.5) + (row_f - 0.5) * crack_ang + crack_off + crack_warp);
+            crack = crack_sel
+                * (1.0 - smoothstep(0.007, 0.026, crack_line))
+                * (1.0 - mortar)
+                * mid_detail;
+        }
 
         // 2. Cohesive weathered cool-warm Maya limestone (~#68685E..#8E8878 sRGB)
         // Harmonizes directly with pp_jungle_ruin_temple & pp_jungle_ruin_wall karst stone
@@ -249,7 +267,10 @@ void fragment() {
         float surf_luma = dot(photo_surf, vec3(0.2126, 0.7152, 0.0722));
         float tex_grain = mix(1.0, mix(0.91, 1.09, clamp(surf_luma * 1.45, 0.0, 1.0)), textured * 0.60);
         float stone_pit = fbm2(across * 3.1 + vec2(stone_h1 * 13.7, stone_h2 * 19.3));
-        float fine_grain = vnoise(across * 8.2 + vec2(5.1, 11.4));
+        float fine_grain = 0.5;
+        if (near_detail > 0.005) {
+            fine_grain = vnoise(across * 8.2 + vec2(5.1, 11.4));
+        }
         stone_col *= tex_grain * mix(0.93, 1.06, stone_pit);
         stone_col *= 1.0 + (fine_grain - 0.5) * 0.07 * near_detail;
 
@@ -409,17 +430,26 @@ void fragment() {
         ALBEDO = surface_col;
 
         // 6. Chiseled flagstone bevel normal + subtle stone tilt, matte dry-stone response
-        float bx_lo = 1.0 - smoothstep(seam_hw, seam_hw + 0.062, dx_lo_m);
-        float bx_hi = 1.0 - smoothstep(seam_hw, seam_hw + 0.062, dx_hi_m);
-        float bx = bx_hi - bx_lo;
-        float by_lo = 1.0 - smoothstep(seam_hw, seam_hw + 0.062, row_f * row_h_m);
-        float by_hi = 1.0 - smoothstep(seam_hw, seam_hw + 0.062, (1.0 - row_f) * row_h_m);
-        float by = by_hi - by_lo;
-        float bevel_mask = (1.0 - mortar) * (1.0 - moss_cov * 0.65) * carriage_w * mid_detail;
-        vec2 stone_tilt = (vec2(stone_h1, stone_h2) - 0.5) * (0.15 + 0.06 * near_detail) * bevel_mask;
-        vec2 proc_n = vec2(bx, by) * (0.28 + 0.16 * near_detail) * bevel_mask + stone_tilt;
-        proc_n.x += kerb * (side * 2.0 - 1.0) * 0.20 * mid_detail;
-        vec2 tex_n = (photo_norm.xy * 2.0 - 1.0) * 0.22 * has_normal * carriage_w * near_detail;
+        vec2 proc_n = vec2(0.0);
+        if (mid_detail > 0.005) {
+            float bx_lo = 1.0 - smoothstep(seam_hw, seam_hw + 0.062, dx_lo_m);
+            float bx_hi = 1.0 - smoothstep(seam_hw, seam_hw + 0.062, dx_hi_m);
+            float bx = bx_hi - bx_lo;
+            float by_lo = 1.0 - smoothstep(seam_hw, seam_hw + 0.062, row_f * row_h_m);
+            float by_hi = 1.0 - smoothstep(seam_hw, seam_hw + 0.062, (1.0 - row_f) * row_h_m);
+            float by = by_hi - by_lo;
+            float bevel_mask = (1.0 - mortar) * (1.0 - moss_cov * 0.65) * carriage_w * mid_detail;
+            vec2 stone_tilt = (vec2(stone_h1, stone_h2) - 0.5) * (0.15 + 0.06 * near_detail) * bevel_mask;
+            proc_n = vec2(bx, by) * (0.28 + 0.16 * near_detail) * bevel_mask + stone_tilt;
+            proc_n.x += kerb * (side * 2.0 - 1.0) * 0.20 * mid_detail;
+        }
+        vec2 surf_dx = dFdx(surf_uv);
+        vec2 surf_dy = dFdy(surf_uv);
+        vec2 tex_n = vec2(0.0);
+        if (near_detail > 0.005) {
+            photo_norm = textureGrad(surface_normal, surf_uv, surf_dx, surf_dy).rgb;
+            tex_n = (photo_norm.xy * 2.0 - 1.0) * 0.22 * has_normal * carriage_w * near_detail;
+        }
         vec3 temple_norm = normalize(vec3(proc_n + tex_n, 1.0));
         NORMAL_MAP = temple_norm * 0.5 + 0.5;
         NORMAL_MAP_DEPTH = mix(0.52, 0.72, near_detail);
@@ -449,7 +479,10 @@ void fragment() {
         float mid_detail = 1.0 - smoothstep(28.0, 145.0, dist);
         float verge_macro = fbm2(world_pos.xz * 0.16 + vec2(17.1, 29.4));
         float verge_grit = fbm2(world_pos.xz * 0.88 + vec2(3.7, 11.2));
-        float verge_fine = vnoise(world_pos.xz * 2.4 + vec2(9.3, 21.7));
+        float verge_fine = 0.5;
+        if (near_detail > 0.005) {
+            verge_fine = vnoise(world_pos.xz * 2.4 + vec2(9.3, 21.7));
+        }
 
         float town_shoulder = smoothstep(0.339, 0.347, from_center);
         shoulder = town_shoulder;
@@ -467,16 +500,21 @@ void fragment() {
         float wheel_wear = clamp(track_in + track_out, 0.0, 1.0) * (1.0 - town_shoulder);
         carriage *= mix(1.0, 1.05, wheel_wear * 0.50);
 
+        float paved_street = 1.0 - COLOR.r;
+
         float gutter_band = smoothstep(0.265, 0.314, from_center) * (1.0 - town_shoulder);
-        float gutter_dust = gutter_band * mix(0.14, 0.38, verge_grit);
+        float gutter_dust = gutter_band * mix(0.14, 0.38, verge_grit) * (1.0 - paved_street);
         carriage = mix(carriage, verge_color * 0.88, gutter_dust * 0.45);
 
-        float kerb_seam = exp(-pow((from_center - 0.314) / 0.007, 2.0)) * 0.18;
+        float kerb_seam = exp(-pow((from_center - 0.314) / 0.007, 2.0)) * 0.18 * (1.0 - paved_street);
         carriage *= 1.0 - kerb_seam;
+
+        float paved_edge = smoothstep(0.285, 0.340, from_center) * paved_street;
+        carriage *= 1.0 - paved_edge * 0.08;
 
         float kerb_in = smoothstep(0.310, 0.317, from_center);
         float kerb_out = 1.0 - smoothstep(0.339, 0.346, from_center);
-        float kerb = kerb_in * kerb_out;
+        float kerb = kerb_in * kerb_out * (1.0 - paved_street);
         float block_pos = along / 1.35 + side * 0.37;
         float block_id = floor(block_pos);
         float block_f = fract(block_pos);
@@ -503,7 +541,8 @@ void fragment() {
         float toe_dust = smoothstep(0.332, 0.345, from_center) * (0.28 + 0.22 * verge_grit);
         kerb_col = mix(kerb_col, earth_col, toe_dust);
 
-        float carriage_w = 1.0 - smoothstep(0.324, 0.332, from_center);
+        float paved_carriage_w = 1.0 - smoothstep(0.344, 0.360, from_center);
+        float carriage_w = mix(1.0 - smoothstep(0.324, 0.332, from_center), paved_carriage_w, paved_street);
         vec3 surface_col = mix(verge_col, carriage, carriage_w);
         surface_col = mix(surface_col, kerb_col, kerb);
 
@@ -512,7 +551,7 @@ void fragment() {
         ALBEDO = surface_col;
 
         float norm_depth = (road_style == 0 ? 0.55 : 0.48) * mix(0.45, 1.0, mid_detail);
-        float norm_gate = has_normal * (1.0 - kerb_in);
+        float norm_gate = has_normal * mix(1.0 - kerb_in, paved_carriage_w, paved_street);
         NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), photo_norm, norm_gate);
         NORMAL_MAP_DEPTH = norm_depth * norm_gate;
 
@@ -531,7 +570,10 @@ void fragment() {
         float mid_detail = 1.0 - smoothstep(32.0, 175.0, dist);
         float verge_macro = fbm2(world_pos.xz * 0.14 + vec2(17.1, 29.4));
         float verge_grit = fbm2(world_pos.xz * 0.82 + vec2(3.7, 11.2));
-        float verge_fine = vnoise(world_pos.xz * 2.4 + vec2(9.3, 21.7));
+        float verge_fine = 0.5;
+        if (near_detail > 0.005) {
+            verge_fine = vnoise(world_pos.xz * 2.4 + vec2(9.3, 21.7));
+        }
 
         // Wider organic salt-edge dissolve so the track melts into the dry lake bed.
         float salt_edge_n = (verge_macro - 0.5) * 0.068 - (verge_grit - 0.5) * 0.024;
@@ -635,19 +677,26 @@ void fragment() {
 
         // Wet weather turns salt flats into a damp mirror-sheen brine pan.
         float wet = clamp(wetness, 0.0, 1.0);
-        float brine_pool = smoothstep(0.42, 0.74, fbm2(world_pos.xz * 0.18 + vec2(3.1, 17.8)) + all_tracks * 0.36)
-            * smoothstep(0.14, 0.82, wet) * track_gate;
+        float brine_pool = 0.0;
+        if (wetness > 0.001) {
+            brine_pool = smoothstep(0.42, 0.74, fbm2(world_pos.xz * 0.18 + vec2(3.1, 17.8)) + all_tracks * 0.36)
+                * smoothstep(0.14, 0.82, wet) * track_gate;
+        }
         surface_col = mix(surface_col, surface_col * vec3(0.68, 0.69, 0.72), wet * (1.0 - verge));
         ALBEDO = surface_col;
 
         // Crisp normal relief: salt crust fractures + depressed tire rut walls.
         vec3 norm_b = texture(surface_normal, surf_uv_b).rgb;
         vec3 tex_n = normalize(mix(photo_norm * 2.0 - 1.0, norm_b * 2.0 - 1.0, tile_mix * 0.42));
-        float slope_p = (d_pL * rut_pL + d_pR * rut_pR) * 8.5;
-        float slope_s = (d_s1 * exp(-pow(d_s1 / 0.028, 2.0)) * fade1
-            + d_s2 * exp(-pow(d_s2 / 0.028, 2.0)) * fade2
-            + d_s3 * exp(-pow(d_s3 / 0.024, 2.0)) * fade3
-            + d_s4 * exp(-pow(d_s4 / 0.024, 2.0)) * fade4) * 6.5;
+        float slope_p = 0.0;
+        float slope_s = 0.0;
+        if (mid_detail > 0.005) {
+            slope_p = (d_pL * rut_pL + d_pR * rut_pR) * 8.5;
+            slope_s = (d_s1 * exp(-pow(d_s1 / 0.028, 2.0)) * fade1
+                + d_s2 * exp(-pow(d_s2 / 0.028, 2.0)) * fade2
+                + d_s3 * exp(-pow(d_s3 / 0.024, 2.0)) * fade3
+                + d_s4 * exp(-pow(d_s4 / 0.024, 2.0)) * fade4) * 6.5;
+        }
         vec2 combined_n = tex_n.xy * has_normal * (1.0 - brine_pool * 0.72)
             + vec2((slope_p + slope_s * 0.70) * track_gate * mid_detail, 0.0) * 0.36;
         vec3 final_n = normalize(vec3(combined_n, 1.0));
@@ -667,7 +716,10 @@ void fragment() {
         float mid_detail = 1.0 - smoothstep(28.0, 145.0, dist);
         float verge_macro = fbm2(world_pos.xz * 0.16 + vec2(17.1, 29.4));
         float verge_grit = fbm2(world_pos.xz * 0.88 + vec2(3.7, 11.2));
-        float verge_fine = vnoise(world_pos.xz * 2.4 + vec2(9.3, 21.7));
+        float verge_fine = 0.5;
+        if (near_detail > 0.005) {
+            verge_fine = vnoise(world_pos.xz * 2.4 + vec2(9.3, 21.7));
+        }
 
         vec2 surf_uv_b = across / (surface_tile * 2.1) + vec2(0.41, 0.67);
         float tile_mix = smoothstep(0.28, 0.72, fbm2(across * 0.14 + vec2(13.4, 5.9)));
@@ -700,8 +752,11 @@ void fragment() {
         surface_col = mix(surface_col, edge_blend, smoothstep(0.34, 0.43, from_center + turf_warp) * 0.64);
 
         float wet = clamp(wetness, 0.0, 1.0);
-        float mud_pool = smoothstep(0.45, 0.75, fbm2(world_pos.xz * 0.22 + vec2(3.1, 17.8)) + track * 0.32)
-            * smoothstep(0.18, 0.85, wet) * (1.0 - shoulder);
+        float mud_pool = 0.0;
+        if (wetness > 0.001) {
+            mud_pool = smoothstep(0.45, 0.75, fbm2(world_pos.xz * 0.22 + vec2(3.1, 17.8)) + track * 0.32)
+                * smoothstep(0.18, 0.85, wet) * (1.0 - shoulder);
+        }
         surface_col = mix(surface_col, surface_col * vec3(0.58, 0.57, 0.56), wet * (1.0 - verge));
         ALBEDO = surface_col;
 
@@ -722,11 +777,22 @@ void fragment() {
         SPECULAR = mix(0.24, 0.54, mud_pool * 0.60);
     }
 
-    float road_snow_n = vnoise(vec2(along * 0.16, u * 3.5));
-    float edge_snow = smoothstep(0.24, 0.36, from_center + (road_snow_n - 0.5) * 0.10);
-    float road_snow = clamp(snow_cover, 0.0, 1.0)
-        * clamp(shoulder * 0.94 + edge_snow * 0.48, 0.0, 0.92);
-    ALBEDO = mix(ALBEDO, vec3(0.66, 0.73, 0.82), road_snow * (1.0 - verge));
-    ROUGHNESS = mix(ROUGHNESS, 0.95, road_snow * 0.85);
+    if (snow_cover > 0.001) {
+        float road_snow_n = vnoise(vec2(along * 0.16, u * 3.5));
+        float edge_snow = smoothstep(0.24, 0.36, from_center + (road_snow_n - 0.5) * 0.10);
+        float road_snow = clamp(snow_cover, 0.0, 1.0)
+            * clamp(shoulder * 0.94 + edge_snow * 0.48, 0.0, 0.92);
+        ALBEDO = mix(ALBEDO, vec3(0.66, 0.73, 0.82), road_snow * (1.0 - verge));
+        ROUGHNESS = mix(ROUGHNESS, 0.95, road_snow * 0.85);
+    }
+    if (haze_start < 100000.0) {
+        vec3 haze_col = ALBEDO;
+        float haze_rough = ROUGHNESS;
+        float haze_spec = SPECULAR;
+        apply_road_haze(length(VERTEX), world_pos.y, cam_y, haze_col, haze_rough, haze_spec);
+        ALBEDO = haze_col;
+        ROUGHNESS = haze_rough;
+        SPECULAR = haze_spec;
+    }
     ALPHA = 1.0 - verge;
 }

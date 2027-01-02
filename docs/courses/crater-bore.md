@@ -2,6 +2,14 @@
 
 > **Status:** Implemented (`courses/crater_bore/generate.rs`, `godot/routes/crater_bore/route.json`, `godot/themes/volcanic.json`).
 
+> **Directions in this plan are mirrored.** It was written from a map with
+> +Z up. In the 3D world a positive arc turns the rider **right**, so turn
+> directions, clockwise and counter-clockwise, and which side the inside of
+> the loop falls on are reversed here. `left` and `right` values in
+> `route.json` fields such as `side` and `enclosure` are the rider's real
+> sides. Check the shipped route before relying on a side named in this
+> plan. See [coordinates.md](../coordinates.md).
+
 **Crater Bore** (`crater_bore`) rides the `volcanic` theme
 ([`godot/themes/volcanic.json`](../../godot/themes/volcanic.json)),
 whose `cinder_ash` terrain shader paints dark cinder ash, weathered
@@ -24,8 +32,7 @@ start pose, PLAN, elevation knots, zones, pins, galleries, rivers,
 and cliffs from this file. The course geometry itself is fully
 specified. v1 rides the existing `desert` theme and kits.
 
-Until 1 Jan 2027, later mesh work is Grok 4.7 XH. One mesh id and
-one pass per worker.
+Later mesh work is Grok 5.
 
 ## Ride story
 
@@ -161,9 +168,10 @@ plans.
 
 ## Start pose
 
-Coordinates: metres, right-handed, **Y up**, **X east**, **Z north**.
-Heading `0` points toward `+X`. A positive arc angle turns left
-(toward `+Z` when facing `+X`).
+Coordinates: metres, right-handed, **Y up**. This plan calls **+X east** and
+**+Z north**. Heading `0` points toward `+X`. A positive arc angle turns
+toward `+Z`, which is right for the rider and left on this plan's mirrored
+map ([coordinates.md](../coordinates.md)).
 
 | Field | Value |
 | --- | --- |
@@ -226,7 +234,7 @@ roads stay outside the cone.
 
 Copy this sequence into the generator. `line` lengths are metres.
 `arc` angles are degrees in the table and radians in the last column;
-positive is left. Distances are horizontal PLAN metres from the start.
+positive turns toward `+Z`. Distances are horizontal PLAN metres from the start.
 
 | Step | Type | Length (m) / R (m) | Angle (deg) | Angle (rad) | Start (m) |
 | --- | --- | --- | --- | --- | --- |

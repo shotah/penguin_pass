@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 pp-core = { path = "../crates/pp-core" }
 pp-course = { path = "../crates/pp-course" }
+pp-ground = { path = "../crates/pp-ground" }
 serde_json = "1"
 
 [[bin]]

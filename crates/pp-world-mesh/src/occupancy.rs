@@ -22,9 +22,12 @@ use crate::bridges::plan_bridges;
 use crate::gallery::plan_gallery_placements;
 use crate::horizon::plan_horizon_catalog;
 use crate::kit_occupancy::landmark_occupancy_probes;
+#[path = "street_lint.rs"]
+mod street_lint;
 use crate::road::ribbon::smoothed_road_bank_rad;
 use crate::scenery;
 use crate::terrain::{closed_course_field, sample_centerline};
+use street_lint::lint_street_kits;
 
 /// Half-width of the flat paved carriageway, metres (`4.8 m` total).
 const CARRIAGEWAY_HALF_M: f32 = 2.4;
@@ -67,7 +70,14 @@ fn prepare_field(
     let mut field = closed_course_field(course, &raw, theme);
     field.set_branch_roads(course);
     let requests = landmark_requests_for_theme(theme);
-    let placed = place_landmarks(course, theme.seed, &requests, &field);
+    let mut placed = place_landmarks(course, theme.seed, &requests, &field);
+    if let Some(kits) = kit_library() {
+        for site in &mut placed {
+            if let Some(kit) = kits.get(&site.id) {
+                kit.fit_pen_off_road(course, &field, site);
+            }
+        }
+    }
     let pads: Vec<(f32, f32, f32, f32)> = placed.iter().filter_map(|site| site.pad).collect();
     field.set_pads(pads);
     Ok((field, placed))
@@ -141,6 +151,7 @@ fn check_road_models(
 ) -> Vec<LintFinding> {
     let kits = kit_library();
     let mut findings = Vec::new();
+    findings.extend(lint_street_kits(course, field, placed, kits.as_ref()));
     for site in placed {
         if landmark_spans_road(&site.id, kits.as_ref()) {
             continue;

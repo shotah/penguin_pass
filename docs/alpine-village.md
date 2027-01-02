@@ -59,11 +59,12 @@ reviewed, and iterated independently.
 | Slice | Script | Models | Target footprint & height | Budget | Texture prefix |
 | --- | --- | --- | --- | --- | --- |
 | **A — Grand Start Arch** | `tools/models/pp_start_arch.py` | `pp_start_arch` | Spans 6 m road (`>= 7.0 m` clear width, `~5.0 m` vertical clearance, total `~8.6 m` tall), buried piers to `Y = -2.40 m` | 900–1,600 tris | `start_arch_*.png` |
-| **B — Village Houses** | `tools/models/pp_houses.py` | `pp_house_1`, `pp_house_2` | `pp_house_1`: ~`8.0 × 6.8 m`, `~7.6 m` tall classic chalet w/ timber balcony; `pp_house_2`: ~`6.4 × 8.2 m`, `~9.2 m` tall taller twin-gable townhouse/bakery; buried plinths to `Y = -1.20 m` | 700–1,300 tris each | `house_*.png` |
+| **B — Village Houses** | `tools/models/pp_houses.py`, `tools/models/pp_house_3.py` | `pp_house_1`, `pp_house_2`, `pp_house_3` | `pp_house_1`: ~`8.0 × 6.8 m`, `~7.6 m` tall classic chalet w/ timber balcony; `pp_house_2`: ~`6.4 × 8.2 m`, `~9.2 m` tall taller twin-gable townhouse/bakery; `pp_house_3`: stone-plinth lane house (`pp_house_3.py`); buried plinths to `Y = -1.20 m` (house 3 to `Y = -3.4 m`) | 700–1,300 tris each | `house_*.png` |
 | **C — Village Church** | `tools/models/pp_church.py` | `pp_church` | Nave ~`8.5 × 13.5 m`, steep slate roof + tall square bell tower & faceted alpine spire reaching `~21–23 m` tall (valley beacon visible from the switchbacks); buried plinth to `Y = -1.20 m` | 1,200–2,000 tris | `church_*.png` |
 | **D1 — Valley Farmhouse** | `tools/models/pp_farmhouse.py` | `pp_farmhouse` | ~`12.5 × 9.5 m`, `~8.8 m` tall broad stone-and-timber barn/farmhouse w/ hayloft overhang & terracotta roof; buried plinth to `Y = -1.20 m` | 900–1,600 tris | `farmhouse_*.png` |
 | **D2 — Hillside Winery** | `tools/models/pp_winery.py` | `pp_winery` | ~`11.0 × 8.5 m`, `~7.8 m` tall ochre stucco & stone winery w/ vaulted cellar arch, timber pergola & stacked oak barrels; buried plinth to `Y = -1.20 m` | 900–1,600 tris | `winery_*.png` |
 | **E — Village Walls & Square** | `tools/models/pp_village_props.py` | `pp_stone_wall`, `pp_fountain` | `pp_stone_wall`: modular `6.0 m` dry-stone alpine wall (`0.85 m` thick, `1.15 m` above ground + `-1.20 m` buried root) with stone capstones & end piers; `pp_fountain`: `2.6 × 1.6 m` carved granite village water trough & pillar spout (`1.9 m` tall + `-0.80 m` buried footing) | 180–550 tris each | `village_props_*.png` |
+| **F — High-alpine roadside & summit** | `tools/models/pp_log_cabin.py`, `pp_snowman.py`, `pp_gondola_pylon.py`, `pp_alpine_railings.py` | `pp_log_cabin`, `pp_snowman` / `pp_snowman_b`, `pp_gondola_pylon_bare`, `pp_alpine_parapet`, `pp_pass_bollards`, `pp_timber_guardrail` | Forest and summit `alpine_cabin` kits use `pp_log_cabin`; `pass_summit` stages twin snowmen; lift-line kits may use bare `pp_gondola_pylon_bare` towers; zone `parapet` / `pass-bollards` / `timber-rail` furniture spawns the modular alpine railing kit (`pp_alpine_railings.py`, `4.0 m` tiles, flippable `_b` variants) | per script stats in [`assets.md`](assets.md) / `SOURCE.md` | shared alpine material textures |
 
 ## Placement Plan on Flagship Penguin Pass
 
@@ -71,9 +72,13 @@ reviewed, and iterated independently.
   - `pp_start_arch` spans the km 0.0 start/finish line in the village centre.
   - `pp_church` anchors the village square beside the road so its spire acts as
     a spatial reference from the upper switchbacks.
-  - `pp_house_1` and `pp_house_2` line both sides of the village lane with varied
-    rotations and `pp_stone_wall` roadside garden borders (runtime openings in
-    front of each house door), plus `pp_fountain` in the small plaza.
+  - `pp_house_1`, `pp_house_2`, and `pp_house_3` line the village lane (`village`
+    and `alpine_chalet_row` kits) with varied rotations and `pp_stone_wall`
+    roadside garden borders (runtime openings in front of each house door), plus
+    `pp_fountain` in the small plaza. The snowy summit (`pass_summit`) adds twin
+    `pp_snowman` / `pp_snowman_b` mascots beside the obelisk plaza; forest and
+    ridge `alpine_cabin` kits place `pp_log_cabin` beside the gorge climb and
+    upper pass. Gondola ridge kits may use `pp_gondola_pylon_bare` on the line.
   - `pp_farmhouse` and `pp_winery` sit on the sunny valley outskirts & lower
     foothill terraces just before the climb kicks up and along the fast valley
     sprint return.

@@ -1,11 +1,12 @@
 //! Deterministic pasture animals: ground sampling, herd AI, and quadruped poses.
 //!
 //! Landmark-local coordinates use X east, Z north, and Y up. Each animal faces
-//! **-Z** at `yaw_rad == 0`. Meshes use seven rigid parts (`Body`, `Head`, `Tail`,
-//! `LegFL`, `LegFR`, `LegBL`, `LegBR`) with pitch on **+X** as described on
-//! [`AnimalPose`].
+//! **-Z** at `yaw_rad == 0`. [`AnimalPose::bone_turns`] bends the shared
+//! skeleton in [`crate::animal_rig`].
 
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{PI, TAU};
+
+use crate::animal_rig::{AnimalRig, LegPose};
 
 /// Species of four-legged pasture animal and their locomotion tuning.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
@@ -37,9 +38,9 @@ impl AnimalSpecies {
     #[must_use]
     pub const fn walk_speed_mps(self) -> f32 {
         match self {
-            Self::CowHolstein | Self::CowBrown => 0.75,
-            Self::Sheep => 0.95,
-            Self::Pig => 0.85,
+            Self::CowHolstein | Self::CowBrown => 0.7,
+            Self::Sheep => 0.8,
+            Self::Pig => 0.7,
         }
     }
 
@@ -47,19 +48,19 @@ impl AnimalSpecies {
     #[must_use]
     pub const fn turn_rate_rps(self) -> f32 {
         match self {
-            Self::CowHolstein | Self::CowBrown => 1.5,
-            Self::Sheep => 2.0,
+            Self::CowHolstein | Self::CowBrown => 1.0,
+            Self::Sheep => 1.6,
             Self::Pig => 1.4,
         }
     }
 
-    /// Stride length in meters for gait phase.
+    /// Ground covered by one full walk cycle, in meters.
     #[must_use]
     pub const fn stride_length_m(self) -> f32 {
         match self {
-            Self::CowHolstein | Self::CowBrown => 1.15,
-            Self::Sheep => 0.72,
-            Self::Pig => 0.62,
+            Self::CowHolstein | Self::CowBrown => 1.0,
+            Self::Sheep => 0.62,
+            Self::Pig => 0.5,
         }
     }
 
@@ -75,23 +76,84 @@ impl AnimalSpecies {
 
     /// Head pitch while grazing (negative dips the muzzle toward grass).
     #[must_use]
-    pub const fn graze_pitch_rad(self) -> f32 {
-        match self {
-            Self::CowHolstein | Self::CowBrown => -0.78,
-            Self::Sheep => -0.82,
-            Self::Pig => -0.58,
-        }
+    pub fn graze_pitch_rad(self) -> f32 {
+        AnimalRig::of(self).graze_pitch_rad()
     }
 
-    /// Peak leg swing magnitude while walking.
-    #[must_use]
-    pub const fn leg_swing_rad(self) -> f32 {
+    /// Whether two animals keep to the same group.
+    const fn kin(self, other: Self) -> bool {
+        matches!(
+            (self, other),
+            (
+                Self::CowHolstein | Self::CowBrown,
+                Self::CowHolstein | Self::CowBrown
+            ) | (Self::Sheep, Self::Sheep)
+                | (Self::Pig, Self::Pig)
+        )
+    }
+
+    const fn habits(self) -> Habits {
         match self {
-            Self::CowHolstein | Self::CowBrown => 0.34,
-            Self::Sheep => 0.40,
-            Self::Pig => 0.36,
+            Self::CowHolstein | Self::CowBrown => Habits {
+                lift_m: 0.085,
+                bites_hz: 1.3,
+                bite_rad: 0.07,
+                swish_rad: 0.32,
+                wag_rad: 0.0,
+                restless_tail: 0.0,
+                tail_lift_rad: -0.12,
+                breath_hz: 0.4,
+                roam_m: 7.0,
+                herd_pull: 0.5,
+            },
+            Self::Sheep => Habits {
+                lift_m: 0.06,
+                bites_hz: 2.4,
+                bite_rad: 0.06,
+                swish_rad: 0.25,
+                wag_rad: 0.3,
+                restless_tail: 0.0,
+                tail_lift_rad: -0.1,
+                breath_hz: 0.6,
+                roam_m: 6.0,
+                herd_pull: 0.8,
+            },
+            Self::Pig => Habits {
+                lift_m: 0.05,
+                bites_hz: 2.8,
+                bite_rad: 0.09,
+                swish_rad: 0.15,
+                wag_rad: 0.45,
+                restless_tail: 0.6,
+                tail_lift_rad: 0.0,
+                breath_hz: 0.5,
+                roam_m: 4.0,
+                herd_pull: 0.6,
+            },
         }
     }
+}
+
+/// How one kind of animal carries itself.
+struct Habits {
+    /// Hoof clearance mid-step.
+    lift_m: f32,
+    /// Bites or rooting pushes per second.
+    bites_hz: f32,
+    bite_rad: f32,
+    /// Sideways swing of each tail joint in a swish.
+    swish_rad: f32,
+    /// Yaw wag of each tail joint.
+    wag_rad: f32,
+    /// How much the tail wags between swishes.
+    restless_tail: f32,
+    /// Tail pitch while swishing. Negative swings a hanging tail back.
+    tail_lift_rad: f32,
+    breath_hz: f32,
+    /// Longest ordinary walk.
+    roam_m: f32,
+    /// Chance of walking back toward its own kind.
+    herd_pull: f32,
 }
 
 /// Baked local ground heights and walkability on a regular XZ grid.
@@ -327,18 +389,32 @@ pub struct AnimalPose {
     pub slope_pitch_rad: f32,
     /// Body roll from terrain slope around **+Z**.
     pub slope_roll_rad: f32,
-    /// Vertical bob while walking.
+    /// Vertical bob of the body. The legs bend to keep the hooves down.
     pub body_bob_m: f32,
+    /// Forward lean of the body around **+X**.
+    pub body_pitch_rad: f32,
     /// Lateral sway while walking.
     pub body_roll_rad: f32,
+    /// Swell of the flanks with each breath, as a fraction of their size.
+    pub breath: f32,
+    /// How far the neck has reached for the grass, `0..=1`.
+    pub graze: f32,
     /// Head pitch around **+X** (negative grazes down).
     pub head_pitch_rad: f32,
     /// Head yaw left/right around **+Y**.
     pub head_yaw_rad: f32,
-    /// Tail yaw wag around **+Y**.
+    /// Head tilt around **+Z**.
+    pub head_roll_rad: f32,
+    /// Sideways chew of the jaw.
+    pub chew_rad: f32,
+    /// Backward flick of the left and right ear.
+    pub ear_flick_rad: [f32; 2],
+    /// Tail yaw wag around **+Y**, per tail joint.
     pub tail_yaw_rad: f32,
     /// Tail pitch around **+X**.
     pub tail_pitch_rad: f32,
+    /// Sideways swing of each tail joint from root to tip.
+    pub tail_swish_rad: [f32; 3],
     /// Front-left leg pitch.
     pub leg_fl_pitch_rad: f32,
     /// Front-right leg pitch.
@@ -347,7 +423,14 @@ pub struct AnimalPose {
     pub leg_bl_pitch_rad: f32,
     /// Back-right leg pitch.
     pub leg_br_pitch_rad: f32,
+    /// Full bend of each leg: front left, front right, back left, back right.
+    pub legs: [LegPose; 4],
 }
+
+/// Share of a walk cycle each hoof spends on the ground.
+const STANCE: f32 = 0.62;
+/// When each hoof lands in the cycle: back left, front left, back right, front right.
+const FOOTFALL: [f32; 4] = [0.25, 0.75, 0.0, 0.5];
 
 /// Deterministic herd simulation on a baked height patch.
 #[derive(Clone, Debug)]
@@ -371,18 +454,25 @@ struct AnimalState {
     activity_timer_s: f32,
     target_x: f32,
     target_z: f32,
-    walk_phase_rad: f32,
+    /// Ambling to the next mouthful with the head still low.
+    creeping: bool,
+    speed_mps: f32,
+    walk_phase: f32,
     gait_blend: f32,
+    graze: f32,
     head_pitch_rad: f32,
     head_yaw_rad: f32,
-    tail_yaw_rad: f32,
-    tail_pitch_rad: f32,
-    leg_fl_pitch_rad: f32,
-    leg_fr_pitch_rad: f32,
-    leg_bl_pitch_rad: f32,
-    leg_br_pitch_rad: f32,
-    body_bob_m: f32,
-    body_roll_rad: f32,
+    look_yaw_rad: f32,
+    look_pitch_rad: f32,
+    look_timer_s: f32,
+    /// Lifts its head to watch a nearby rider.
+    curious: bool,
+    /// Seconds into the current tail swish; negative while waiting.
+    swish_s: f32,
+    /// Seconds into each ear's flick; negative while waiting.
+    ear_s: [f32; 2],
+    /// How far the left foreleg stands ahead of the right.
+    stance_m: f32,
     look_phase_rad: f32,
 }
 
@@ -399,68 +489,72 @@ impl Herd {
         let mut animals: Vec<AnimalState> = Vec::with_capacity(species_list.len());
         for &species in species_list {
             let margin = species.radius_m() + 0.2;
-            let mut placed = false;
-            for _ in 0..48 {
-                let x = rng.range_f32(bounds.min_x + margin, bounds.max_x - margin);
-                let z = rng.range_f32(bounds.min_z + margin, bounds.max_z - margin);
+            let mate = animals
+                .iter()
+                .rev()
+                .find(|a| a.species.kin(species))
+                .map(|a| (a.x, a.z, a.yaw_rad));
+            for attempt in 0..48 {
+                let mut x = rng.range_f32(bounds.min_x + margin, bounds.max_x - margin);
+                let mut z = rng.range_f32(bounds.min_z + margin, bounds.max_z - margin);
+                let mut yaw_rad = rng.range_f32(-PI, PI);
+                // Herd mates start near each other and face roughly the same way.
+                if let Some((mx, mz, myaw)) = mate
+                    && attempt < 24
+                {
+                    let near = species.radius_m() * 2.0 + 0.5;
+                    let (ox, oz) = offset(rng.range_f32(-PI, PI), rng.range_f32(near, near * 2.2));
+                    (x, z) = (mx + ox, mz + oz);
+                    yaw_rad = wrap_angle(myaw + rng.range_f32(-0.9, 0.9));
+                }
                 if !bounds.contains(x, z, margin) || !patch.is_walkable(x, z) {
                     continue;
                 }
-                let mut clear = true;
-                for other in &animals {
-                    let dx = x - other.x;
-                    let dz = z - other.z;
+                let clear = animals.iter().all(|other| {
                     let need = species.radius_m() + other.species.radius_m() + 0.35;
-                    if dx * dx + dz * dz < need * need {
-                        clear = false;
-                        break;
-                    }
-                }
+                    (x - other.x).hypot(z - other.z) >= need
+                });
                 if !clear {
                     continue;
                 }
-                let activity = pick_activity(&mut rng);
+                let activity = pick_activity(&mut rng, None);
+                let grazing = activity == AnimalActivity::Grazing;
+                let size = AnimalRig::of(species).size_m();
                 let mut state = AnimalState {
                     species,
                     scale: rng.range_f32(0.92, 1.08),
                     activity,
                     x,
                     z,
-                    yaw_rad: rng.range_f32(-PI, PI),
-                    activity_timer_s: rng.range_f32(1.0, 4.0),
+                    yaw_rad,
+                    activity_timer_s: activity_time(&mut rng, activity) * 0.6,
                     target_x: x,
                     target_z: z,
-                    walk_phase_rad: rng.range_f32(0.0, TAU),
-                    gait_blend: if activity == AnimalActivity::Walking {
-                        1.0
-                    } else {
-                        0.0
-                    },
-                    head_pitch_rad: if activity == AnimalActivity::Grazing {
+                    creeping: false,
+                    speed_mps: 0.0,
+                    walk_phase: rng.range_f32(0.0, 1.0),
+                    gait_blend: 0.0,
+                    graze: if grazing { 1.0 } else { 0.0 },
+                    head_pitch_rad: if grazing {
                         species.graze_pitch_rad()
                     } else {
                         0.0
                     },
                     head_yaw_rad: 0.0,
-                    tail_yaw_rad: 0.0,
-                    tail_pitch_rad: 0.0,
-                    leg_fl_pitch_rad: 0.0,
-                    leg_fr_pitch_rad: 0.0,
-                    leg_bl_pitch_rad: 0.0,
-                    leg_br_pitch_rad: 0.0,
-                    body_bob_m: 0.0,
-                    body_roll_rad: 0.0,
+                    look_yaw_rad: 0.0,
+                    look_pitch_rad: 0.0,
+                    look_timer_s: rng.range_f32(0.0, 3.0),
+                    curious: rng.range_f32(0.0, 1.0) < 0.3,
+                    swish_s: -rng.range_f32(0.5, 6.0),
+                    ear_s: [-rng.range_f32(0.5, 5.0), -rng.range_f32(0.5, 5.0)],
+                    stance_m: rng.range_f32(-0.14, 0.14) * size,
                     look_phase_rad: rng.range_f32(0.0, TAU),
                 };
-                if state.activity == AnimalActivity::Walking {
-                    pick_walk_target(&mut state, &mut rng, &bounds, &patch);
+                if activity == AnimalActivity::Walking {
+                    pick_walk_target(&mut state, mate, &mut rng, &bounds, &patch);
                 }
                 animals.push(state);
-                placed = true;
                 break;
-            }
-            if !placed {
-                // Gracefully skip when the pen is fully blocked.
             }
         }
         let mut herd = Self {
@@ -487,34 +581,40 @@ impl Herd {
             return;
         }
         self.time_s += dt_s;
-        let n = self.animals.len();
-        for i in 0..n {
+        for i in 0..self.animals.len() {
             self.animals[i].activity_timer_s -= dt_s;
             if self.animals[i].activity_timer_s <= 0.0 {
+                let mate = self.mate_of(i);
                 transition_activity(
                     &mut self.animals[i],
+                    mate,
                     &mut self.rng,
                     &self.bounds,
                     &self.patch,
                 );
             }
-            match self.animals[i].activity {
-                AnimalActivity::Grazing => tick_grazing(&mut self.animals[i], self.time_s, dt_s),
-                AnimalActivity::Idle => {
-                    tick_idle(&mut self.animals[i], self.time_s, dt_s, rider_local_xz);
-                }
-                AnimalActivity::Walking => {
-                    tick_walking(
-                        &mut self.animals[i],
-                        dt_s,
-                        &self.bounds,
-                        &self.patch,
-                        &mut self.rng,
-                    );
+            let blocked = self.blocked_ahead(i);
+            let a = &mut self.animals[i];
+            let rider = rider_local_xz.map(|(rx, rz)| {
+                let (dx, dz) = (rx - a.x, rz - a.z);
+                // Forward is (-sin(yaw), -cos(yaw)); positive head_yaw turns left (-X).
+                (dx.hypot(dz), wrap_angle((-dx).atan2(-dz) - a.yaw_rad))
+            });
+            let mut moved = 0.0;
+            if a.activity == AnimalActivity::Walking {
+                if blocked {
+                    settle(a, AnimalActivity::Grazing, &mut self.rng);
+                } else {
+                    moved = tick_walking(a, dt_s, &self.bounds, &self.patch, &mut self.rng);
                 }
             }
+            if a.activity != AnimalActivity::Walking {
+                a.speed_mps = 0.0;
+                tick_standing(a, dt_s, rider, &mut self.rng);
+            }
+            tick_body(a, dt_s, moved, &mut self.rng);
         }
-        apply_separation(&mut self.animals, &self.bounds, &self.patch);
+        apply_separation(&mut self.animals, dt_s, &self.bounds, &self.patch);
         self.compute_poses();
     }
 
@@ -536,201 +636,397 @@ impl Herd {
         self.animals.is_empty()
     }
 
+    /// Centre and heading of the others of this animal's kind.
+    fn mate_of(&self, i: usize) -> Option<(f32, f32, f32)> {
+        let me = &self.animals[i];
+        let (mut x, mut z, mut n) = (0.0, 0.0, 0.0);
+        for (j, o) in self.animals.iter().enumerate() {
+            if j != i && o.species.kin(me.species) {
+                x += o.x;
+                z += o.z;
+                n += 1.0;
+            }
+        }
+        (n > 0.0).then(|| (x / n, z / n, me.yaw_rad))
+    }
+
+    /// True when another animal stands just ahead of a walker.
+    fn blocked_ahead(&self, i: usize) -> bool {
+        let me = &self.animals[i];
+        if me.activity != AnimalActivity::Walking {
+            return false;
+        }
+        let (fx, fz) = offset(me.yaw_rad, 1.0);
+        self.animals.iter().enumerate().any(|(j, o)| {
+            let (dx, dz) = (o.x - me.x, o.z - me.z);
+            let dist = dx.hypot(dz);
+            let need = me.species.radius_m() + o.species.radius_m() + 0.5;
+            j != i && dist < need && (dx * fx + dz * fz) > 0.6 * dist
+        })
+    }
+
     fn compute_poses(&mut self) {
         self.poses.clear();
         for a in &self.animals {
             let y = self.patch.height(a.x, a.z);
             let (slope_pitch_rad, slope_roll_rad) =
                 self.patch.slope_for_heading(a.x, a.z, a.yaw_rad, 0.75);
-            self.poses.push(AnimalPose {
-                species: a.species,
-                scale: a.scale,
-                activity: a.activity,
-                x: a.x,
-                y,
-                z: a.z,
-                yaw_rad: a.yaw_rad,
-                slope_pitch_rad,
-                slope_roll_rad,
-                body_bob_m: a.body_bob_m,
-                body_roll_rad: a.body_roll_rad,
-                head_pitch_rad: a.head_pitch_rad,
-                head_yaw_rad: a.head_yaw_rad,
-                tail_yaw_rad: a.tail_yaw_rad,
-                tail_pitch_rad: a.tail_pitch_rad,
-                leg_fl_pitch_rad: a.leg_fl_pitch_rad,
-                leg_fr_pitch_rad: a.leg_fr_pitch_rad,
-                leg_bl_pitch_rad: a.leg_bl_pitch_rad,
-                leg_br_pitch_rad: a.leg_br_pitch_rad,
-            });
+            self.poses
+                .push(pose_of(a, self.time_s, y, slope_pitch_rad, slope_roll_rad));
         }
     }
 }
 
-fn pick_activity(rng: &mut Rng) -> AnimalActivity {
-    match rng.index(3) {
-        0 => AnimalActivity::Grazing,
-        1 => AnimalActivity::Idle,
-        _ => AnimalActivity::Walking,
+fn pose_of(
+    a: &AnimalState,
+    time_s: f32,
+    y: f32,
+    slope_pitch_rad: f32,
+    slope_roll_rad: f32,
+) -> AnimalPose {
+    let rig = AnimalRig::of(a.species);
+    let habits = a.species.habits();
+    let size = rig.size_m();
+    let t = time_s + a.look_phase_rad * 10.0;
+    let graze = ease(a.graze);
+    let gait = ease(a.gait_blend);
+    let cycle = a.walk_phase * TAU;
+
+    let (dip, drop) = rig.graze_dip(graze);
+    let body_pitch_rad = dip + 0.008 * gait * (2.0 * cycle).sin();
+    let body_bob_m = -drop - gait * size * (0.025 + 0.008 * (2.0 * cycle).cos());
+    let body_roll_rad = 0.018 * gait * cycle.sin();
+
+    let stride = a.species.stride_length_m() * gait;
+    let mut legs = [LegPose::default(); 4];
+    for (i, leg) in legs.iter_mut().enumerate() {
+        let [fwd, up, fold] = footfall((a.walk_phase - FOOTFALL[i]).rem_euclid(1.0));
+        // Grazing animals set one foreleg forward.
+        let lead = 0.12 * size * graze;
+        let rest = match i {
+            0 => a.stance_m * 0.6 + lead,
+            1 => -a.stance_m * 0.4,
+            2 => -a.stance_m * 0.6,
+            _ => a.stance_m * 0.4,
+        };
+        let fold = fold * if i < 2 { 0.6 } else { 0.4 };
+        let step = [
+            rest * (1.0 - gait) + fwd * stride * STANCE,
+            up * habits.lift_m * gait,
+            fold * gait,
+        ];
+        *leg = rig.leg(i, step, body_pitch_rad, body_bob_m);
     }
+
+    // A bite is a quick tug followed by a slower settle.
+    let bite_u = (t * habits.bites_hz).fract();
+    let bite = (bite_u * PI).sin().powi(3) * (0.6 + 0.4 * (t * 0.7).sin());
+    let feeding = graze * (1.0 - gait * 0.7);
+    let nod = 0.05 * gait * (1.0 - graze) * (2.0 * cycle + 0.8).sin();
+    let head_pitch_rad =
+        a.head_pitch_rad + habits.bite_rad * bite * feeding + nod - 0.08 * gait * (1.0 - graze);
+    let chewing = if a.activity == AnimalActivity::Walking {
+        0.0
+    } else {
+        1.0
+    };
+    let chew_rad = 0.07 * chewing * (t * TAU * 1.4).sin();
+
+    let swish_env = burst(a.swish_s, 1.8);
+    let mut tail_swish_rad = [0.0; 3];
+    for (i, s) in tail_swish_rad.iter_mut().enumerate() {
+        let lag = i as f32 * 0.9;
+        let idle = 0.03 * (t * 1.1 - lag).sin() + 0.06 * gait * (cycle - lag).sin();
+        *s = idle + habits.swish_rad * swish_env * (a.swish_s * 7.0 - lag).sin();
+    }
+    let wag = swish_env.max(habits.restless_tail * (0.5 + 0.5 * gait));
+    let tail_yaw_rad = habits.wag_rad * wag * (t * 11.0).sin();
+    let ear_flick_rad = a
+        .ear_s
+        .map(|s| 0.6 * burst(s, 0.45) * (0.7 + 0.3 * (s * 30.0).sin()));
+
+    AnimalPose {
+        species: a.species,
+        scale: a.scale,
+        activity: a.activity,
+        x: a.x,
+        y,
+        z: a.z,
+        yaw_rad: a.yaw_rad,
+        slope_pitch_rad,
+        slope_roll_rad,
+        body_bob_m,
+        body_pitch_rad,
+        body_roll_rad,
+        breath: 0.018 * (t * TAU * habits.breath_hz).sin(),
+        graze,
+        head_pitch_rad,
+        head_yaw_rad: a.head_yaw_rad,
+        head_roll_rad: 0.12 * a.head_yaw_rad + 0.05 * feeding * (t * 0.9).sin(),
+        chew_rad,
+        ear_flick_rad,
+        tail_yaw_rad,
+        tail_pitch_rad: habits.tail_lift_rad * swish_env.max(gait * 0.5),
+        tail_swish_rad,
+        leg_fl_pitch_rad: legs[0].hip_rad,
+        leg_fr_pitch_rad: legs[1].hip_rad,
+        leg_bl_pitch_rad: legs[2].hip_rad,
+        leg_br_pitch_rad: legs[3].hip_rad,
+        legs,
+    }
+}
+
+/// Hoof travel in `-0.5..=0.5`, lift, and fold through one cycle from touchdown.
+fn footfall(u: f32) -> [f32; 3] {
+    if u < STANCE {
+        [0.5 - u / STANCE, 0.0, 0.0]
+    } else {
+        let s = (u - STANCE) / (1.0 - STANCE);
+        let arc = (s * PI).sin();
+        [-0.5 + ease(s), arc, (s.sqrt() * PI).sin()]
+    }
+}
+
+fn ease(u: f32) -> f32 {
+    let u = u.clamp(0.0, 1.0);
+    u * u * (3.0 - 2.0 * u)
+}
+
+/// Rises quickly and fades out over `len_s`.
+fn burst(s: f32, len_s: f32) -> f32 {
+    if s <= 0.0 || s >= len_s {
+        return 0.0;
+    }
+    let u = s / len_s;
+    ease(u * 5.0) * ease((1.0 - u) * 2.0)
+}
+
+/// Ground offset `dist_m` along heading `yaw_rad`.
+fn offset(yaw_rad: f32, dist_m: f32) -> (f32, f32) {
+    (-yaw_rad.sin() * dist_m, -yaw_rad.cos() * dist_m)
+}
+
+fn approach(v: f32, target: f32, step: f32) -> f32 {
+    v + (target - v).clamp(-step, step)
+}
+
+fn pick_activity(rng: &mut Rng, after: Option<AnimalActivity>) -> AnimalActivity {
+    let (graze, idle) = match after {
+        None => (0.7, 0.15),
+        Some(AnimalActivity::Grazing) => (0.25, 0.3),
+        Some(AnimalActivity::Idle) => (0.55, 0.1),
+        Some(AnimalActivity::Walking) => (0.8, 0.2),
+    };
+    let r = rng.range_f32(0.0, 1.0);
+    if r < graze {
+        AnimalActivity::Grazing
+    } else if r < graze + idle {
+        AnimalActivity::Idle
+    } else {
+        AnimalActivity::Walking
+    }
+}
+
+fn activity_time(rng: &mut Rng, activity: AnimalActivity) -> f32 {
+    match activity {
+        AnimalActivity::Grazing => rng.range_f32(8.0, 20.0),
+        AnimalActivity::Idle => rng.range_f32(4.0, 9.0),
+        AnimalActivity::Walking => rng.range_f32(8.0, 14.0),
+    }
+}
+
+fn settle(a: &mut AnimalState, activity: AnimalActivity, rng: &mut Rng) {
+    a.activity = activity;
+    a.activity_timer_s = activity_time(rng, activity);
+    a.creeping = false;
+    a.speed_mps = 0.0;
+    a.look_timer_s = 0.0;
 }
 
 fn transition_activity(
     a: &mut AnimalState,
+    mate: Option<(f32, f32, f32)>,
     rng: &mut Rng,
     bounds: &PastureBounds,
     patch: &HeightPatch,
 ) {
-    a.activity = pick_activity(rng);
-    a.activity_timer_s = match a.activity {
-        AnimalActivity::Grazing => rng.range_f32(4.0, 10.0),
-        AnimalActivity::Idle => rng.range_f32(2.0, 6.0),
-        AnimalActivity::Walking => rng.range_f32(3.0, 8.0),
-    };
-    if a.activity == AnimalActivity::Walking {
-        pick_walk_target(a, rng, bounds, patch);
-        a.gait_blend = 1.0;
-    } else {
-        a.gait_blend = 0.0;
+    let was_grazing = a.activity == AnimalActivity::Grazing;
+    let next = pick_activity(rng, Some(a.activity));
+    settle(a, next, rng);
+    if next == AnimalActivity::Walking {
+        a.creeping = was_grazing && rng.range_f32(0.0, 1.0) < 0.5;
+        pick_walk_target(a, mate, rng, bounds, patch);
     }
 }
 
 fn pick_walk_target(
     a: &mut AnimalState,
+    mate: Option<(f32, f32, f32)>,
     rng: &mut Rng,
     bounds: &PastureBounds,
     patch: &HeightPatch,
 ) {
     let margin = a.species.radius_m() + 0.25;
-    for _ in 0..32 {
-        let tx = rng.range_f32(bounds.min_x + margin, bounds.max_x - margin);
-        let tz = rng.range_f32(bounds.min_z + margin, bounds.max_z - margin);
-        if bounds.contains(tx, tz, margin) && patch.is_walkable(tx, tz) {
-            let dx = tx - a.x;
-            let dz = tz - a.z;
-            if dx * dx + dz * dz > 1.0 {
-                a.target_x = tx;
-                a.target_z = tz;
-                return;
-            }
+    let habits = a.species.habits();
+    let size = AnimalRig::of(a.species).size_m();
+    let mut heading = a.yaw_rad;
+    if let Some((mx, mz, _)) = mate
+        && !a.creeping
+        && (mx - a.x).hypot(mz - a.z) > a.species.radius_m() * 5.0
+        && rng.range_f32(0.0, 1.0) < habits.herd_pull
+    {
+        heading = (-(mx - a.x)).atan2(-(mz - a.z));
+    }
+    for attempt in 0..32 {
+        let (tx, tz) = if attempt < 16 {
+            // Prefer somewhere ahead, widening the search as tries fail.
+            let spread = 0.5 + attempt as f32 * 0.18;
+            let dist = if a.creeping {
+                rng.range_f32(1.5, 3.0) * size.max(0.8)
+            } else {
+                rng.range_f32(2.5, habits.roam_m)
+            };
+            let (ox, oz) = offset(heading + rng.range_f32(-spread, spread), dist);
+            (a.x + ox, a.z + oz)
+        } else {
+            a.creeping = false;
+            (
+                rng.range_f32(bounds.min_x + margin, bounds.max_x - margin),
+                rng.range_f32(bounds.min_z + margin, bounds.max_z - margin),
+            )
+        };
+        if bounds.contains(tx, tz, margin)
+            && patch.is_walkable(tx, tz)
+            && (tx - a.x).hypot(tz - a.z) > 1.0
+        {
+            a.target_x = tx;
+            a.target_z = tz;
+            return;
         }
     }
-    a.activity = AnimalActivity::Idle;
-    a.activity_timer_s = rng.range_f32(2.0, 4.0);
-    a.gait_blend = 0.0;
+    settle(a, AnimalActivity::Idle, rng);
 }
 
-fn tick_grazing(a: &mut AnimalState, time_s: f32, dt_s: f32) {
-    let target = a.species.graze_pitch_rad() + (time_s * 4.2).sin() * 0.06;
-    a.head_pitch_rad = lerp(a.head_pitch_rad, target, dt_s * 5.0);
-    a.head_yaw_rad = lerp(a.head_yaw_rad, 0.0, dt_s * 2.0);
-    a.gait_blend = lerp(a.gait_blend, 0.0, dt_s * 6.0);
-    damp_legs(a, dt_s);
-    if (time_s * 0.37 + a.look_phase_rad).sin() > 0.92 {
-        a.tail_yaw_rad = (time_s * 3.1).sin() * 0.25;
-    } else {
-        a.tail_yaw_rad = lerp(a.tail_yaw_rad, 0.0, dt_s * 4.0);
-    }
-    a.tail_pitch_rad = lerp(a.tail_pitch_rad, 0.05, dt_s * 2.0);
-    a.body_bob_m = lerp(a.body_bob_m, 0.0, dt_s * 8.0);
-    a.body_roll_rad = lerp(a.body_roll_rad, 0.0, dt_s * 8.0);
-}
-
-fn tick_idle(a: &mut AnimalState, time_s: f32, dt_s: f32, rider_local_xz: Option<(f32, f32)>) {
-    let mut head_target_yaw = (time_s * 0.35 + a.look_phase_rad).sin() * 0.35;
-    if let Some((rx, rz)) = rider_local_xz {
-        let dx = rx - a.x;
-        let dz = rz - a.z;
-        let dist_sq = dx * dx + dz * dz;
-        if dist_sq < 24.0 * 24.0 && dist_sq > 0.01 {
-            // Forward is (-sin(yaw), -cos(yaw)); positive head_yaw turns left (-X).
-            let to_rider = wrap_angle((-dx).atan2(-dz) - a.yaw_rad);
-            head_target_yaw = to_rider.clamp(-0.55, 0.55);
+fn tick_standing(a: &mut AnimalState, dt_s: f32, rider: Option<(f32, f32)>, rng: &mut Rng) {
+    a.look_timer_s -= dt_s;
+    let grazing = a.activity == AnimalActivity::Grazing;
+    if a.look_timer_s <= 0.0 {
+        if grazing {
+            a.look_yaw_rad = rng.range_f32(-0.3, 0.3);
+            a.look_pitch_rad = 0.0;
+            a.look_timer_s = rng.range_f32(1.5, 4.0);
+        } else {
+            a.look_yaw_rad = rng.range_f32(-0.8, 0.8);
+            a.look_pitch_rad = rng.range_f32(-0.08, 0.12);
+            a.look_timer_s = rng.range_f32(2.0, 5.0);
         }
     }
-    a.head_pitch_rad = lerp(a.head_pitch_rad, 0.05, dt_s * 4.0);
-    a.head_yaw_rad = lerp(a.head_yaw_rad, head_target_yaw, dt_s * 3.0);
-    a.gait_blend = lerp(a.gait_blend, 0.0, dt_s * 6.0);
-    damp_legs(a, dt_s);
-    a.tail_yaw_rad = lerp(a.tail_yaw_rad, 0.0, dt_s * 3.0);
-    a.tail_pitch_rad = lerp(a.tail_pitch_rad, 0.0, dt_s * 3.0);
-    a.body_bob_m = lerp(a.body_bob_m, 0.0, dt_s * 8.0);
-    a.body_roll_rad = lerp(a.body_roll_rad, 0.0, dt_s * 8.0);
+    let watch = rider.filter(|&(d, _)| {
+        d > 0.1
+            && ((!grazing && d < 24.0)
+                || (a.curious && d < 10.0 && a.activity_timer_s % 12.0 < 4.0))
+    });
+    let down = grazing && watch.is_none();
+    let (yaw, pitch, rate) = match watch {
+        Some((_, to_rider)) => (to_rider.clamp(-0.9, 0.9), 0.08, 2.5),
+        None if down => (a.look_yaw_rad, a.species.graze_pitch_rad(), 1.2),
+        None => (a.look_yaw_rad, a.look_pitch_rad, 2.0),
+    };
+    carry_head(a, if down { 1.0 } else { 0.0 }, pitch, dt_s);
+    a.head_yaw_rad = lerp(a.head_yaw_rad, yaw, dt_s * rate);
 }
 
+/// Lower or raise the neck over about a second and a half.
+fn carry_head(a: &mut AnimalState, graze: f32, pitch: f32, dt_s: f32) {
+    a.graze = approach(a.graze, graze, dt_s * 0.7);
+    let full = a.species.graze_pitch_rad();
+    let raised = if graze > 0.5 { 0.0 } else { pitch };
+    let target = lerp(raised, full, ease(a.graze));
+    a.head_pitch_rad = lerp(a.head_pitch_rad, target, dt_s * 6.0);
+}
+
+/// Returns the ground covered by the hooves this tick, turning included.
 fn tick_walking(
     a: &mut AnimalState,
     dt_s: f32,
     bounds: &PastureBounds,
     patch: &HeightPatch,
     rng: &mut Rng,
-) {
+) -> f32 {
     let dx = a.target_x - a.x;
     let dz = a.target_z - a.z;
-    let dist = (dx * dx + dz * dz).sqrt();
-    if dist < 0.6 {
-        a.activity = AnimalActivity::Grazing;
-        a.activity_timer_s = rng.range_f32(4.0, 8.0);
-        a.gait_blend = lerp(a.gait_blend, 0.0, dt_s * 8.0);
-        damp_legs(a, dt_s);
-        return;
+    let dist = dx.hypot(dz);
+    if dist < 0.5 {
+        let next = if a.creeping {
+            AnimalActivity::Grazing
+        } else {
+            pick_activity(rng, Some(AnimalActivity::Walking))
+        };
+        settle(a, next, rng);
+        return 0.0;
     }
     // Forward is (-sin(yaw), -cos(yaw)), so desired yaw for (dx, dz) is (-dx).atan2(-dz).
-    let desired_yaw = (-dx).atan2(-dz);
-    let yaw_err = wrap_angle(desired_yaw - a.yaw_rad);
-    let max_turn = a.species.turn_rate_rps() * dt_s;
-    a.yaw_rad = wrap_angle(a.yaw_rad + yaw_err.clamp(-max_turn, max_turn));
-    a.head_pitch_rad = lerp(a.head_pitch_rad, 0.02, dt_s * 6.0);
-    a.head_yaw_rad = lerp(a.head_yaw_rad, yaw_err.clamp(-0.25, 0.25), dt_s * 4.0);
-    a.gait_blend = lerp(a.gait_blend, 1.0, dt_s * 5.0);
-    let forward_x = -a.yaw_rad.sin();
-    let forward_z = -a.yaw_rad.cos();
-    let align = forward_x * (dx / dist) + forward_z * (dz / dist);
-    let mut step = 0.0_f32;
-    if align > 0.55 {
-        step = a.species.walk_speed_mps() * dt_s * align;
-    } else if align > 0.0 {
-        step = a.species.walk_speed_mps() * dt_s * align * 0.35;
+    let yaw_err = wrap_angle((-dx).atan2(-dz) - a.yaw_rad);
+    if a.creeping {
+        carry_head(a, 0.85, 0.0, dt_s);
+    } else {
+        carry_head(a, 0.0, 0.0, dt_s);
     }
+    a.head_yaw_rad = lerp(a.head_yaw_rad, yaw_err.clamp(-0.5, 0.5), dt_s * 3.0);
+    if !a.creeping && a.graze > 0.5 {
+        return 0.0; // Lift the head before setting off.
+    }
+
+    let rate = a.species.turn_rate_rps();
+    let turned = (yaw_err * 2.5).clamp(-rate, rate) * dt_s;
+    a.yaw_rad = wrap_angle(a.yaw_rad + turned);
+    let cruise = a.species.walk_speed_mps() * if a.creeping { 0.5 } else { 1.0 };
+    let align = ease((yaw_err.cos() - 0.2) / 0.7);
+    let arrive = ((dist - 0.3) / 1.2).clamp(0.35, 1.0);
+    a.speed_mps = approach(a.speed_mps, cruise * align * arrive, cruise * 1.2 * dt_s);
+
+    let (forward_x, forward_z) = offset(a.yaw_rad, 1.0);
+    let mut step = a.speed_mps * dt_s;
     let nx = a.x + forward_x * step;
     let nz = a.z + forward_z * step;
     let margin = a.species.radius_m();
-    if step > 0.0 && bounds.contains(nx, nz, margin) && patch.is_walkable(nx, nz) {
+    if bounds.contains(nx, nz, margin) && patch.is_walkable(nx, nz) {
         a.x = nx;
         a.z = nz;
-        a.walk_phase_rad = (a.walk_phase_rad + step / a.species.stride_length_m() * TAU) % TAU;
-        a.body_bob_m = a.walk_phase_rad.sin().abs() * 0.04;
-        a.body_roll_rad = (a.walk_phase_rad * 2.0).sin() * 0.03;
-    } else if !bounds.contains(nx, nz, margin) || !patch.is_walkable(nx, nz) {
-        pick_walk_target(a, rng, bounds, patch);
-        if a.activity != AnimalActivity::Walking {
-            return;
+    } else {
+        step = 0.0;
+        a.speed_mps = 0.0;
+        a.creeping = false;
+        pick_walk_target(a, None, rng, bounds, patch);
+    }
+    step.max(turned.abs() * a.species.radius_m() * 0.5)
+}
+
+fn tick_body(a: &mut AnimalState, dt_s: f32, moved: f32, rng: &mut Rng) {
+    let stepping = moved > 0.02 * dt_s;
+    let target = if stepping { 1.0 } else { 0.0 };
+    a.gait_blend = approach(a.gait_blend, target, dt_s * 2.0);
+    let stride = a.species.stride_length_m() * a.scale * ease(a.gait_blend).max(0.4);
+    a.walk_phase = (a.walk_phase + moved / stride).fract();
+
+    a.swish_s += dt_s;
+    if a.swish_s > 1.8 {
+        a.swish_s = -rng.range_f32(2.0, 8.0);
+    }
+    for s in &mut a.ear_s {
+        *s += dt_s;
+        if *s > 0.45 {
+            *s = -rng.range_f32(1.5, 7.0);
         }
     }
-    let swing = a.species.leg_swing_rad() * a.gait_blend;
-    let phase = a.walk_phase_rad;
-    a.leg_fl_pitch_rad = lerp(a.leg_fl_pitch_rad, phase.sin() * swing, dt_s * 10.0);
-    a.leg_br_pitch_rad = lerp(
-        a.leg_br_pitch_rad,
-        (phase + FRAC_PI_2).sin() * swing,
-        dt_s * 10.0,
-    );
-    a.leg_fr_pitch_rad = lerp(a.leg_fr_pitch_rad, (phase + PI).sin() * swing, dt_s * 10.0);
-    a.leg_bl_pitch_rad = lerp(
-        a.leg_bl_pitch_rad,
-        (phase + FRAC_PI_2 + PI).sin() * swing,
-        dt_s * 10.0,
-    );
 }
 
-fn damp_legs(a: &mut AnimalState, dt_s: f32) {
-    a.leg_fl_pitch_rad = lerp(a.leg_fl_pitch_rad, 0.0, dt_s * 10.0);
-    a.leg_fr_pitch_rad = lerp(a.leg_fr_pitch_rad, 0.0, dt_s * 10.0);
-    a.leg_bl_pitch_rad = lerp(a.leg_bl_pitch_rad, 0.0, dt_s * 10.0);
-    a.leg_br_pitch_rad = lerp(a.leg_br_pitch_rad, 0.0, dt_s * 10.0);
-}
-
-fn apply_separation(animals: &mut [AnimalState], bounds: &PastureBounds, patch: &HeightPatch) {
+fn apply_separation(
+    animals: &mut [AnimalState],
+    dt_s: f32,
+    bounds: &PastureBounds,
+    patch: &HeightPatch,
+) {
     let n = animals.len();
     for i in 0..n {
         let mut push_x = 0.0_f32;
@@ -745,9 +1041,9 @@ fn apply_separation(animals: &mut [AnimalState], bounds: &PastureBounds, patch: 
             let dist_sq = dx * dx + dz * dz;
             if dist_sq < need * need && dist_sq > 1e-6 {
                 let dist = dist_sq.sqrt();
-                let strength = (need - dist) / need;
-                push_x += (dx / dist) * strength * 0.15;
-                push_z += (dz / dist) * strength * 0.15;
+                let strength = (need - dist) / need * dt_s * 4.0;
+                push_x += (dx / dist) * strength;
+                push_z += (dz / dist) * strength;
             }
         }
         if push_x.abs() + push_z.abs() > 1e-6 {
@@ -796,14 +1092,6 @@ impl Rng {
         (bits as f64) * (1.0 / ((1_u64 << 53) as f64))
     }
 
-    fn index(&mut self, n: u32) -> u32 {
-        if n == 0 {
-            0
-        } else {
-            u32::try_from(self.next_u64() % u64::from(n)).unwrap_or(0)
-        }
-    }
-
     fn range_f32(&mut self, lo: f32, hi: f32) -> f32 {
         if hi <= lo {
             lo
@@ -830,307 +1118,5 @@ fn splitmix(seed: u64) -> u64 {
 }
 
 #[cfg(test)]
-impl Herd {
-    fn test_prepare_walk(&mut self, index: usize, target_x: f32, target_z: f32) {
-        let a = &mut self.animals[index];
-        a.activity = AnimalActivity::Walking;
-        a.gait_blend = 1.0;
-        a.target_x = target_x;
-        a.target_z = target_z;
-        a.activity_timer_s = 20.0;
-    }
-
-    fn test_prepare_idle(&mut self, index: usize, yaw_rad: f32) {
-        let a = &mut self.animals[index];
-        a.activity = AnimalActivity::Idle;
-        a.yaw_rad = yaw_rad;
-        a.head_yaw_rad = 0.0;
-        a.activity_timer_s = 30.0;
-    }
-
-    fn test_position(&self, index: usize) -> (f32, f32) {
-        let a = &self.animals[index];
-        (a.x, a.z)
-    }
-
-    fn test_stop_walking(&mut self, index: usize) {
-        let a = &mut self.animals[index];
-        a.activity = AnimalActivity::Idle;
-        a.gait_blend = 0.0;
-    }
-
-    fn test_reset_head_yaw(&mut self, index: usize) {
-        self.animals[index].head_yaw_rad = 0.0;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn demo_bounds() -> PastureBounds {
-        PastureBounds {
-            min_x: -12.0,
-            max_x: 12.0,
-            min_z: -12.0,
-            max_z: 12.0,
-            obstacles: vec![ObstacleDisc {
-                x: 0.0,
-                z: 0.0,
-                radius_m: 1.5,
-            }],
-        }
-    }
-
-    fn demo_patch() -> HeightPatch {
-        HeightPatch::sample(-12.0, -12.0, 1.0, 25, 25, |x, _z| {
-            let road = x.abs() < 1.2;
-            (0.02 * x, !road)
-        })
-    }
-
-    fn species_mix() -> Vec<AnimalSpecies> {
-        vec![
-            AnimalSpecies::CowHolstein,
-            AnimalSpecies::CowBrown,
-            AnimalSpecies::Sheep,
-            AnimalSpecies::Pig,
-            AnimalSpecies::Sheep,
-        ]
-    }
-
-    #[test]
-    fn determinism_same_seed_matches() {
-        let bounds = demo_bounds();
-        let patch = demo_patch();
-        let list = species_mix();
-        let mut a = Herd::new(0xBEEF, &list, bounds.clone(), patch.clone());
-        let mut b = Herd::new(0xBEEF, &list, bounds, patch);
-        assert_eq!(a.poses(), b.poses());
-        for _ in 0..40 {
-            a.tick(0.1, None);
-            b.tick(0.1, None);
-        }
-        assert_eq!(a.poses(), b.poses());
-    }
-
-    #[test]
-    fn safety_bounds_obstacles_and_road() {
-        let bounds = demo_bounds();
-        let patch = demo_patch();
-        let list = species_mix();
-        let mut herd = Herd::new(99, &list, bounds.clone(), patch.clone());
-        let margin = 0.05;
-        let mut t = 0.0_f32;
-        while t < 120.0 {
-            herd.tick(0.1, Some((8.0, -4.0)));
-            for pose in herd.poses() {
-                assert!(
-                    bounds.contains(pose.x, pose.z, pose.species.radius_m()),
-                    "out of bounds at t={t}"
-                );
-                assert!(patch.is_walkable(pose.x, pose.z), "unwalkable at t={t}");
-                for disc in &bounds.obstacles {
-                    let dx = pose.x - disc.x;
-                    let dz = pose.z - disc.z;
-                    let need = disc.radius_m + margin;
-                    assert!(dx * dx + dz * dz >= need * need, "inside obstacle at t={t}");
-                }
-                assert!(pose.y.is_finite());
-            }
-            t += 0.1;
-        }
-    }
-
-    #[test]
-    fn state_transitions_and_grazing_head_pitch() {
-        let bounds = demo_bounds();
-        let patch = demo_patch();
-        let list = species_mix();
-        let mut herd = Herd::new(42, &list, bounds, patch);
-        let mut saw_grazing = false;
-        let mut saw_idle = false;
-        let mut saw_walking = false;
-        let mut grazing_negative = false;
-        for _ in 0..800 {
-            herd.tick(0.1, None);
-            for pose in herd.poses() {
-                match pose.activity {
-                    AnimalActivity::Grazing => {
-                        saw_grazing = true;
-                        if pose.head_pitch_rad < -0.3 {
-                            grazing_negative = true;
-                        }
-                    }
-                    AnimalActivity::Idle => saw_idle = true,
-                    AnimalActivity::Walking => saw_walking = true,
-                }
-            }
-        }
-        assert!(saw_grazing && saw_idle && saw_walking);
-        assert!(grazing_negative);
-    }
-
-    #[test]
-    fn quadruped_gait_phase_and_damp() {
-        let bounds = PastureBounds {
-            min_x: -20.0,
-            max_x: 20.0,
-            min_z: -20.0,
-            max_z: 20.0,
-            obstacles: vec![],
-        };
-        let patch = HeightPatch::flat(-20.0, -20.0, 20.0, 20.0);
-        let list = vec![AnimalSpecies::CowHolstein];
-        let mut herd = Herd::new(7, &list, bounds, patch);
-        let (sx, sz) = herd.test_position(0);
-        let (tx, tz) = (sx + 8.0, sz - 10.0);
-        let start_dist = ((tx - sx).powi(2) + (tz - sz).powi(2)).sqrt();
-        herd.test_prepare_walk(0, tx, tz);
-        let mut max_leg = 0.0_f32;
-        let mut phases_differ = false;
-        for _ in 0..50 {
-            herd.tick(0.1, None);
-            if let Some(p) = herd.poses().first() {
-                max_leg = max_leg.max(p.leg_fl_pitch_rad.abs());
-                max_leg = max_leg.max(p.leg_fr_pitch_rad.abs());
-                let legs = [
-                    p.leg_fl_pitch_rad,
-                    p.leg_fr_pitch_rad,
-                    p.leg_bl_pitch_rad,
-                    p.leg_br_pitch_rad,
-                ];
-                if legs.iter().any(|v| v.abs() > 0.05) {
-                    let same = legs[0].abs() - legs[2].abs();
-                    if same.abs() > 0.02 {
-                        phases_differ = true;
-                    }
-                }
-            }
-        }
-        let (ex, ez) = herd.test_position(0);
-        let end_dist = ((tx - ex).powi(2) + (tz - ez).powi(2)).sqrt();
-        assert!(
-            end_dist < start_dist - 1.5,
-            "animal should walk toward target: start_dist={start_dist}, end_dist={end_dist}"
-        );
-        assert!(max_leg > 0.05);
-        assert!(phases_differ);
-        herd.test_stop_walking(0);
-        for _ in 0..30 {
-            herd.tick(0.1, None);
-        }
-        if let Some(p) = herd.poses().first() {
-            assert!(p.leg_fl_pitch_rad.abs() < 0.08);
-            assert!(p.leg_fr_pitch_rad.abs() < 0.08);
-            assert!(p.leg_bl_pitch_rad.abs() < 0.08);
-            assert!(p.leg_br_pitch_rad.abs() < 0.08);
-        }
-    }
-
-    #[test]
-    fn rider_awareness_head_yaw() {
-        let bounds = PastureBounds {
-            min_x: -15.0,
-            max_x: 15.0,
-            min_z: -15.0,
-            max_z: 15.0,
-            obstacles: vec![],
-        };
-        let patch = HeightPatch::flat(-15.0, -15.0, 15.0, 15.0);
-        let list = vec![AnimalSpecies::Sheep];
-        let mut herd = Herd::new(1, &list, bounds, patch);
-        let (ax, az) = herd.test_position(0);
-        herd.test_prepare_idle(0, 0.0);
-        // Facing -Z: left is -X (positive head_yaw_rad), right is +X (negative head_yaw_rad).
-        let rider_left = (ax - 6.0, az);
-        for _ in 0..40 {
-            herd.tick(0.1, Some(rider_left));
-        }
-        let yaw_left = herd.poses()[0].head_yaw_rad;
-        herd.test_reset_head_yaw(0);
-        let rider_right = (ax + 6.0, az);
-        for _ in 0..40 {
-            herd.tick(0.1, Some(rider_right));
-        }
-        let yaw_right = herd.poses()[0].head_yaw_rad;
-        assert!(
-            yaw_left > 0.15,
-            "rider on left (-X) should produce positive head_yaw_rad, got {yaw_left}"
-        );
-        assert!(
-            yaw_right < -0.15,
-            "rider on right (+X) should produce negative head_yaw_rad, got {yaw_right}"
-        );
-    }
-
-    #[test]
-    fn height_patch_interp_and_slope_sign() {
-        let patch = HeightPatch::sample(0.0, 0.0, 1.0, 3, 3, |x, z| (x + z, true));
-        let h = patch.height(1.2, 0.4);
-        assert!((h - 1.6).abs() < 0.01);
-
-        // Uphill toward -Z: facing -Z (yaw = 0) should pitch nose up (+X rotation > 0).
-        let patch_uphill_neg_z = HeightPatch::sample(-2.0, -2.0, 1.0, 5, 5, |_x, z| {
-            let y = -0.15 * z;
-            (y, true)
-        });
-        let (pitch, roll) = patch_uphill_neg_z.slope_for_heading(0.0, 0.0, 0.0, 1.0);
-        assert!(
-            pitch > 0.05,
-            "uphill toward -Z should pitch nose up, got {pitch}"
-        );
-        assert!(roll.abs() < 1e-4, "flat side slope should have ~0 roll");
-
-        // Higher on +X (right side when yaw = 0): roll around +Z must be positive (lifts +X up).
-        let patch_right_up = HeightPatch::sample(-2.0, -2.0, 1.0, 5, 5, |x, _z| {
-            let y = 0.2 * x;
-            (y, true)
-        });
-        let (pitch_r, roll_r) = patch_right_up.slope_for_heading(0.0, 0.0, 0.0, 1.0);
-        assert!(pitch_r.abs() < 1e-4);
-        assert!(
-            roll_r > 0.1,
-            "higher terrain on animal's right (+X) should yield positive roll_z, got {roll_r}"
-        );
-
-        // Facing -X (yaw = +PI/2): right vector is (0, -1) = -Z, so uphill -Z is higher on right.
-        let (pitch_rot, roll_rot) = patch_uphill_neg_z.slope_for_heading(0.0, 0.0, FRAC_PI_2, 1.0);
-        assert!(pitch_rot.abs() < 1e-4);
-        assert!(
-            roll_rot > 0.05,
-            "at yaw=+PI/2, higher terrain at -Z (right side) should yield positive roll_z, got {roll_rot}"
-        );
-
-        assert!(!patch.height(f32::NAN, 0.0).is_nan());
-        let unwalk = HeightPatch::sample(0.0, 0.0, 1.0, 2, 2, |_, z| {
-            if z > 0.5 { (0.0, false) } else { (0.0, true) }
-        });
-        assert!(!unwalk.is_walkable(0.0, 1.0));
-        assert!(!unwalk.is_walkable(-1.0, 0.0));
-        assert!(!unwalk.is_walkable(5.0, 0.0));
-    }
-
-    #[test]
-    fn edge_cases_empty_and_dt_clamp() {
-        let bounds = demo_bounds();
-        let patch = demo_patch();
-        let empty = Herd::new(0, &[], bounds.clone(), patch.clone());
-        assert!(empty.is_empty());
-        assert_eq!(empty.len(), 0);
-        let blocked = HeightPatch::sample(-5.0, -5.0, 1.0, 3, 3, |_x, _z| (0.0, false));
-        let skipped = Herd::new(0, &species_mix(), bounds.clone(), blocked);
-        assert!(skipped.is_empty());
-        let mut herd = Herd::new(11, &[AnimalSpecies::Pig], bounds, patch);
-        herd.tick(0.0, None);
-        herd.tick(-1.0, None);
-        herd.tick(f32::NAN, None);
-        for p in herd.poses() {
-            assert!(p.x.is_finite() && p.y.is_finite() && p.z.is_finite());
-        }
-        herd.tick(5.0, None);
-        for p in herd.poses() {
-            assert!(p.x.is_finite() && p.y.is_finite() && p.z.is_finite());
-        }
-    }
-}
+#[path = "animals_tests.rs"]
+mod tests;

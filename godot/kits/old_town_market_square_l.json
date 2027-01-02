@@ -1,0 +1,60 @@
+{
+  "id": "old_town_market_square_l",
+  "skip_terrain_pad": true,
+  "ops": [
+    {
+      "op": "street",
+      "paving": [
+        {"from": -44.0, "to": 44.0, "inner": 2.4, "outer": 3.15, "surface": "paving_granite"},
+        {"from": 37.0, "to": 44.0, "inner": 3.0, "outer": 27.5, "outer_end": 13.8, "lift": 0.12, "surface": "road_cobble", "tint": [0.82, 0.79, 0.74]},
+        {"from": -38.0, "to": 37.0, "inner": 3.0, "outer": 27.5, "lift": 0.12, "surface": "road_cobble", "tint": [0.82, 0.79, 0.74]},
+        {"from": -44.0, "to": -38.0, "inner": 3.0, "outer": 18.0, "outer_end": 27.5, "lift": 0.12, "surface": "road_cobble", "tint": [0.82, 0.79, 0.74]},
+        {"from": -30.0, "to": 32.0, "inner": 5.0, "outer": 21.8, "lift": 0.14, "surface": "paving_granite", "tint": [0.88, 0.85, 0.79]},
+        {"from": -9.0, "to": 11.0, "inner": 6.8, "outer": 15.0, "lift": 0.155, "surface": "road_brick", "tint": [0.84, 0.77, 0.72]}
+      ],
+      "props": [
+        {"name": "TownHall0", "id": "pp_town_hall", "along": -4.0, "out": 21.2},
+        {"name": "MarketFountain0", "id": "pp_oldtown_fountain", "along": 1.5, "out": 10.2, "footprint": [2.6, 2.6]},
+        {"name": "SquareBackL0", "id": "pp_house_2", "along": 18.5, "out": 21.2},
+        {"name": "SquareBackL1", "id": "pp_oldtown_arcade", "along": 11.4, "out": 21.4, "footprint": [4.0, 4.5]},
+        {"name": "SquareBackL2", "id": "pp_oldtown_terrace_a", "along": 4.6, "out": 21.4, "footprint": [3.0, 4.3]},
+        {"name": "SquareBackR0", "id": "pp_oldtown_terrace_b", "along": -12.8, "out": 21.4, "footprint": [3.2, 4.3]},
+        {"name": "SquareBackR1", "id": "pp_house_2", "along": -19.0, "out": 21.4},
+        {"name": "SquareFarWing0", "id": "pp_house_2", "along": -31.0, "out": 15.6, "turn_deg": -90.0},
+        {"name": "SquareFarWing1", "id": "pp_house_1", "along": -31.0, "out": 22.8, "turn_deg": -90.0},
+        {"name": "MarketStall0", "id": "pp_market_stall", "along": 23.0, "out": 12.6, "turn_deg": 18.0},
+        {"name": "MarketStall1", "id": "pp_market_stall", "along": 15.5, "out": 14.2, "turn_deg": 24.0},
+        {"name": "MarketStall2", "id": "pp_market_stall", "along": -11.0, "out": 13.6, "turn_deg": -18.0},
+        {"name": "MarketStall3", "id": "pp_market_stall", "along": -18.5, "out": 12.2, "turn_deg": -28.0},
+        {"name": "Bench0", "id": "pp_bench_planter", "along": 11.0, "out": 5.8},
+        {"name": "Bench1", "id": "pp_bench_planter", "along": -8.0, "out": 5.8},
+        {"name": "Bench2", "id": "pp_bench_planter", "along": -22.5, "out": 7.6, "turn_deg": -35.0},
+        {"name": "SquareTree0", "id": "pp_harbour_lime_1", "along": 34.5, "out": 16.2, "turn_deg": 14.0, "footprint": [0.7, 0.7]},
+        {"name": "SquareTree1", "id": "pp_harbour_lime_1", "along": -42.5, "out": 21.5, "turn_deg": -22.0, "footprint": [0.7, 0.7]},
+        {"name": "Lamp0", "id": "pp_street_lamp", "along": 34.0, "out": 3.55},
+        {"name": "Lamp1", "id": "pp_street_lamp", "along": -22.0, "out": 3.55},
+        {"name": "Lamp2", "id": "pp_street_lamp", "along": -40.0, "out": 3.55}
+      ],
+      "fans": [
+        [29.5, 4.8],
+        [26.0, 5.4],
+        [20.5, 7.0],
+        [17.5, 9.2],
+        [13.0, 8.2],
+        [7.5, 5.0],
+        [5.0, 6.8],
+        [3.5, 5.4],
+        [-1.5, 5.2],
+        [-3.0, 7.8],
+        [-6.0, 8.6],
+        [-10.5, 7.4],
+        [-14.0, 5.0],
+        [-16.5, 6.6],
+        [-20.0, 5.2],
+        [-25.5, 5.0],
+        [-29.0, 6.2],
+        [-34.5, 5.2]
+      ]
+    }
+  ]
+}

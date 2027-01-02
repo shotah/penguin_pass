@@ -1,9 +1,13 @@
-use godot::classes::MeshInstance3D;
-use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::obj::Gd;
+use godot::classes::{Mesh, MeshInstance3D};
+use godot::obj::{Gd, InstanceId};
 use godot::prelude::*;
 use pp_course::Course;
-use pp_world::{GroundPlan, KitWallOpenings, PlacedLandmark};
+use pp_world::{
+    Field as WorldField, GroundPlan, KitWallOpenings, PavingSlab, PlacedLandmark, ShadowKind,
+};
+use pp_world_mesh::drawn_terrain_y;
+use pp_world_mesh::terrain::drawn_terrain_ramp;
+use pp_world_mesh::{CellItem, group_by_cell};
 
 use crate::assets::{Catalog, variant_seed_xz};
 use crate::road::{self, CenterSample};
@@ -25,34 +29,149 @@ pub(crate) struct LandmarkPlacer<'a> {
     pub(crate) theme: &'a Theme,
     pub(crate) spans_road: bool,
     pub(crate) clearance_m: f32,
+    pub(crate) street_paving: Option<pp_world::StreetPavingGrid>,
     pub(crate) root: &'a mut Gd<Node3D>,
+    pub(crate) paving_slabs: &'a mut Vec<PavingSlab>,
+    pub(crate) pending_props: &'a mut Vec<PendingLandmarkProp>,
 }
+
+/// One landmark prop recorded until [`flush_pending_props`].
+pub(crate) struct PendingLandmarkProp {
+    pub(crate) name: String,
+    pub(crate) mesh: Gd<Mesh>,
+    pub(crate) xform: Transform3D,
+    pub(crate) kind: ShadowKind,
+}
+
+fn record_pending_prop(
+    placer: &mut LandmarkPlacer<'_>,
+    name: &str,
+    mesh: Gd<Mesh>,
+    xform: Transform3D,
+    kind: ShadowKind,
+) {
+    placer.pending_props.push(PendingLandmarkProp {
+        name: name.to_owned(),
+        mesh,
+        xform,
+        kind,
+    });
+}
+
+fn spawn_recorded_prop(
+    root: &mut Gd<Node3D>,
+    name: &str,
+    mesh: &Gd<Mesh>,
+    xform: Transform3D,
+    kind: ShadowKind,
+    waterfall: bool,
+    theme: &Theme,
+) {
+    let mut node = MeshInstance3D::new_alloc();
+    node.set_name(name);
+    node.set_mesh(mesh);
+    node.set_transform(xform);
+    if waterfall {
+        let spray = crate::world::water::build_waterfall_spray(theme);
+        node.add_child(&spray);
+    }
+    root.add_child(&node);
+    crate::world::shadows::apply(&mut node, kind);
+}
+
+impl LandmarkPlacer<'_> {
+    pub(crate) fn record_street_prop(
+        &mut self,
+        name: &str,
+        asset_id: &str,
+        mesh: Gd<Mesh>,
+        xform: Transform3D,
+    ) {
+        record_pending_prop(
+            self,
+            name,
+            mesh,
+            xform,
+            pp_world::prop_shadow_kind(asset_id),
+        );
+    }
+
+    pub(crate) fn street_trs(position: Vector3, rotation: Vector3, scale: Vector3) -> Transform3D {
+        crate::world::scenery::trs_transform(position, rotation, scale)
+    }
+
+    /// Spawn recorded props: repeated meshes become MultiMesh batches.
+    pub(crate) fn flush_pending_props(&mut self) {
+        let pending = std::mem::take(self.pending_props);
+        if pending.is_empty() {
+            return;
+        }
+        let items: Vec<CellItem<InstanceId>> = pending
+            .iter()
+            .map(|prop| CellItem {
+                key: prop.mesh.instance_id(),
+                x: prop.xform.origin.x,
+                z: prop.xform.origin.z,
+            })
+            .collect();
+        let groups = group_by_cell(&items);
+        for (batch_index, group) in groups.iter().enumerate() {
+            if group.members.len() < 2 {
+                let prop = &pending[group.members[0]];
+                spawn_recorded_prop(
+                    self.root, &prop.name, &prop.mesh, prop.xform, prop.kind, false, self.theme,
+                );
+                continue;
+            }
+            let first = &pending[group.members[0]];
+            let xforms: Vec<Transform3D> = group
+                .members
+                .iter()
+                .map(|&index| pending[index].xform)
+                .collect();
+            crate::world::scenery::spawn_batched_multimesh(
+                self.root,
+                &first.mesh,
+                &xforms,
+                &format!("Batch{batch_index}"),
+                first.kind,
+            );
+        }
+    }
+}
+
 #[derive(Copy, Clone)]
 pub(crate) struct TileSpec {
     asset_id: &'static str,
     step: f32,
     end_post_id: Option<&'static str>,
+    /// Ramp each tile between the drawn terrain heights at its two ends.
+    follows_terrain: bool,
 }
 
 pub(crate) const FENCE_TILE: TileSpec = TileSpec {
     asset_id: "pp_fence",
     step: 4.0,
     end_post_id: Some("pp_fence_post"),
+    follows_terrain: true,
 };
 pub(crate) const ABANDONED_FENCE_TILE: TileSpec = TileSpec {
     asset_id: "pp_abandoned_fence",
     step: 4.0,
     end_post_id: None,
+    follows_terrain: false,
 };
 pub(crate) const STONE_WALL_TILE: TileSpec = TileSpec {
     asset_id: "pp_stone_wall",
     step: 6.0,
     end_post_id: None,
+    follows_terrain: false,
 };
 pub(crate) const ABANDONED_WALL_TILE: TileSpec = TileSpec {
     asset_id: "pp_abandoned_wall",
     step: 6.0,
     end_post_id: None,
+    follows_terrain: false,
 };
 
 pub(crate) fn manifest_prop(
@@ -63,11 +182,25 @@ pub(crate) fn manifest_prop(
     yaw: f32,
     scale: f32,
 ) {
+    spawn_manifest_prop(placer, name, id, position, yaw, scale, None);
+}
+
+/// Spawn a manifest prop. With `fence_span_m`, ramp it along the drawn terrain mesh.
+/// Returns whether the prop was spawned.
+fn spawn_manifest_prop(
+    placer: &mut LandmarkPlacer<'_>,
+    name: &str,
+    id: &str,
+    position: Vector3,
+    yaw: f32,
+    scale: f32,
+    fence_span_m: Option<f32>,
+) -> bool {
     let (wx, wz) = child_world_xz(placer.site, position.x, position.z);
     let seed = variant_seed_xz(wx, wz);
     let Some((prop, flip_180)) = placer.catalog.prop_variant(id, seed) else {
         godot_error!("Penguin Pass: manifest prop missing {id}");
-        return;
+        return false;
     };
     if !placer.spans_road
         && !child_clears_road_with(
@@ -78,11 +211,11 @@ pub(crate) fn manifest_prop(
             prop.footprint_radius_m * scale,
         )
     {
-        return;
+        return false;
     }
     let ground_y = placer.field.height(wx, wz);
     if !placer.spans_road && !landmark_prop_water_allowed(placer.field, id, ground_y) {
-        return;
+        return false;
     }
     let seated_y = if let Some(wy) = placer.field.water_table_y() {
         match id {
@@ -106,21 +239,54 @@ pub(crate) fn manifest_prop(
     } else {
         yaw
     };
-    let mut node = MeshInstance3D::new_alloc();
-    node.set_name(name);
-    node.set_mesh(&prop.mesh);
-    node.set_position(Vector3::new(
-        position.x,
-        position.y + ground_delta + prop.lift,
-        position.z,
-    ));
-    node.set_rotation(Vector3::new(0.0, final_yaw, 0.0));
-    node.set_scale(Vector3::new(scale, scale, scale));
+    let xform = if let Some(span_m) = fence_span_m
+        && !placer.spans_road
+    {
+        let (ground_y, rise) = drawn_terrain_ramp(
+            placer.field,
+            placer.ground_plan,
+            placer.course.is_trail(),
+            placer.site,
+            (position.x, position.z),
+            final_yaw,
+            span_m,
+        );
+        // Shear vertically so rails ramp with the hill while posts stay plumb.
+        let mut basis = Basis::from_axis_angle(Vector3::UP, final_yaw);
+        basis.set_col_a(basis.col_a() + Vector3::new(0.0, rise, 0.0));
+        let lift_y = ground_y - placer.site.ground_y + prop.lift;
+        Transform3D::new(basis, position + Vector3::new(0.0, lift_y, 0.0))
+    } else {
+        crate::world::scenery::trs_transform(
+            Vector3::new(
+                position.x,
+                position.y + ground_delta + prop.lift,
+                position.z,
+            ),
+            Vector3::new(0.0, final_yaw, 0.0),
+            Vector3::new(scale, scale, scale),
+        )
+    };
     if id == "pp_waterfall" {
-        let spray = crate::world::water::build_waterfall_spray(placer.theme);
-        node.add_child(&spray);
+        spawn_recorded_prop(
+            placer.root,
+            name,
+            &prop.mesh,
+            xform,
+            pp_world::prop_shadow_kind(id),
+            true,
+            placer.theme,
+        );
+        return true;
     }
-    placer.root.add_child(&node);
+    record_pending_prop(
+        placer,
+        name,
+        prop.mesh.clone(),
+        xform,
+        pp_world::prop_shadow_kind(id),
+    );
+    true
 }
 
 /// Spawn a manifest prop at exact world-space coordinates `(wx, wy, wz)` and `world_yaw`,
@@ -144,13 +310,18 @@ pub(crate) fn spawn_world_prop(
         return;
     }
     let (lx, lz) = world_to_site_local_xz(placer.site, wx, wz);
-    let mut node = MeshInstance3D::new_alloc();
-    node.set_name(name);
-    node.set_mesh(&prop.mesh);
-    node.set_position(Vector3::new(lx, wy - placer.site.ground_y + prop.lift, lz));
-    node.set_rotation(Vector3::new(0.0, world_yaw - placer.site.yaw, 0.0));
-    node.set_scale(Vector3::new(scale, scale, scale));
-    placer.root.add_child(&node);
+    let xform = crate::world::scenery::trs_transform(
+        Vector3::new(lx, wy - placer.site.ground_y + prop.lift, lz),
+        Vector3::new(0.0, world_yaw - placer.site.yaw, 0.0),
+        Vector3::new(scale, scale, scale),
+    );
+    record_pending_prop(
+        placer,
+        name,
+        prop.mesh.clone(),
+        xform,
+        pp_world::prop_shadow_kind(id),
+    );
 }
 
 /// Minimum road-centreline distance for a paving slab centre so it stays off the ±3.5 m carriageway.
@@ -172,6 +343,52 @@ pub(crate) fn paving_prop_allowed(field: &Field, wx: f32, wz: f32) -> bool {
         )
 }
 
+fn paving_slab_half_extents(id: &str) -> Option<(f32, f32)> {
+    match id {
+        "pp_plaza_slab" => Some((6.0, 6.0)),
+        "pp_sidewalk_slab" => Some((5.0, 2.8)),
+        "pp_jungle_ruin_plaza" => Some((4.8, 3.4)),
+        _ => None,
+    }
+}
+
+/// Max drawn terrain height under a modular paving slab footprint, capped near center.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn paving_slab_footprint_ground_y(
+    field: &WorldField,
+    ground_plan: &GroundPlan,
+    trail: bool,
+    id: &str,
+    wx: f32,
+    wz: f32,
+    world_yaw: f32,
+    scale: f32,
+) -> f32 {
+    let sample_y =
+        |x: f32, z: f32| drawn_terrain_y(field, ground_plan, x, z, trail).max(field.height(x, z));
+    let center_y = sample_y(wx, wz);
+    let Some((hx, hz)) = paving_slab_half_extents(id) else {
+        return center_y;
+    };
+    let (sin_y, cos_y) = world_yaw.sin_cos();
+    let grid = [-1.0_f32, -0.5, 0.0, 0.5, 1.0];
+    let mut max_y = center_y;
+    for &u in &grid {
+        for &v in &grid {
+            let lx = u * hx * scale;
+            let lz = v * hz * scale;
+            let sx = wx + lx * cos_y + lz * sin_y;
+            let sz = wz - lx * sin_y + lz * cos_y;
+            if field.road_segment_distance(sx, sz) < PAVING_MIN_ROAD_DIST_M {
+                continue;
+            }
+            max_y = max_y.max(sample_y(sx, sz));
+        }
+    }
+    max_y.min(center_y + 0.55)
+}
+
 /// Spawn a modular 3D paving slab (`pp_sidewalk_slab`, `pp_plaza_slab`) snapped to
 /// ground height without rejecting on `prop.footprint_radius_m` road clearance.
 pub(crate) fn manifest_paving_prop(
@@ -190,18 +407,41 @@ pub(crate) fn manifest_paving_prop(
     if !paving_prop_allowed(placer.field, wx, wz) {
         return;
     }
-    let ground_delta = placer.field.height(wx, wz) - placer.site.ground_y;
-    let mut node = MeshInstance3D::new_alloc();
-    node.set_name(name);
-    node.set_mesh(&prop.mesh);
-    node.set_position(Vector3::new(
-        position.x,
-        position.y + ground_delta + prop.lift,
-        position.z,
-    ));
-    node.set_rotation(Vector3::new(0.0, yaw, 0.0));
-    node.set_scale(Vector3::new(scale, scale, scale));
-    placer.root.add_child(&node);
+    let center_y = placer.field.height(wx, wz);
+    let world_yaw = placer.site.yaw + yaw;
+    let effective_ground_y = paving_slab_footprint_ground_y(
+        placer.field,
+        placer.ground_plan,
+        placer.course.is_trail(),
+        id,
+        wx,
+        wz,
+        world_yaw,
+        scale,
+    )
+    .max(center_y);
+    let ground_delta = effective_ground_y - placer.site.ground_y;
+    let local_y = if effective_ground_y > center_y + 0.01 {
+        position.y.max(0.0)
+    } else {
+        position.y
+    };
+    let xform = crate::world::scenery::trs_transform(
+        Vector3::new(position.x, local_y + ground_delta + prop.lift, position.z),
+        Vector3::new(0.0, yaw, 0.0),
+        Vector3::new(scale, scale, scale),
+    );
+    record_pending_prop(
+        placer,
+        name,
+        prop.mesh.clone(),
+        xform,
+        pp_world::ShadowKind::Road,
+    );
+    let wy = placer.site.ground_y + local_y + ground_delta + prop.lift;
+    if let Some(slab) = PavingSlab::from_manifest(id, [wx, wy, wz], world_yaw, scale) {
+        placer.paving_slabs.push(slab);
+    }
 }
 
 /// Distance from main road centreline where connecting side-streets/driveways
@@ -594,8 +834,8 @@ pub(crate) fn build_connecting_road(
     node.set_name(name);
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, &material);
-    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     placer.root.add_child(&node);
+    crate::world::shadows::apply(&mut node, pp_world::ShadowKind::Road);
 }
 
 /// Connect `end_local` directly back to the main road edge (`road_dist ≈ 2.2 m`)
@@ -634,33 +874,68 @@ pub(crate) fn build_tiled_run(
         (1.0, 0.0)
     };
     let yaw = (-dz).atan2(dx);
+    let mut spawned = Vec::with_capacity(count);
     for i in 0..count {
         let along = step * (i as f32 + 0.5);
         let tile_x = start.x + dx * along;
         let tile_z = start.z + dz * along;
-        if openings.skip_tile(tile_x, tile_z, dir_x, dir_z) {
-            continue;
-        }
-        manifest_prop(
-            placer,
-            &format!("{prefix}{i}"),
-            spec.asset_id,
-            Vector3::new(tile_x, start.y, tile_z),
-            yaw,
-            1.0,
+        spawned.push(
+            !openings.skip_tile(tile_x, tile_z, dir_x, dir_z)
+                && spawn_manifest_prop(
+                    placer,
+                    &format!("{prefix}{i}"),
+                    spec.asset_id,
+                    Vector3::new(tile_x, start.y, tile_z),
+                    yaw,
+                    1.0,
+                    spec.follows_terrain.then_some(step),
+                ),
         );
     }
     if let Some(post_id) = spec.end_post_id {
+        let post_span = spec.follows_terrain.then_some(0.0);
         if !openings.skip_tile(start.x, start.z, dir_x, dir_z) {
-            manifest_prop(placer, &format!("{prefix}PostA"), post_id, start, yaw, 1.0);
+            spawn_manifest_prop(
+                placer,
+                &format!("{prefix}PostA"),
+                post_id,
+                start,
+                yaw,
+                1.0,
+                post_span,
+            );
         }
         let end = Vector3::new(
             start.x + dx * step * count as f32,
             start.y,
             start.z + dz * step * count as f32,
         );
-        if !openings.skip_tile(end.x, end.z, dir_x, dir_z) {
-            manifest_prop(placer, &format!("{prefix}PostB"), post_id, end, yaw, 1.0);
+        let end_closed = !openings.skip_tile(end.x, end.z, dir_x, dir_z)
+            && spawn_manifest_prop(
+                placer,
+                &format!("{prefix}PostB"),
+                post_id,
+                end,
+                yaw,
+                1.0,
+                post_span,
+            );
+        // Each fence tile carries only its start post, so cap any tile whose
+        // far end has neither a following tile nor the end post.
+        spawned.push(end_closed);
+        for (i, pair) in spawned.windows(2).enumerate() {
+            if pair == [true, false] {
+                let along = step * (i + 1) as f32;
+                spawn_manifest_prop(
+                    placer,
+                    &format!("{prefix}Post{i}"),
+                    post_id,
+                    Vector3::new(start.x + dx * along, start.y, start.z + dz * along),
+                    yaw,
+                    1.0,
+                    post_span,
+                );
+            }
         }
     }
 }
@@ -707,13 +982,14 @@ pub(crate) fn build_fence_pen(
         }
         if gate < cols {
             let gate_x = south.x + step * (gate as f32 + 0.5);
-            manifest_prop(
+            spawn_manifest_prop(
                 placer,
                 &format!("{prefix}Gate"),
                 "pp_fence_gate",
                 Vector3::new(gate_x, south.y, south.z),
                 0.0,
                 1.0,
+                Some(step),
             );
         }
         if gate + 1 < cols {

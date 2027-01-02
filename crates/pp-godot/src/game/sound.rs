@@ -45,7 +45,14 @@ impl super::Game {
 
     pub(crate) fn sync_sound(&mut self, dt: f64) {
         let input = self.ride_sound_input();
-        let emitters = self.world_sound_emitters();
+        self.sound_emitter_timer_s += dt;
+        let refresh_emitters =
+            self.cached_sound_emitters.is_none() || self.sound_emitter_timer_s >= 0.10;
+        if refresh_emitters {
+            self.cached_sound_emitters = Some(self.world_sound_emitters());
+            self.sound_emitter_timer_s = 0.0;
+        }
+        let emitters = self.cached_sound_emitters.unwrap_or_default();
         let cast = self.session.as_ref().filter(|_| self.tv_cast.is_active());
         let quit = self.sound.as_mut().is_some_and(|sound| {
             let mut player = sound.bind_mut();
@@ -160,9 +167,12 @@ impl super::Game {
         }
     }
 
-    pub(crate) fn ride_sound_input(&self) -> pp_view::sound::RideInput {
+    pub(crate) fn ride_sound_input(&mut self) -> pp_view::sound::RideInput {
         let telemetry = self.session().telemetry();
-        let settings = self.session().settings();
+        let (ftp_w, rider_breathing) = {
+            let settings = self.session().settings();
+            (settings.ftp_w, settings.rider_breathing)
+        };
         let screen = self.shell.screen();
         let course = self.session().course();
         let rider_pos = course.map(|course| course.position_at(telemetry.distance_m));
@@ -196,7 +206,7 @@ impl super::Game {
             speed_mps: telemetry.speed_mps,
             cadence_rpm: telemetry.cadence_rpm,
             power_w: telemetry.power_w,
-            zone: pp_session::power_zone(telemetry.power_w, settings.ftp_w).index,
+            zone: pp_session::power_zone(telemetry.power_w, ftp_w).index,
             heart_bpm: telemetry.heart_rate_bpm,
             grade_pct: telemetry.grade_pct,
             elevation_m: telemetry.elevation_m,
@@ -211,7 +221,7 @@ impl super::Game {
                 screen,
                 Screen::Pause | Screen::ConfirmEnd | Screen::ConfirmRestart | Screen::Settings
             ),
-            breathing: settings.rider_breathing,
+            breathing: rider_breathing,
             water_proximity,
             crowd_proximity,
         }
@@ -232,7 +242,7 @@ impl super::Game {
             })
     }
 
-    fn world_sound_emitters(&self) -> crate::sound::WorldEmitters {
+    fn world_sound_emitters(&mut self) -> crate::sound::WorldEmitters {
         let telemetry = self.session().telemetry();
         let rider = self.session().course().map_or_else(
             || {
@@ -294,23 +304,34 @@ impl super::Game {
         rider + right * ROADSIDE_M
     }
 
-    fn nearest_crowd_site(&self, rider_x: f32, rider_z: f32) -> Option<(f32, Vector3)> {
-        let mut nearest: Option<(f32, Vector3)> = None;
-        let consider = |nearest: &mut Option<(f32, Vector3)>, pos: Vector3| {
-            let dx = rider_x - pos.x;
-            let dz = rider_z - pos.z;
-            let distance_m = (dx * dx + dz * dz).sqrt();
-            if nearest.is_none_or(|(best_m, _)| distance_m < best_m) {
-                *nearest = Some((distance_m, pos));
-            }
-        };
+    fn crowd_site_cache_key(&self) -> (u64, u64, u64) {
+        let world_rev = self
+            .closed_world
+            .as_ref()
+            .map(world::stream::ClosedWorld::world_revision)
+            .unwrap_or(0);
+        let crowd_rev = self
+            .closed_world
+            .as_ref()
+            .map(world::stream::ClosedWorld::crowd_revision)
+            .unwrap_or(0);
+        let banner_rev = self
+            .banners
+            .as_ref()
+            .map(crate::banners::Banners::revision)
+            .unwrap_or(0);
+        (world_rev, crowd_rev, banner_rev)
+    }
+
+    fn rebuild_cached_crowd_sites(&mut self) {
+        self.cached_crowd_sites.clear();
         if let Some(crowds) = self.base().try_get_node_as::<Node3D>("World/Crowds") {
             let children = crowds.get_children();
             for child in children.iter_shared() {
                 let Ok(node) = child.try_cast::<Node3D>() else {
                     continue;
                 };
-                consider(&mut nearest, node.get_global_position());
+                self.cached_crowd_sites.push(node.get_global_position());
             }
         }
         if let Some(banners) = self.base().try_get_node_as::<Node3D>("Banners") {
@@ -327,7 +348,24 @@ impl super::Game {
                 {
                     continue;
                 }
-                consider(&mut nearest, node.get_global_position());
+                self.cached_crowd_sites.push(node.get_global_position());
+            }
+        }
+    }
+
+    fn nearest_crowd_site(&mut self, rider_x: f32, rider_z: f32) -> Option<(f32, Vector3)> {
+        let key = self.crowd_site_cache_key();
+        if key != self.cached_crowd_revision_key {
+            self.cached_crowd_revision_key = key;
+            self.rebuild_cached_crowd_sites();
+        }
+        let mut nearest: Option<(f32, Vector3)> = None;
+        for pos in &self.cached_crowd_sites {
+            let dx = rider_x - pos.x;
+            let dz = rider_z - pos.z;
+            let distance_m = (dx * dx + dz * dz).sqrt();
+            if nearest.is_none_or(|(best_m, _)| distance_m < best_m) {
+                nearest = Some((distance_m, *pos));
             }
         }
         nearest

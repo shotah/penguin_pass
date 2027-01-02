@@ -38,6 +38,7 @@ mod route_bake;
 #[cfg(any(test, feature = "test-fixture"))]
 #[doc(hidden)]
 pub mod test_fixture;
+mod trough;
 
 pub use bridge_span::{
     BRIDGE_SCALE_MAX, BRIDGE_SCALE_MIN, COVERED_WOOD_NATIVE_SPAN_M, IRON_TRUSS_NATIVE_SPAN_M,
@@ -53,8 +54,9 @@ pub use course::{
     BranchRoad, CatalogMeta, Course, CourseCliff, CourseError, CourseGallery, CourseKind,
     CourseMeta, CourseRiver, CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide,
     GalleryKind, LandmarkSide, NamedSegment, NamedSegmentKind, PinnedLandmark, ProfilePoint,
-    RiverPoint, RiverSample, RoadFurniture, SurfaceSpan, ZoneEnclosure, badge_id_for,
-    catalog_builtin_for, catalog_order_for, is_route_id, layout_seed_for, records_key_for,
+    RiverPoint, RiverSample, RoadFurniture, RoadSign, SignStyle, SurfaceSpan, ZoneEnclosure,
+    badge_id_for, catalog_builtin_for, catalog_order_for, is_route_id, layout_seed_for,
+    records_key_for, resolve_sign_copy,
 };
 pub use lint::{CourseLintReport, CourseMetrics, LintFinding, Severity, lint_course};
 pub use path::PathSample;
@@ -69,4 +71,8 @@ pub use report::{
 pub use ride::{MAX_DT_S, MAX_SPEED_MPS, MAX_STEP_S, Ride};
 pub use route_bake::{
     bake_centerline_into_route, bake_centerline_into_route_with, route_json_text,
+};
+pub use trough::{
+    Trough, TroughArea, TroughChannel, TroughPeak, TroughProp, TroughStation, TroughTerrace,
+    TroughWall,
 };
