@@ -3,33 +3,33 @@
 use std::collections::{HashMap, HashSet};
 
 use godot::classes::base_material_3d::{Flags, SpecularMode};
-use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::light_3d::Param as LightParam;
 use godot::classes::{
-    ArrayOccluder3D, MeshInstance3D, Node3D, OccluderInstance3D, OmniLight3D, ProjectSettings,
-    Shader, ShaderMaterial, StandardMaterial3D,
+    ArrayOccluder3D, Mesh, MeshInstance3D, MultiMeshInstance3D, Node3D, OccluderInstance3D,
+    OmniLight3D, ProjectSettings, Shader, ShaderMaterial, StandardMaterial3D,
 };
-use godot::obj::Gd;
+use godot::obj::{Gd, InstanceId};
 use godot::prelude::*;
 
-use pp_course::Course;
-use pp_world::{ChunkCoord, ChunkPlanner, FanVariant, PlannerConfig};
+use pp_world::{ChunkCoord, ChunkPlanner, FanVariant, PlannerConfig, StreamSelector};
 
 use crate::assets::{Catalog, variant_seed_xz};
 use crate::mesh_util;
 use crate::road;
 use crate::theme::Theme;
 
+use super::atmosphere::{register_road_haze_material, register_weather_material};
 use super::bake::{
-    CenterPoint, PreparedBridge, PreparedChunkMesh, PreparedClosedWorld, PreparedEndlessWorld,
-    PreparedFurniture, PreparedGalleryPiece, PreparedHut, PreparedMassif, PreparedMountPenguin,
-    PreparedPost, PreparedRiver, PreparedRoadRun, PreparedScatterChunk, PreparedWaterKind,
-    RoadRunKind, ScatterInstance, closed_course_sync_ready_coords,
+    BakedChunk, PreparedBridge, PreparedChunkMesh, PreparedClosedWorld, PreparedEndlessWorld,
+    PreparedFurniture, PreparedGalleryPiece, PreparedMassif, PreparedMountPenguin, PreparedPost,
+    PreparedRoadRun, PreparedScatterChunk, RoadRunKind, ScatterInstance,
+    closed_course_sync_ready_coords,
 };
+use super::far_road::{hide_far_slice, show_far_slice};
 use super::landmarks::stream::LandmarkStream;
 use super::scenery::{self, ScatterMeshCache, ScatterReport};
-use super::stream::{ENDLESS_HAZE_END, ENDLESS_HAZE_START};
 use super::terrain::{self, copy_haze, load_world_shader};
+use pp_world::{endless_haze, world_haze};
 
 /// Terrain triangle accounting for [`PENGUIN_PASS_WORLD`] logging.
 #[derive(Clone, Copy, Debug, Default)]
@@ -47,14 +47,29 @@ pub(crate) fn terrain_shader_material(
     theme: &Theme,
     field: &pp_world::Field,
 ) -> (Gd<ShaderMaterial>, bool) {
+    if field.trough().is_some() {
+        return super::trough::terrain_material(catalog, theme);
+    }
     let (mut material, textured) = terrain::terrain_material_for(catalog, theme);
-    let radius = field.haze_radius();
-    material.set_shader_parameter("haze_start", &(radius * 0.45).to_variant());
-    material.set_shader_parameter("haze_end", &(radius * 0.80).to_variant());
+    let (haze_start, haze_end) = world_haze(field.haze_radius());
+    set_shader_haze(&mut material, haze_start, haze_end);
     (material, textured)
 }
 
-pub(crate) fn horizon_peak_material(shared: &Gd<ShaderMaterial>) -> Gd<ShaderMaterial> {
+pub(crate) fn set_shader_haze(material: &mut Gd<ShaderMaterial>, haze_start: f32, haze_end: f32) {
+    material.set_shader_parameter("haze_start", &haze_start.to_variant());
+    material.set_shader_parameter("haze_end", &haze_end.to_variant());
+}
+
+pub(crate) fn apply_endless_haze(material: &mut Gd<ShaderMaterial>, view_distance_m: u16) {
+    let (haze_start, haze_end) = endless_haze(view_distance_m);
+    set_shader_haze(material, haze_start, haze_end);
+}
+
+pub(crate) fn horizon_peak_material(
+    haze_radius_m: f32,
+    shared: &Gd<ShaderMaterial>,
+) -> Gd<ShaderMaterial> {
     let loaded = load_world_shader("terrain.gdshader");
     let code = loaded.get_code().to_string().replacen(
         "render_mode diffuse_burley, specular_disabled;",
@@ -66,6 +81,8 @@ pub(crate) fn horizon_peak_material(shared: &Gd<ShaderMaterial>) -> Gd<ShaderMat
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     copy_haze(&mut material, shared);
+    let (haze_start, haze_end) = world_haze(haze_radius_m);
+    set_shader_haze(&mut material, haze_start, haze_end);
     material.set_shader_parameter("textured", &0.0_f32.to_variant());
     material.set_shader_parameter("ridge_haze_strength", &0.24_f32.to_variant());
     material
@@ -84,6 +101,7 @@ pub(crate) fn upload_terrain_chunk(
     // Layer 1 (cameras/lights) + layer 2 (terrain-only damp bank decals).
     node.set_layer_mask(super::water::TERRAIN_DECAL_RECEIVER_LAYERS);
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Terrain);
     attach_terrain_occluder(parent, chunk);
     chunk.triangle_count
 }
@@ -115,6 +133,10 @@ fn apply_viewport_occlusion(node: &Gd<Node3D>) {
 }
 
 fn ignore_occlusion(node: &mut Gd<MeshInstance3D>) {
+    node.set_ignore_occlusion_culling(true);
+}
+
+fn ignore_occlusion_batch(node: &mut Gd<MultiMeshInstance3D>) {
     node.set_ignore_occlusion_culling(true);
 }
 
@@ -227,6 +249,7 @@ pub(crate) fn upload_far_mesh(
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, material);
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Terrain);
     tris
 }
 
@@ -240,8 +263,8 @@ pub(crate) fn upload_horizon_peak(
     node.set_name("HorizonPeak");
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, material);
-    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Backdrop);
 }
 
 pub(crate) fn upload_volcano(
@@ -255,6 +278,7 @@ pub(crate) fn upload_volcano(
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, material);
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Backdrop);
 }
 
 pub(crate) fn upload_volcano_plume(
@@ -267,12 +291,77 @@ pub(crate) fn upload_volcano_plume(
     plume.set_name("Plume");
     plume.set_position(Vector3::new(origin[0], origin[1], origin[2]));
     plume.set_mesh(&mesh);
-    plume.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     let mut smoke = ShaderMaterial::new_gd();
     let smoke_shader = load_world_shader("volcano_plume.gdshader");
     smoke.set_shader(&smoke_shader);
     plume.set_surface_override_material(0, &smoke);
     parent.add_child(&plume);
+    super::shadows::apply(&mut plume, pp_world::ShadowKind::Atmosphere);
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct RoadMaterials {
+    entries: Vec<(RoadRunKind, bool, Gd<ShaderMaterial>)>,
+    haze_start: Option<f32>,
+    haze_end: Option<f32>,
+}
+
+impl RoadMaterials {
+    pub(crate) fn material(
+        &mut self,
+        kind: RoadRunKind,
+        is_branch: bool,
+        catalog: &Catalog,
+        theme: &Theme,
+    ) -> Gd<ShaderMaterial> {
+        if let Some((_, _, material)) = self
+            .entries
+            .iter()
+            .find(|(k, branch, _)| *k == kind && *branch == is_branch)
+        {
+            return material.clone();
+        }
+        let mut material = road_run_material(kind, catalog, theme);
+        // Both `ROAD_SHADER` and `STYLIZED_ROAD_SHADER` use `depth_prepass_alpha`, so in
+        // Forward Mobile they sort in the transparent pass by `render_priority`. Keep main
+        // road runs strictly ahead of branch spurs so the white edge line and gravel shoulder
+        // always composite cleanly over any branch junction seam.
+        material.set_render_priority(if is_branch { 0 } else { 2 });
+        material.set_shader_parameter(
+            "horizon_color",
+            &crate::theme::rgb(theme.sky.horizon).to_variant(),
+        );
+        if let (Some(haze_start), Some(haze_end)) = (self.haze_start, self.haze_end) {
+            material.set_shader_parameter("haze_start", &haze_start.to_variant());
+            material.set_shader_parameter("haze_end", &haze_end.to_variant());
+        }
+        register_weather_material(&material, road_run_takes_wetness(kind));
+        register_road_haze_material(&material);
+        self.entries.push((kind, is_branch, material.clone()));
+        material
+    }
+
+    pub(crate) fn set_haze_range(&mut self, haze_start: f32, haze_end: f32) {
+        self.haze_start = Some(haze_start);
+        self.haze_end = Some(haze_end);
+        for (_, _, material) in &mut self.entries {
+            material.set_shader_parameter("haze_start", &haze_start.to_variant());
+            material.set_shader_parameter("haze_end", &haze_end.to_variant());
+        }
+    }
+}
+
+#[must_use]
+fn road_run_takes_wetness(kind: RoadRunKind) -> bool {
+    matches!(
+        kind,
+        RoadRunKind::Asphalt
+            | RoadRunKind::Cobble
+            | RoadRunKind::Brick
+            | RoadRunKind::RoadGravel
+            | RoadRunKind::RoadDirt
+            | RoadRunKind::RoadSalt
+    )
 }
 
 pub(crate) fn upload_road_run(
@@ -281,31 +370,27 @@ pub(crate) fn upload_road_run(
     catalog: &Catalog,
     theme: &Theme,
     trail: bool,
+    road_materials: &mut RoadMaterials,
 ) {
     if run.mesh.positions.len() < 2 {
         return;
     }
     let mesh = mesh_util::upload_mesh(&run.mesh);
-    let mut material = road_run_material(run.kind, catalog, theme);
-    // Both `ROAD_SHADER` and `STYLIZED_ROAD_SHADER` use `depth_prepass_alpha`, so in
-    // Forward Mobile they sort in the transparent pass by `render_priority`. Keep main
-    // road runs strictly ahead of branch spurs so the white edge line and gravel shoulder
-    // always composite cleanly over any branch junction seam.
-    material.set_render_priority(if run.is_branch { 0 } else { 2 });
+    let material = road_materials.material(run.kind, run.is_branch, catalog, theme);
     let mut node = MeshInstance3D::new_alloc();
     let name = road_run_node_name(run.kind, run.index);
     node.set_name(&name);
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, &material);
-    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     ignore_occlusion(&mut node);
     if trail {
         node.set_position(Vector3::new(0.0, -pp_ground::ROAD_BED_CLEARANCE_M, 0.0));
     }
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Road);
 }
 
-fn road_run_node_name(kind: RoadRunKind, index: usize) -> String {
+pub(crate) fn road_run_node_name(kind: RoadRunKind, index: usize) -> String {
     match kind {
         RoadRunKind::Asphalt
         | RoadRunKind::Cobble
@@ -344,15 +429,28 @@ fn road_run_material(kind: RoadRunKind, catalog: &Catalog, theme: &Theme) -> Gd<
     }
 }
 
-pub(crate) fn upload_guard_rails(parent: &mut Gd<Node3D>, data: &super::bake::MeshData) {
+pub(crate) fn upload_guard_rails(
+    parent: &mut Gd<Node3D>,
+    data: &super::bake::MeshData,
+    index: usize,
+) {
     let mut mesh = mesh_util::upload_mesh(data);
     let material = matte_vertex_color_material(0.92);
     mesh.surface_set_material(0, &material);
     let mut node = MeshInstance3D::new_alloc();
-    node.set_name("GuardRails");
+    node.set_name(&guard_rails_child_name(index));
     node.set_mesh(&mesh);
     ignore_occlusion(&mut node);
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Rail);
+}
+
+fn guard_rails_child_name(index: usize) -> String {
+    if index == 0 {
+        "GuardRails".to_owned()
+    } else {
+        format!("GuardRails{index}")
+    }
 }
 
 fn matte_vertex_color_material(roughness: f32) -> Gd<StandardMaterial3D> {
@@ -388,6 +486,7 @@ pub(crate) fn upload_gallery_piece(
     node.set_scale(Vector3::new(1.0, piece.scale_y, piece.scale_z));
     ignore_occlusion(&mut node);
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Structure);
     if attach_tunnel_lantern && piece.prop_id == "pp_rock_tunnel_bay" {
         let mut light = OmniLight3D::new_alloc();
         light.set_name("TunnelLantern");
@@ -444,6 +543,7 @@ pub(crate) fn upload_bridge(
     node.set_rotation(Vector3::new(bridge.pitch, bridge.yaw, 0.0));
     node.set_scale(Vector3::new(1.0, bridge.scale_y, bridge.scale_z));
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Structure);
     for piece in &bridge.water {
         let Some(water_prop) = catalog.prop(piece.prop_id) else {
             continue;
@@ -458,6 +558,7 @@ pub(crate) fn upload_bridge(
         ));
         water.set_rotation(Vector3::new(0.0, piece.yaw, 0.0));
         parent.add_child(&water);
+        super::shadows::apply(&mut water, pp_world::ShadowKind::Water);
     }
     true
 }
@@ -481,8 +582,8 @@ pub(crate) fn upload_mount_penguin(
         node.set_rotation(Vector3::new(0.0, mount.yaw, 0.0));
         let uniform = mount.scale;
         node.set_scale(Vector3::new(uniform, uniform, uniform));
-        node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         parent.add_child(&node);
+        super::shadows::apply(&mut node, pp_world::ShadowKind::Backdrop);
     }
     upload_massifs(parent, &mount.massifs, catalog);
 }
@@ -512,29 +613,10 @@ pub(crate) fn upload_massifs(
         node.set_rotation(Vector3::new(0.0, massif.yaw, 0.0));
         let uniform = massif.scale;
         node.set_scale(Vector3::new(uniform, uniform, uniform));
-        node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         group.add_child(&node);
+        super::shadows::apply(&mut node, pp_world::ShadowKind::Backdrop);
     }
     parent.add_child(&group);
-}
-
-#[must_use]
-pub(crate) fn upload_hut(parent: &mut Gd<Node3D>, hut: &PreparedHut, catalog: &Catalog) -> bool {
-    let Some(prop) = catalog.prop("pp_hut") else {
-        return false;
-    };
-    let mut node = MeshInstance3D::new_alloc();
-    node.set_name("Hut");
-    node.set_mesh(&prop.mesh);
-    node.set_position(Vector3::new(
-        hut.position[0],
-        hut.position[1],
-        hut.position[2],
-    ));
-    node.set_rotation(Vector3::new(0.0, hut.yaw, 0.0));
-    ignore_occlusion(&mut node);
-    parent.add_child(&node);
-    true
 }
 
 fn resolve_start_arch_id<'a>(catalog: &Catalog, theme: &'a Theme) -> &'a str {
@@ -570,6 +652,7 @@ pub(crate) fn upload_start_arch(
     node.look_at_from_position(origin, aim);
     ignore_occlusion(&mut node);
     parent.add_child(&node);
+    super::shadows::apply(&mut node, pp_world::ShadowKind::Structure);
     true
 }
 
@@ -634,46 +717,46 @@ pub(crate) fn upload_scatter_chunk(
     }
 }
 
-/// Extra path distance beyond the chunk keep window for road scenery and landmarks.
-pub(crate) const CLOSED_SCENERY_PAD_M: f64 = 192.0;
-
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ClosedSceneryMeta {
-    pub roads: Vec<(f64, f64)>,
-    pub bridges: Vec<(f64, f64)>,
-    pub galleries: Vec<f64>,
-    pub posts: Vec<f64>,
-    pub furniture: Vec<f64>,
-    pub hut: Option<f64>,
-    pub guard_rails: Option<(f64, f64)>,
-    pub rivers: Vec<(f64, f64)>,
-    pub arch_m: f64,
+    pub stream: super::stream_items::SceneryStreamItems,
 }
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ClosedSceneryLoaded {
+    pub road_materials: RoadMaterials,
     pub roads: HashSet<usize>,
     pub bridges: HashSet<usize>,
     pub galleries: HashSet<usize>,
     pub posts: HashSet<usize>,
     pub furniture: HashSet<usize>,
     pub rivers: HashSet<usize>,
-    pub hut: bool,
-    pub guard_rails: bool,
-    pub arch_crowds: bool,
+    pub guard_rails: HashSet<usize>,
+    pub start_arch: bool,
+    /// Distant road slices, keyed by the same index as [`Self::roads`].
+    pub far_road: HashMap<usize, Gd<MeshInstance3D>>,
+    pub crowds: HashSet<usize>,
+    /// Crowd indices that were attempted but spawned zero fans (do not retry).
+    pub crowds_abandoned: HashSet<usize>,
+    pub fan_meshes: Option<super::crowds::FanMeshSet>,
+    pub crowd_revision: u64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ClosedSceneryTask {
     Road(usize),
     River(usize),
     Bridge(usize),
     Gallery(usize),
-    Hut,
-    GuardRails,
-    ArchCrowds,
+    GuardRails(usize),
+    StartArch,
+    Crowd(usize),
     Post(usize),
     Furniture(usize),
+}
+
+fn bump_crowd_revision(loaded: &mut ClosedSceneryLoaded) {
+    loaded.crowd_revision = loaded.crowd_revision.wrapping_add(1);
 }
 
 /// Scene parents and bake state for one closed-scenery upload or stream step.
@@ -698,8 +781,10 @@ impl ClosedSceneryUpload<'_> {
                         self.catalog,
                         self.theme,
                         self.prepared.trail,
+                        &mut self.loaded.road_materials,
                     );
                     self.loaded.roads.insert(*index);
+                    hide_far_slice(self.loaded, *index);
                     return true;
                 }
                 false
@@ -727,81 +812,134 @@ impl ClosedSceneryUpload<'_> {
                 true
             }
             ClosedSceneryTask::Gallery(index) => {
-                let Some(piece) = self.prepared.galleries.get(*index) else {
-                    return false;
-                };
-                ensure_galleries_group(self.scenery_parent);
-                let mut slot = Node3D::new_alloc();
-                slot.set_name(&format!("GallerySlot{index}"));
-                let attach_tunnel_lantern =
-                    piece.prop_id == "pp_rock_tunnel_bay" && index.is_multiple_of(2);
-                if !upload_gallery_piece(&mut slot, piece, self.catalog, attach_tunnel_lantern) {
-                    slot.queue_free();
+                if !upload_gallery_group(self.scenery_parent, self.prepared, self.catalog, *index) {
                     return false;
                 }
-                let Some(mut group) = self.scenery_parent.try_get_node_as::<Node3D>("Galleries")
-                else {
-                    slot.queue_free();
-                    return false;
-                };
-                group.add_child(&slot);
                 self.loaded.galleries.insert(*index);
                 true
             }
-            ClosedSceneryTask::Hut => {
-                let Some(ref hut) = self.prepared.hut else {
+            ClosedSceneryTask::GuardRails(index) => {
+                let Some(rails) = self.prepared.guard_rails.get(*index) else {
                     return false;
                 };
-                if !upload_hut(self.scenery_parent, hut, self.catalog) {
-                    return false;
-                }
-                self.loaded.hut = true;
+                upload_guard_rails(self.scenery_parent, &rails.mesh, *index);
+                self.loaded.guard_rails.insert(*index);
                 true
             }
-            ClosedSceneryTask::GuardRails => {
-                if let Some(ref rails) = self.prepared.guard_rails {
-                    upload_guard_rails(self.scenery_parent, rails);
-                    self.loaded.guard_rails = true;
+            ClosedSceneryTask::StartArch => {
+                let Some(ref arch) = self.prepared.arch else {
+                    return false;
+                };
+                if !upload_start_arch(self.scenery_parent, arch, self.theme, self.catalog) {
+                    return false;
+                }
+                self.loaded.start_arch = true;
+                true
+            }
+            ClosedSceneryTask::Crowd(index) => {
+                if self.loaded.crowds_abandoned.contains(index) {
                     return true;
                 }
-                false
-            }
-            ClosedSceneryTask::ArchCrowds => {
-                if let Some(ref arch) = self.prepared.arch
-                    && !upload_start_arch(self.scenery_parent, arch, self.theme, self.catalog)
-                {
-                    return false;
+                if self.loaded.crowds.contains(index) {
+                    return true;
                 }
-                super::crowds::spawn_course_crowds(
-                    self.scenery_parent,
-                    &self.prepared.course,
-                    &self.prepared.field,
-                    &self.prepared.ground_plan,
-                    self.theme,
-                    self.catalog,
-                );
-                self.loaded.arch_crowds = true;
-                true
-            }
-            ClosedSceneryTask::Post(index) => {
-                let Some(post) = self.prepared.posts.get(*index) else {
+                let Some(crowd) = self.prepared.crowds.get(*index) else {
                     return false;
                 };
-                if !upload_one_post(self.scenery_parent, post, self.catalog, *index) {
+                if self.loaded.fan_meshes.is_none() {
+                    if !course_fan_meshes_ready(self.catalog) {
+                        return false;
+                    }
+                    self.loaded.fan_meshes =
+                        Some(super::crowds::FanMeshSet::from_catalog(self.catalog));
+                }
+                let meshes = self.loaded.fan_meshes.as_ref().unwrap().clone();
+                if super::crowds::spawn_prepared_crowd(self.scenery_parent, crowd, &meshes) {
+                    self.loaded.crowds.insert(*index);
+                    bump_crowd_revision(self.loaded);
+                    true
+                } else {
+                    self.loaded.crowds_abandoned.insert(*index);
+                    bump_crowd_revision(self.loaded);
+                    true
+                }
+            }
+            ClosedSceneryTask::Post(index) => {
+                if !upload_post_group(self.scenery_parent, self.prepared, self.catalog, *index) {
                     return false;
                 }
                 self.loaded.posts.insert(*index);
                 true
             }
             ClosedSceneryTask::Furniture(index) => {
-                let Some(piece) = self.prepared.furniture.get(*index) else {
-                    return false;
-                };
-                if !upload_one_furniture(self.scenery_parent, piece, self.catalog, *index) {
+                if !upload_furniture_group(self.scenery_parent, self.prepared, self.catalog, *index)
+                {
                     return false;
                 }
                 self.loaded.furniture.insert(*index);
                 true
+            }
+        }
+    }
+
+    pub(crate) fn unload_task(&mut self, task: &ClosedSceneryTask) {
+        match task {
+            ClosedSceneryTask::Road(index) => {
+                if let Some(run) = self.prepared.road_runs.get(*index) {
+                    free_named_road(self.scenery_parent, run);
+                }
+                self.loaded.roads.remove(index);
+                show_far_slice(self.loaded, *index);
+            }
+            ClosedSceneryTask::River(index) => {
+                self.loaded.rivers.remove(index);
+            }
+            ClosedSceneryTask::Bridge(index) => {
+                free_child(self.scenery_parent, &format!("BridgeSlot{index}"));
+                self.loaded.bridges.remove(index);
+            }
+            ClosedSceneryTask::Gallery(index) => {
+                if let Some(mut galleries) =
+                    self.scenery_parent.try_get_node_as::<Node3D>("Galleries")
+                {
+                    free_child(
+                        &mut galleries,
+                        &gallery_group_node_name(self.prepared, *index),
+                    );
+                }
+                self.loaded.galleries.remove(index);
+            }
+            ClosedSceneryTask::GuardRails(index) => {
+                free_child(self.scenery_parent, &guard_rails_child_name(*index));
+                self.loaded.guard_rails.remove(index);
+            }
+            ClosedSceneryTask::StartArch => {
+                free_child(self.scenery_parent, "StartArch");
+                self.loaded.start_arch = false;
+            }
+            ClosedSceneryTask::Crowd(index) => {
+                if let Some(crowd) = self.prepared.crowds.get(*index)
+                    && let Some(mut crowds) =
+                        self.scenery_parent.try_get_node_as::<Node3D>("Crowds")
+                {
+                    free_child(&mut crowds, &crowd.name);
+                }
+                self.loaded.crowds.remove(index);
+                bump_crowd_revision(self.loaded);
+            }
+            ClosedSceneryTask::Post(index) => {
+                free_child(
+                    self.scenery_parent,
+                    &post_group_node_name(self.prepared, *index),
+                );
+                self.loaded.posts.remove(index);
+            }
+            ClosedSceneryTask::Furniture(index) => {
+                free_child(
+                    self.scenery_parent,
+                    &furniture_group_node_name(self.prepared, *index),
+                );
+                self.loaded.furniture.remove(index);
             }
         }
     }
@@ -814,70 +952,9 @@ pub(crate) struct ClosedStreamInstall {
 }
 
 #[must_use]
-pub(crate) fn closed_path_keep_window(rider_m: f64, cfg: &PlannerConfig) -> (f64, f64) {
-    let pad = CLOSED_SCENERY_PAD_M;
-    (
-        rider_m - cfg.lookbehind_m - cfg.unload_margin_m - pad,
-        rider_m + cfg.lookahead_m + cfg.unload_margin_m + pad,
-    )
-}
-
-#[must_use]
 pub(crate) fn build_closed_scenery_meta(prepared: &PreparedClosedWorld) -> ClosedSceneryMeta {
-    let samples = prepared.samples.as_slice();
     ClosedSceneryMeta {
-        roads: prepared
-            .road_runs
-            .iter()
-            .map(|run| mesh_path_span(samples, &run.mesh))
-            .collect(),
-        bridges: prepared
-            .bridges
-            .iter()
-            .map(|bridge| (bridge.travel_start_m, bridge.travel_end_m))
-            .collect(),
-        galleries: prepared
-            .galleries
-            .iter()
-            .map(|piece| piece.distance_m)
-            .collect(),
-        posts: prepared
-            .posts
-            .iter()
-            .map(|post| {
-                nearest_center_distance(
-                    samples,
-                    post.position[0],
-                    post.position[1],
-                    post.position[2],
-                )
-            })
-            .collect(),
-        furniture: prepared
-            .furniture
-            .iter()
-            .map(|piece| {
-                nearest_center_distance(
-                    samples,
-                    piece.position[0],
-                    piece.position[1],
-                    piece.position[2],
-                )
-            })
-            .collect(),
-        hut: prepared.hut.as_ref().map(|hut| {
-            nearest_center_distance(samples, hut.position[0], hut.position[1], hut.position[2])
-        }),
-        guard_rails: prepared
-            .guard_rails
-            .as_ref()
-            .map(|mesh| mesh_path_span(samples, mesh)),
-        rivers: prepared
-            .rivers
-            .iter()
-            .map(|river| river_path_span(samples, prepared.course.length_m(), river))
-            .collect(),
-        arch_m: 0.0,
+        stream: super::stream_items::build_scenery_stream_items(prepared),
     }
 }
 
@@ -888,66 +965,16 @@ pub(crate) fn closed_scenery_tasks_for_window(
     rider_m: f64,
     cfg: &PlannerConfig,
 ) -> Vec<ClosedSceneryTask> {
-    let mut tasks = Vec::new();
-    for (index, span) in meta.roads.iter().enumerate() {
-        if closed_span_in_keep_window(&prepared.course, rider_m, span.0, span.1, cfg) {
-            tasks.push(ClosedSceneryTask::Road(index));
-        }
-    }
-    for (index, span) in meta.bridges.iter().enumerate() {
-        if closed_span_in_keep_window(&prepared.course, rider_m, span.0, span.1, cfg) {
-            tasks.push(ClosedSceneryTask::Bridge(index));
-        }
-    }
-    for (index, &dist) in meta.galleries.iter().enumerate() {
-        if closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg) {
-            tasks.push(ClosedSceneryTask::Gallery(index));
-        }
-    }
-    if let Some(dist) = meta.hut
-        && closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg)
-    {
-        tasks.push(ClosedSceneryTask::Hut);
-    }
-    if let Some((lo, hi)) = meta.guard_rails
-        && closed_span_in_keep_window(&prepared.course, rider_m, lo, hi, cfg)
-    {
-        tasks.push(ClosedSceneryTask::GuardRails);
-    }
-    for (index, span) in meta.rivers.iter().enumerate() {
-        if closed_span_in_keep_window(&prepared.course, rider_m, span.0, span.1, cfg) {
-            tasks.push(ClosedSceneryTask::River(index));
-        }
-    }
-    if closed_point_in_keep_window(&prepared.course, rider_m, meta.arch_m, cfg) {
-        tasks.push(ClosedSceneryTask::ArchCrowds);
-    }
-    for (index, &dist) in meta.posts.iter().enumerate() {
-        if closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg) {
-            tasks.push(ClosedSceneryTask::Post(index));
-        }
-    }
-    for (index, &dist) in meta.furniture.iter().enumerate() {
-        if closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg) {
-            tasks.push(ClosedSceneryTask::Furniture(index));
-        }
-    }
-    if prepared.trail {
-        return tasks
-            .into_iter()
-            .filter(|task| {
-                !matches!(
-                    task,
-                    ClosedSceneryTask::Hut
-                        | ClosedSceneryTask::GuardRails
-                        | ClosedSceneryTask::ArchCrowds
-                        | ClosedSceneryTask::Post(_)
-                        | ClosedSceneryTask::Furniture(_)
-                )
-            })
-            .collect();
-    }
-    tasks
+    pp_world::startup_wanted(
+        &meta.stream.items,
+        rider_m,
+        prepared.course.length_m(),
+        prepared.course.is_closed(),
+        cfg,
+    )
+    .into_iter()
+    .filter_map(|index| meta.stream.tasks.get(index).copied())
+    .collect()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -957,13 +984,18 @@ pub(crate) fn sync_closed_scenery_window(
     prepared: &PreparedClosedWorld,
     meta: &ClosedSceneryMeta,
     loaded: &mut ClosedSceneryLoaded,
+    selector: &mut StreamSelector,
     rider_m: f64,
+    rider_pos: [f32; 2],
+    now_s: f64,
     theme: &Theme,
     catalog: &Catalog,
     load_budget: usize,
     unload_budget: usize,
     cfg: &PlannerConfig,
+    flush: bool,
 ) {
+    selector.update(rider_m, rider_pos, cfg, &prepared.sightlines, now_s);
     let mut upload = ClosedSceneryUpload {
         scenery_parent,
         terrain_group,
@@ -973,219 +1005,55 @@ pub(crate) fn sync_closed_scenery_window(
         catalog,
     };
     let mut loads = 0usize;
-    for (index, span) in meta.roads.iter().enumerate() {
-        let want = closed_span_in_keep_window(&prepared.course, rider_m, span.0, span.1, cfg);
-        if want && !upload.loaded.roads.contains(&index) && loads < load_budget {
-            upload.run_task(&ClosedSceneryTask::Road(index));
-            loads += 1;
+    let mut load_i = 0usize;
+    while loads < load_budget {
+        let Some(item) = selector.load_queue().get(load_i).copied() else {
+            break;
+        };
+        let Some(task) = meta.stream.tasks.get(item).copied() else {
+            load_i += 1;
+            continue;
+        };
+        if matches!(task, ClosedSceneryTask::Crowd(index) if upload.loaded.crowds_abandoned.contains(&index))
+        {
+            selector.abandon(item);
+            continue;
         }
-    }
-    for (index, span) in meta.bridges.iter().enumerate() {
-        let want = closed_span_in_keep_window(&prepared.course, rider_m, span.0, span.1, cfg);
-        if want && !upload.loaded.bridges.contains(&index) && loads < load_budget {
-            let task = ClosedSceneryTask::Bridge(index);
-            if closed_scenery_task_ready(catalog, prepared, theme, &task) {
-                if upload.run_task(&task) {
-                    loads += 1;
-                }
-            } else {
-                touch_closed_scenery_task(catalog, prepared, theme, &task);
-            }
-        }
-    }
-    for (index, &dist) in meta.galleries.iter().enumerate() {
-        let want = closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg);
-        if want && !upload.loaded.galleries.contains(&index) && loads < load_budget {
-            let task = ClosedSceneryTask::Gallery(index);
-            if closed_scenery_task_ready(catalog, prepared, theme, &task) {
-                if upload.run_task(&task) {
-                    loads += 1;
-                }
-            } else {
-                touch_closed_scenery_task(catalog, prepared, theme, &task);
-            }
-        }
-    }
-    if let Some(dist) = meta.hut {
-        let want = closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg);
-        if want && !upload.loaded.hut && loads < load_budget {
-            let task = ClosedSceneryTask::Hut;
-            if closed_scenery_task_ready(catalog, prepared, theme, &task) {
-                if upload.run_task(&task) {
-                    loads += 1;
-                }
-            } else {
-                touch_closed_scenery_task(catalog, prepared, theme, &task);
-            }
-        }
-    }
-    if let Some((lo, hi)) = meta.guard_rails {
-        let want = closed_span_in_keep_window(&prepared.course, rider_m, lo, hi, cfg);
-        if want && !upload.loaded.guard_rails && loads < load_budget {
-            upload.run_task(&ClosedSceneryTask::GuardRails);
-            loads += 1;
-        }
-    }
-    for (index, span) in meta.rivers.iter().enumerate() {
-        let want = closed_span_in_keep_window(&prepared.course, rider_m, span.0, span.1, cfg);
-        if want && !upload.loaded.rivers.contains(&index) && loads < load_budget {
-            upload.run_task(&ClosedSceneryTask::River(index));
-            loads += 1;
-        }
-    }
-    if closed_point_in_keep_window(&prepared.course, rider_m, meta.arch_m, cfg)
-        && !upload.loaded.arch_crowds
-        && loads < load_budget
-    {
-        let task = ClosedSceneryTask::ArchCrowds;
         if closed_scenery_task_ready(catalog, prepared, theme, &task) {
             if upload.run_task(&task) {
+                if matches!(task, ClosedSceneryTask::Crowd(index) if upload.loaded.crowds_abandoned.contains(&index))
+                {
+                    selector.abandon(item);
+                } else {
+                    selector.mark_loaded(item);
+                }
                 loads += 1;
+            } else if flush {
+                selector.abandon(item);
+            } else {
+                load_i += 1;
             }
         } else {
             touch_closed_scenery_task(catalog, prepared, theme, &task);
-        }
-    }
-    for (index, &dist) in meta.posts.iter().enumerate() {
-        let want = closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg);
-        if want && !upload.loaded.posts.contains(&index) && loads < load_budget {
-            let task = ClosedSceneryTask::Post(index);
-            if closed_scenery_task_ready(catalog, prepared, theme, &task) {
-                if upload.run_task(&task) {
-                    loads += 1;
-                }
-            } else {
-                touch_closed_scenery_task(catalog, prepared, theme, &task);
-            }
-        }
-    }
-    for (index, &dist) in meta.furniture.iter().enumerate() {
-        let want = closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg);
-        if want && !upload.loaded.furniture.contains(&index) && loads < load_budget {
-            let task = ClosedSceneryTask::Furniture(index);
-            if closed_scenery_task_ready(catalog, prepared, theme, &task) {
-                if upload.run_task(&task) {
-                    loads += 1;
-                }
-            } else {
-                touch_closed_scenery_task(catalog, prepared, theme, &task);
-            }
+            load_i += 1;
         }
     }
     if unload_budget == 0 {
         return;
     }
     let mut unloads = 0usize;
-    let road_indices: Vec<_> = upload.loaded.roads.iter().copied().collect();
-    for index in road_indices {
-        let Some(span) = meta.roads.get(index) else {
+    let mut unload_i = 0usize;
+    while unloads < unload_budget {
+        let Some(item) = selector.unload_queue().get(unload_i).copied() else {
+            break;
+        };
+        let Some(task) = meta.stream.tasks.get(item).copied() else {
+            unload_i += 1;
             continue;
         };
-        if closed_span_in_keep_window(&prepared.course, rider_m, span.0, span.1, cfg) {
-            continue;
-        }
-        free_named_road(upload.scenery_parent, &prepared.road_runs[index]);
-        upload.loaded.roads.remove(&index);
+        upload.unload_task(&task);
+        selector.mark_unloaded(item);
         unloads += 1;
-        if unloads >= unload_budget {
-            return;
-        }
-    }
-    for index in upload.loaded.bridges.iter().copied().collect::<Vec<_>>() {
-        let span = meta.bridges[index];
-        if closed_span_in_keep_window(&prepared.course, rider_m, span.0, span.1, cfg) {
-            continue;
-        }
-        free_child(upload.scenery_parent, &format!("BridgeSlot{index}"));
-        upload.loaded.bridges.remove(&index);
-        unloads += 1;
-        if unloads >= unload_budget {
-            return;
-        }
-    }
-    for index in upload.loaded.galleries.iter().copied().collect::<Vec<_>>() {
-        if closed_point_in_keep_window(&prepared.course, rider_m, meta.galleries[index], cfg) {
-            continue;
-        }
-        if let Some(mut galleries) = upload.scenery_parent.try_get_node_as::<Node3D>("Galleries") {
-            free_child(&mut galleries, &format!("GallerySlot{index}"));
-        }
-        upload.loaded.galleries.remove(&index);
-        unloads += 1;
-        if unloads >= unload_budget {
-            return;
-        }
-    }
-    if upload.loaded.hut
-        && let Some(dist) = meta.hut
-        && !closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg)
-    {
-        free_child(upload.scenery_parent, "Hut");
-        upload.loaded.hut = false;
-        unloads += 1;
-        if unloads >= unload_budget {
-            return;
-        }
-    }
-    if upload.loaded.guard_rails
-        && let Some((lo, hi)) = meta.guard_rails
-        && !closed_span_in_keep_window(&prepared.course, rider_m, lo, hi, cfg)
-    {
-        free_child(upload.scenery_parent, "GuardRails");
-        upload.loaded.guard_rails = false;
-        unloads += 1;
-        if unloads >= unload_budget {
-            return;
-        }
-    }
-    for index in upload.loaded.rivers.iter().copied().collect::<Vec<_>>() {
-        let span = meta.rivers[index];
-        if closed_span_in_keep_window(&prepared.course, rider_m, span.0, span.1, cfg) {
-            continue;
-        }
-        if let Some(river) = prepared.rivers.get(index)
-            && let Some(mut rivers) = upload.terrain_group.try_get_node_as::<Node3D>("Rivers")
-        {
-            free_child(&mut rivers, &format!("River_{}", river.id));
-        }
-        upload.loaded.rivers.remove(&index);
-        unloads += 1;
-        if unloads >= unload_budget {
-            return;
-        }
-    }
-    if upload.loaded.arch_crowds
-        && !closed_point_in_keep_window(&prepared.course, rider_m, meta.arch_m, cfg)
-    {
-        free_child(upload.scenery_parent, "StartArch");
-        free_child(upload.scenery_parent, "Crowds");
-        upload.loaded.arch_crowds = false;
-        unloads += 1;
-        if unloads >= unload_budget {
-            return;
-        }
-    }
-    for index in upload.loaded.posts.iter().copied().collect::<Vec<_>>() {
-        if closed_point_in_keep_window(&prepared.course, rider_m, meta.posts[index], cfg) {
-            continue;
-        }
-        free_child(upload.scenery_parent, &format!("Post{index}"));
-        upload.loaded.posts.remove(&index);
-        unloads += 1;
-        if unloads >= unload_budget {
-            return;
-        }
-    }
-    for index in upload.loaded.furniture.iter().copied().collect::<Vec<_>>() {
-        if closed_point_in_keep_window(&prepared.course, rider_m, meta.furniture[index], cfg) {
-            continue;
-        }
-        free_child(upload.scenery_parent, &format!("Furniture{index}"));
-        upload.loaded.furniture.remove(&index);
-        unloads += 1;
-        if unloads >= unload_budget {
-            return;
-        }
     }
 }
 
@@ -1196,6 +1064,7 @@ fn free_named_road(parent: &mut Gd<Node3D>, run: &PreparedRoadRun) {
 
 fn free_child(parent: &mut Gd<Node3D>, name: &str) {
     if let Some(mut node) = parent.get_node_or_null(&NodePath::from(name)) {
+        parent.remove_child(&node);
         node.queue_free();
     }
 }
@@ -1237,6 +1106,7 @@ fn upload_one_post(
     ));
     ignore_occlusion(&mut node);
     parent.add_child(&node);
+    super::shadows::apply_prop(&mut node, prop_id);
     true
 }
 
@@ -1256,6 +1126,7 @@ fn upload_one_furniture(
     } else {
         piece.yaw
     };
+    let roll = if flip_180 { -piece.roll } else { piece.roll };
     let mut node = MeshInstance3D::new_alloc();
     node.set_name(&format!("Furniture{index}"));
     node.set_mesh(&prop.mesh);
@@ -1264,11 +1135,314 @@ fn upload_one_furniture(
         piece.position[1] + prop.lift * piece.scale,
         piece.position[2],
     ));
-    node.set_rotation(Vector3::new(0.0, yaw, 0.0));
+    node.set_rotation(Vector3::new(0.0, yaw, roll));
     node.set_scale(Vector3::new(piece.scale, piece.scale, piece.scale));
     ignore_occlusion(&mut node);
     parent.add_child(&node);
+    super::shadows::apply_prop(&mut node, piece.prop_id);
     true
+}
+
+fn gallery_group_node_name(prepared: &PreparedClosedWorld, group_index: usize) -> String {
+    match prepared.gallery_groups.get(group_index) {
+        Some(group) if group.members.len() == 1 => {
+            format!("GallerySlot{}", group.members[0])
+        }
+        _ => format!("GalleryBatch{group_index}"),
+    }
+}
+
+fn post_group_node_name(prepared: &PreparedClosedWorld, group_index: usize) -> String {
+    match prepared.post_groups.get(group_index) {
+        Some(group) if group.members.len() == 1 => format!("Post{}", group.members[0]),
+        _ => format!("PostBatch{group_index}"),
+    }
+}
+
+fn furniture_group_node_name(prepared: &PreparedClosedWorld, group_index: usize) -> String {
+    match prepared.furniture_groups.get(group_index) {
+        Some(group) if group.members.len() == 1 => format!("Furniture{}", group.members[0]),
+        _ => format!("FurnitureBatch{group_index}"),
+    }
+}
+
+fn post_prop_id(kind: &str) -> &'static str {
+    if kind == "marker" {
+        "pp_milestone"
+    } else {
+        "pp_delineator"
+    }
+}
+
+fn gallery_piece_transform(piece: &PreparedGalleryPiece, lift: f32) -> Transform3D {
+    scenery::trs_transform(
+        Vector3::new(
+            piece.position[0],
+            piece.position[1] + lift,
+            piece.position[2],
+        ),
+        Vector3::new(piece.pitch, piece.yaw, 0.0),
+        Vector3::new(1.0, piece.scale_y, piece.scale_z),
+    )
+}
+
+fn post_transform(post: &PreparedPost) -> Transform3D {
+    let y_off = if post.kind == "marker" { 0.83 } else { 0.43 };
+    Transform3D::new(
+        Basis::IDENTITY,
+        Vector3::new(post.position[0], post.position[1] - y_off, post.position[2]),
+    )
+}
+
+fn furniture_resolved_transform(
+    piece: &PreparedFurniture,
+    lift: f32,
+    flip_180: bool,
+) -> Transform3D {
+    let yaw = if flip_180 {
+        piece.yaw + std::f32::consts::PI
+    } else {
+        piece.yaw
+    };
+    let roll = if flip_180 { -piece.roll } else { piece.roll };
+    scenery::trs_transform(
+        Vector3::new(
+            piece.position[0],
+            piece.position[1] + lift * piece.scale,
+            piece.position[2],
+        ),
+        Vector3::new(0.0, yaw, roll),
+        Vector3::new(piece.scale, piece.scale, piece.scale),
+    )
+}
+
+fn spawn_mesh_batches(
+    parent: &mut Gd<Node3D>,
+    batches: &[(Gd<Mesh>, Vec<Transform3D>, pp_world::ShadowKind)],
+    ignore_occlusion_culling: bool,
+) {
+    for (batch_index, (mesh, xforms, kind)) in batches.iter().enumerate() {
+        let mut node = scenery::spawn_batched_multimesh(
+            parent,
+            mesh,
+            xforms,
+            &format!("Batch{batch_index}"),
+            *kind,
+        );
+        if ignore_occlusion_culling {
+            ignore_occlusion_batch(&mut node);
+        }
+    }
+}
+
+fn upload_gallery_group(
+    scenery_parent: &mut Gd<Node3D>,
+    prepared: &PreparedClosedWorld,
+    catalog: &Catalog,
+    group_index: usize,
+) -> bool {
+    let Some(group) = prepared.gallery_groups.get(group_index) else {
+        return false;
+    };
+    ensure_galleries_group(scenery_parent);
+    let Some(mut galleries) = scenery_parent.try_get_node_as::<Node3D>("Galleries") else {
+        return false;
+    };
+    if group.members.len() == 1 {
+        let piece_index = group.members[0];
+        let Some(piece) = prepared.galleries.get(piece_index) else {
+            return false;
+        };
+        let mut slot = Node3D::new_alloc();
+        slot.set_name(&format!("GallerySlot{piece_index}"));
+        let attach_tunnel_lantern =
+            piece.prop_id == "pp_rock_tunnel_bay" && piece_index.is_multiple_of(2);
+        if !upload_gallery_piece(&mut slot, piece, catalog, attach_tunnel_lantern) {
+            slot.queue_free();
+            return false;
+        }
+        galleries.add_child(&slot);
+        return true;
+    }
+    let mut by_mesh: Vec<(InstanceId, Gd<Mesh>, Vec<Transform3D>)> = Vec::new();
+    for &piece_index in &group.members {
+        let Some(piece) = prepared.galleries.get(piece_index) else {
+            return false;
+        };
+        let Some(prop) = catalog.prop(piece.prop_id) else {
+            return false;
+        };
+        let mesh_id = prop.mesh.instance_id();
+        let xform = gallery_piece_transform(piece, prop.lift);
+        if let Some((_, _, xforms)) = by_mesh.iter_mut().find(|(id, _, _)| *id == mesh_id) {
+            xforms.push(xform);
+        } else {
+            by_mesh.push((mesh_id, prop.mesh.clone(), vec![xform]));
+        }
+    }
+    let mut slot = Node3D::new_alloc();
+    slot.set_name(&format!("GalleryBatch{group_index}"));
+    let batches: Vec<_> = by_mesh
+        .into_iter()
+        .map(|(_, mesh, xforms)| (mesh, xforms, pp_world::ShadowKind::Structure))
+        .collect();
+    spawn_mesh_batches(&mut slot, &batches, true);
+    galleries.add_child(&slot);
+    true
+}
+
+fn upload_post_group(
+    parent: &mut Gd<Node3D>,
+    prepared: &PreparedClosedWorld,
+    catalog: &Catalog,
+    group_index: usize,
+) -> bool {
+    let Some(group) = prepared.post_groups.get(group_index) else {
+        return false;
+    };
+    if group.members.len() == 1 {
+        let piece_index = group.members[0];
+        let Some(post) = prepared.posts.get(piece_index) else {
+            return false;
+        };
+        return upload_one_post(parent, post, catalog, piece_index);
+    }
+    let mut by_mesh: Vec<(InstanceId, Gd<Mesh>, Vec<Transform3D>, &'static str)> = Vec::new();
+    for &piece_index in &group.members {
+        let Some(post) = prepared.posts.get(piece_index) else {
+            return false;
+        };
+        let prop_id = post_prop_id(post.kind);
+        let Some(prop) = catalog.prop(prop_id) else {
+            return false;
+        };
+        let mesh_id = prop.mesh.instance_id();
+        let xform = post_transform(post);
+        if let Some((_, _, xforms, _)) = by_mesh.iter_mut().find(|(id, _, _, _)| *id == mesh_id) {
+            xforms.push(xform);
+        } else {
+            by_mesh.push((mesh_id, prop.mesh.clone(), vec![xform], prop_id));
+        }
+    }
+    let mut slot = Node3D::new_alloc();
+    slot.set_name(&format!("PostBatch{group_index}"));
+    let batches: Vec<_> = by_mesh
+        .into_iter()
+        .map(|(_, mesh, xforms, prop_id)| (mesh, xforms, pp_world::prop_shadow_kind(prop_id)))
+        .collect();
+    spawn_mesh_batches(&mut slot, &batches, true);
+    parent.add_child(&slot);
+    true
+}
+
+fn upload_furniture_group(
+    parent: &mut Gd<Node3D>,
+    prepared: &PreparedClosedWorld,
+    catalog: &Catalog,
+    group_index: usize,
+) -> bool {
+    let Some(group) = prepared.furniture_groups.get(group_index) else {
+        return false;
+    };
+    if group.members.len() == 1 {
+        let piece_index = group.members[0];
+        let Some(piece) = prepared.furniture.get(piece_index) else {
+            return false;
+        };
+        return upload_one_furniture(parent, piece, catalog, piece_index);
+    }
+    let mut by_mesh: Vec<(InstanceId, Gd<Mesh>, Vec<Transform3D>, &'static str)> = Vec::new();
+    for &piece_index in &group.members {
+        let Some(piece) = prepared.furniture.get(piece_index) else {
+            return false;
+        };
+        let seed = variant_seed_xz(piece.position[0], piece.position[2]);
+        let Some((prop, flip_180)) = catalog.prop_variant(piece.prop_id, seed) else {
+            return false;
+        };
+        let mesh_id = prop.mesh.instance_id();
+        let xform = furniture_resolved_transform(piece, prop.lift, flip_180);
+        if let Some((_, _, xforms, _)) = by_mesh.iter_mut().find(|(id, _, _, _)| *id == mesh_id) {
+            xforms.push(xform);
+        } else {
+            by_mesh.push((mesh_id, prop.mesh.clone(), vec![xform], piece.prop_id));
+        }
+    }
+    let mut slot = Node3D::new_alloc();
+    slot.set_name(&format!("FurnitureBatch{group_index}"));
+    let batches: Vec<_> = by_mesh
+        .into_iter()
+        .map(|(_, mesh, xforms, prop_id)| (mesh, xforms, pp_world::prop_shadow_kind(prop_id)))
+        .collect();
+    spawn_mesh_batches(&mut slot, &batches, true);
+    parent.add_child(&slot);
+    true
+}
+
+fn gallery_group_ready(catalog: &Catalog, prepared: &PreparedClosedWorld, index: usize) -> bool {
+    prepared.gallery_groups.get(index).is_none_or(|group| {
+        group.members.iter().all(|&member| {
+            prepared
+                .galleries
+                .get(member)
+                .is_none_or(|piece| !catalog.mesh_pending(piece.prop_id))
+        })
+    })
+}
+
+fn post_group_ready(catalog: &Catalog, prepared: &PreparedClosedWorld, index: usize) -> bool {
+    prepared.post_groups.get(index).is_some_and(|group| {
+        group.members.iter().all(|&member| {
+            prepared
+                .posts
+                .get(member)
+                .is_some_and(|post| !catalog.mesh_pending(post_prop_id(post.kind)))
+        })
+    })
+}
+
+fn furniture_group_ready(catalog: &Catalog, prepared: &PreparedClosedWorld, index: usize) -> bool {
+    prepared.furniture_groups.get(index).is_none_or(|group| {
+        group.members.iter().all(|&member| {
+            prepared
+                .furniture
+                .get(member)
+                .is_none_or(|piece| !catalog.mesh_pool_pending(piece.prop_id))
+        })
+    })
+}
+
+fn touch_gallery_group(catalog: &Catalog, prepared: &PreparedClosedWorld, index: usize) {
+    let Some(group) = prepared.gallery_groups.get(index) else {
+        return;
+    };
+    for &member in &group.members {
+        if let Some(piece) = prepared.galleries.get(member) {
+            let _ = catalog.prop(piece.prop_id);
+        }
+    }
+}
+
+fn touch_post_group(catalog: &Catalog, prepared: &PreparedClosedWorld, index: usize) {
+    let Some(group) = prepared.post_groups.get(index) else {
+        return;
+    };
+    for &member in &group.members {
+        if let Some(post) = prepared.posts.get(member) {
+            let _ = catalog.prop(post_prop_id(post.kind));
+        }
+    }
+}
+
+fn touch_furniture_group(catalog: &Catalog, prepared: &PreparedClosedWorld, index: usize) {
+    let Some(group) = prepared.furniture_groups.get(index) else {
+        return;
+    };
+    for &member in &group.members {
+        if let Some(piece) = prepared.furniture.get(member) {
+            catalog.touch_prop_pool(piece.prop_id);
+        }
+    }
 }
 
 fn bridge_assets_ready(catalog: &Catalog, bridge: &PreparedBridge) -> bool {
@@ -1291,14 +1465,14 @@ fn touch_bridge_assets(catalog: &Catalog, bridge: &PreparedBridge) {
 fn course_fan_meshes_ready(catalog: &Catalog) -> bool {
     FanVariant::ALL
         .iter()
-        .all(|variant| !catalog.part_mesh_pending(variant.manifest_id()))
+        .all(|variant| !catalog.skinned_scene_pending(variant.manifest_id()))
 }
 
 fn try_load_one_course_fan(catalog: &Catalog) {
     for variant in FanVariant::ALL {
         let id = variant.manifest_id();
-        if catalog.part_mesh_pending(id) {
-            let _ = catalog.part_prop(id);
+        if catalog.skinned_scene_pending(id) {
+            let _ = catalog.skinned_scene(id);
             return;
         }
     }
@@ -1316,34 +1490,20 @@ pub(crate) fn closed_scenery_task_ready(
             .bridges
             .get(*index)
             .is_some_and(|bridge| bridge_assets_ready(catalog, bridge)),
-        ClosedSceneryTask::Gallery(index) => prepared
-            .galleries
-            .get(*index)
-            .is_none_or(|piece| !catalog.mesh_pending(piece.prop_id)),
-        ClosedSceneryTask::Hut => prepared.hut.is_none() || !catalog.mesh_pending("pp_hut"),
-        ClosedSceneryTask::Post(index) => prepared.posts.get(*index).is_some_and(|post| {
-            let id = if post.kind == "marker" {
-                "pp_milestone"
-            } else {
-                "pp_delineator"
-            };
-            !catalog.mesh_pending(id)
-        }),
-        ClosedSceneryTask::Furniture(index) => prepared
-            .furniture
-            .get(*index)
-            .is_none_or(|piece| !catalog.mesh_pool_pending(piece.prop_id)),
-        ClosedSceneryTask::ArchCrowds => {
+        ClosedSceneryTask::Gallery(index) => gallery_group_ready(catalog, prepared, *index),
+        ClosedSceneryTask::Post(index) => post_group_ready(catalog, prepared, *index),
+        ClosedSceneryTask::Furniture(index) => furniture_group_ready(catalog, prepared, *index),
+        ClosedSceneryTask::StartArch => {
             let arch_id = resolve_start_arch_id(catalog, theme);
-            let arch_ready = prepared
+            prepared
                 .arch
                 .as_ref()
-                .is_none_or(|_| !catalog.mesh_pending(arch_id));
-            arch_ready && course_fan_meshes_ready(catalog)
+                .is_some_and(|_| !catalog.mesh_pending(arch_id))
         }
+        ClosedSceneryTask::Crowd(_) => course_fan_meshes_ready(catalog),
         ClosedSceneryTask::Road(_)
         | ClosedSceneryTask::River(_)
-        | ClosedSceneryTask::GuardRails => true,
+        | ClosedSceneryTask::GuardRails(_) => true,
     }
 }
 
@@ -1360,129 +1520,26 @@ pub(crate) fn touch_closed_scenery_task(
             }
         }
         ClosedSceneryTask::Gallery(index) => {
-            if let Some(piece) = prepared.galleries.get(*index) {
-                let _ = catalog.prop(piece.prop_id);
-            }
-        }
-        ClosedSceneryTask::Hut => {
-            let _ = catalog.prop("pp_hut");
+            touch_gallery_group(catalog, prepared, *index);
         }
         ClosedSceneryTask::Post(index) => {
-            if let Some(post) = prepared.posts.get(*index) {
-                let id = if post.kind == "marker" {
-                    "pp_milestone"
-                } else {
-                    "pp_delineator"
-                };
-                let _ = catalog.prop(id);
-            }
+            touch_post_group(catalog, prepared, *index);
         }
         ClosedSceneryTask::Furniture(index) => {
-            if let Some(piece) = prepared.furniture.get(*index) {
-                catalog.touch_prop_pool(piece.prop_id);
-            }
+            touch_furniture_group(catalog, prepared, *index);
         }
-        ClosedSceneryTask::ArchCrowds => {
+        ClosedSceneryTask::StartArch => {
             if prepared.arch.is_some() {
                 let _ = catalog.prop(resolve_start_arch_id(catalog, theme));
             }
+        }
+        ClosedSceneryTask::Crowd(_) => {
             try_load_one_course_fan(catalog);
         }
         ClosedSceneryTask::Road(_)
         | ClosedSceneryTask::River(_)
-        | ClosedSceneryTask::GuardRails => {}
+        | ClosedSceneryTask::GuardRails(_) => {}
     }
-}
-
-#[must_use]
-fn nearest_center_distance(samples: &[CenterPoint], x: f32, y: f32, z: f32) -> f64 {
-    let mut best_d2 = f32::MAX;
-    let mut best_m = 0.0_f64;
-    for sample in samples {
-        let dx = sample.position[0] - x;
-        let dy = sample.position[1] - y;
-        let dz = sample.position[2] - z;
-        let d2 = dx * dx + dy * dy + dz * dz;
-        if d2 < best_d2 {
-            best_d2 = d2;
-            best_m = sample.distance_m;
-        }
-    }
-    best_m
-}
-
-#[must_use]
-fn river_path_span(
-    samples: &[CenterPoint],
-    course_length_m: f64,
-    river: &PreparedRiver,
-) -> (f64, f64) {
-    match &river.kind {
-        PreparedWaterKind::WaterTable { .. } => (0.0, course_length_m),
-        PreparedWaterKind::Ribbon { centerline, .. } => {
-            if centerline.is_empty() {
-                return (0.0, 0.0);
-            }
-            let mut lo = f64::MAX;
-            let mut hi = f64::MIN;
-            for pos in centerline {
-                let d = nearest_center_distance(samples, pos[0], pos[1], pos[2]);
-                lo = lo.min(d);
-                hi = hi.max(d);
-            }
-            if lo > hi { (0.0, 0.0) } else { (lo, hi) }
-        }
-    }
-}
-
-#[must_use]
-fn mesh_path_span(samples: &[CenterPoint], mesh: &super::bake::MeshData) -> (f64, f64) {
-    points_path_span(samples, &mesh.positions)
-}
-
-fn points_path_span(samples: &[CenterPoint], points: &[[f32; 3]]) -> (f64, f64) {
-    if points.is_empty() {
-        return (0.0, 0.0);
-    }
-    let mut lo = f64::MAX;
-    let mut hi = f64::MIN;
-    for (index, pos) in points.iter().enumerate() {
-        if index.is_multiple_of(4) || index + 1 == points.len() {
-            let d = nearest_center_distance(samples, pos[0], pos[1], pos[2]);
-            lo = lo.min(d);
-            hi = hi.max(d);
-        }
-    }
-    if lo > hi { (0.0, 0.0) } else { (lo, hi) }
-}
-
-#[must_use]
-pub(crate) fn closed_point_in_keep_window(
-    course: &Course,
-    rider_m: f64,
-    point_m: f64,
-    cfg: &PlannerConfig,
-) -> bool {
-    closed_span_in_keep_window(course, rider_m, point_m, point_m, cfg)
-}
-
-#[must_use]
-fn closed_span_in_keep_window(
-    course: &Course,
-    rider_m: f64,
-    span_lo: f64,
-    span_hi: f64,
-    cfg: &PlannerConfig,
-) -> bool {
-    let (win_lo, win_hi) = closed_path_keep_window(rider_m, cfg);
-    pp_world::span_overlaps_path_keep_window(
-        span_lo,
-        span_hi,
-        win_lo,
-        win_hi,
-        course.length_m(),
-        course.is_closed(),
-    )
 }
 
 pub(crate) fn upload_closed_backdrop(
@@ -1493,7 +1550,12 @@ pub(crate) fn upload_closed_backdrop(
     terrain_material: &Gd<ShaderMaterial>,
     stats: &mut TerrainUploadStats,
 ) {
-    let horizon_mat = horizon_peak_material(terrain_material);
+    if let Some(trough) = prepared.trough.as_deref() {
+        stats.backdrop_tris =
+            super::trough::upload(terrain_group, trough, catalog, theme, terrain_material);
+        return;
+    }
+    let horizon_mat = horizon_peak_material(prepared.field.haze_radius(), terrain_material);
     if let Some((ref far_mesh, tris)) = prepared.far {
         stats.backdrop_tris = upload_far_mesh(terrain_group, far_mesh, tris, terrain_material);
     }
@@ -1631,7 +1693,7 @@ pub(crate) fn install_closed_streaming(
         count_trees(&prepared.scatter_layers, &prepared.scatter_chunks)
     );
 
-    stats.road_tris = prepared.samples.len().saturating_sub(1) as i32 * 2;
+    stats.road_tris = prepared.road_triangle_count();
     let report = prepared.scatter_report.clone();
     let closed_world = super::stream::ClosedWorld::from_staged(
         parent.clone(),
@@ -1646,6 +1708,7 @@ pub(crate) fn install_closed_streaming(
         scatter_cache,
         scenery_meta,
         scenery_loaded,
+        catalog,
         backdrop_pending,
     );
     ClosedStreamInstall {
@@ -1668,6 +1731,42 @@ fn count_trees(layers: &[crate::theme::ScatterLayer], chunks: &[PreparedScatterC
     trees
 }
 
+/// Upload a ready closed-course chunk: optional terrain plus scatter layers.
+pub(crate) fn upload_baked_closed_chunk(
+    chunk_root: &mut Gd<Node3D>,
+    prepared: &PreparedClosedWorld,
+    baked: &BakedChunk,
+    terrain_material: &Gd<godot::classes::ShaderMaterial>,
+    theme: &Theme,
+    catalog: &Catalog,
+    scatter_cache: &mut ScatterMeshCache,
+) -> (Gd<Node3D>, i32) {
+    let coord = baked.coord;
+    let mut group = Node3D::new_alloc();
+    group.set_name(&format!("Chunk{}_{}", coord.x, coord.z));
+    chunk_root.add_child(&group);
+    let tris = if let Some(chunk_mesh) = baked.terrain.as_ref() {
+        upload_terrain_chunk(&mut group, chunk_mesh, terrain_material)
+    } else {
+        0
+    };
+    for sc in &baked.scatter {
+        let Some(layer) = prepared.scatter_layers.get(sc.layer_index) else {
+            continue;
+        };
+        upload_scatter_chunk(
+            &mut group,
+            &prepared.field,
+            theme,
+            catalog,
+            layer,
+            sc,
+            scatter_cache,
+        );
+    }
+    (group, tris)
+}
+
 /// One closed-course chunk cell: corridor or fill terrain plus scatter layers.
 pub(crate) fn upload_closed_coord(
     chunk_root: &mut Gd<Node3D>,
@@ -1678,53 +1777,16 @@ pub(crate) fn upload_closed_coord(
     catalog: &Catalog,
     scatter_cache: &mut ScatterMeshCache,
 ) -> (Gd<Node3D>, i32) {
-    let mut group = Node3D::new_alloc();
-    group.set_name(&format!("Chunk{}_{}", coord.x, coord.z));
-    chunk_root.add_child(&group);
-    let chunk_mesh = prepared
-        .chunks
-        .iter()
-        .find(|c| c.cx == coord.x && c.cz == coord.z)
-        .cloned()
-        .unwrap_or_else(|| prepared.terrain_chunk_at(theme, coord));
-    let tris = upload_terrain_chunk(&mut group, &chunk_mesh, terrain_material);
-    let baked: Vec<_> = prepared
-        .scatter_chunks
-        .iter()
-        .filter(|c| c.cx == coord.x && c.cz == coord.z)
-        .collect();
-    if baked.is_empty() {
-        for sc in prepared.scatter_chunks_at(theme, coord) {
-            let Some(layer) = prepared.scatter_layers.get(sc.layer_index) else {
-                continue;
-            };
-            upload_scatter_chunk(
-                &mut group,
-                &prepared.field,
-                theme,
-                catalog,
-                layer,
-                &sc,
-                scatter_cache,
-            );
-        }
-    } else {
-        for sc in baked {
-            let Some(layer) = prepared.scatter_layers.get(sc.layer_index) else {
-                continue;
-            };
-            upload_scatter_chunk(
-                &mut group,
-                &prepared.field,
-                theme,
-                catalog,
-                layer,
-                sc,
-                scatter_cache,
-            );
-        }
-    }
-    (group, tris)
+    let baked = prepared.bake_chunk(theme, coord);
+    upload_baked_closed_chunk(
+        chunk_root,
+        prepared,
+        &baked,
+        terrain_material,
+        theme,
+        catalog,
+        scatter_cache,
+    )
 }
 
 pub(crate) fn upload_endless_primeds(
@@ -1733,18 +1795,12 @@ pub(crate) fn upload_endless_primeds(
     catalog: &Catalog,
     theme: &Theme,
     chunk_root: &mut Gd<Node3D>,
+    material: &Gd<ShaderMaterial>,
     coords: &[ChunkCoord],
-) -> HashMap<(i32, i32), Gd<Node3D>> {
-    let (mut material, _) = terrain_shader_material(catalog, theme, &prepared.field);
-    material.set_shader_parameter("haze_start", &ENDLESS_HAZE_START.to_variant());
-    material.set_shader_parameter("haze_end", &ENDLESS_HAZE_END.to_variant());
-    material.set_shader_parameter(
-        "textured",
-        &(if prepared.textured { 1.0_f32 } else { 0.0_f32 }).to_variant(),
-    );
-
+) -> (HashMap<(i32, i32), Gd<Node3D>>, RoadMaterials) {
     let cache = ScatterMeshCache::new();
     let mut chunks = HashMap::new();
+    let mut road_materials = RoadMaterials::default();
 
     for coord in coords {
         let name = format!("Chunk{}_{}", coord.x, coord.z);
@@ -1757,7 +1813,7 @@ pub(crate) fn upload_endless_primeds(
             .iter()
             .find(|c| c.cx == coord.x && c.cz == coord.z)
         {
-            upload_terrain_chunk(&mut group, chunk, &material);
+            upload_terrain_chunk(&mut group, chunk, material);
         }
 
         for sc in prepared
@@ -1783,8 +1839,8 @@ pub(crate) fn upload_endless_primeds(
     }
 
     for run in &prepared.road_runs {
-        upload_road_run(parent, run, catalog, theme, false);
+        upload_road_run(parent, run, catalog, theme, false, &mut road_materials);
     }
 
-    chunks
+    (chunks, road_materials)
 }

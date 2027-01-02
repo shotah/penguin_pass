@@ -6,7 +6,8 @@ build the mesh and calls `Ride::step` each frame.
 
 Built-in course notes and plans for new loops live under
 [`docs/courses/`](courses/). The jungle biome kit write-up is
-[`courses/jungle-kit.md`](courses/jungle-kit.md).
+[`courses/jungle-kit.md`](courses/jungle-kit.md). For how a route becomes a
+world, start with [world-pipeline.md](world-pipeline.md).
 
 ## Penguin Pass
 
@@ -19,13 +20,15 @@ across the wooden creek bridge over a real alpine creek (`village_creek`).
 Flowing green meadow S-bends past a Swiss hay barn lead into a winding pine
 forest gorge climb, a panoramic mid-climb balcony and stone viaduct breather,
 an upper stacked pass ascent with two varied compound-eased signature hairpins
-(`165 → 68 → 165 m` and `185 → 74 → 185 m`), a cliffside chapel, gondola
+(`165 → 68 → 165 m` and `185 → 74 → 185 m`; brief single-sided `pass-bollards`
+along the open valley edges), a cliffside chapel, gondola
 terminal, high snowline transition (`snow-fence` / `snow-poles`), a `72 m`
 avalanche gallery facing the sunlit valley vista, a high snow-zone stone
 viaduct, and a `10.9%` summit kick to the snowy **Col du Pingouin** saddle near
 `642 m`. From the curved high-alpine snow ridge (obelisk plaza, winter-closed
 glacier spur, alpine refuge hut), a fast carving canyon descent plunges through
-a `64 m` carved stone rock tunnel, an eased canyon horseshoe, a gorge stone
+a `64 m` carved stone rock tunnel, an eased canyon horseshoe (brief single-sided
+`timber-rail` on the forest gorge ledge and the post-tunnel canyon drop), a gorge stone
 viaduct, and sweeping valley meadows back to the bilateral resort finish
 straight. The route authors dense 6-act compression → release `zones`, 15
 pinned alpine `landmarks` (keeping `village` and `hut` pinned alongside the
@@ -122,21 +125,27 @@ builders under `courses/millbrook_crossing/{lake,mountain,countryside,cityscape}
 The two-lobe Figure-8 closure (`6 001.4 m`, `71.0 m` ascent, exact `50.0%` L/R turn
 balance `443° L / 443° R`) features a `72 m` cut-stone `rock-tunnel` underpass at
 `y = +1.50 m` crossed at `85°` directly overhead by the descending upper ridge road
-at `y = +16.00 m` (`Δy = 14.50 m`) on real terrain. Includes village `zones`
-(`village-lane`, `quay-wall`, `town-lamps`), six road `surfaces` (smooth asphalt,
-hard/soft cobbles, red brick, gravel, packed dirt, concrete plates), a flat alpine
-valley lake (`water_table_y: -2.40`) fed by three world-length inlet/outlet
-`rivers` (`mill_outlet`, `north_inlet`, `west_outlet`) that cross the
-bridges and continue until they leave rider sight, join the lake, or reach
-the world edge, three styled
-`crossings` (`stone-arch`, `covered-wood`, `iron-truss`), bilateral Old Town and
-lakeside `landmarks`, and three `named_segments` (Towpath Gravel Sector sprint,
-Millbrook Koppenberg Cat 4 climb, Waterfront Sprint). Roadside walls and
-fences are brief single-sided accents at the watermill crossing and the
-over-tunnel overpass; `town-lamps` and `quay-wall` serve the town and
-waterfront, and most open and forest zones keep `furniture: none`, matching
-[course-design.md](course-design.md) *Roadside furniture restraint*. Passes
-`./x course-check --strict` with zero errors and zero warnings.
+at `y = +16.00 m` (`Δy = 14.50 m`) on real terrain. The town precinct
+(`5599–6001.4 m` / `0–482 m`) is a continuous walled Old Town of curve-following
+`old_town_*` street kits (see [millbrook-old-town.md](courses/millbrook-old-town.md)):
+three `village-lane` zones with `"furniture": "paved-street"` and high crowds, warm
+`brick-road` on the finish sprint corridor and from Market Square to the countryside,
+and gentler `cobblestones-soft` on the launch curve through `305 m`. Spanning
+`old_town_gate` pairs bookend the precinct; overhead `bunting` marks Guild Street,
+the return bend, and Bakers' Curve; the riverside `town_church` spire past Bridge #3
+is the only non–Old-Town town landmark. Six other road `surfaces` cover smooth
+asphalt, gravel, packed dirt, and concrete plates outside the precinct; `quay-wall`
+still frames the waterfront. A flat alpine valley lake (`water_table_y: -2.40`) is
+fed by three world-length inlet/outlet `rivers` (`mill_outlet`, `north_inlet`,
+`west_outlet`) that cross the bridges and continue until they leave rider sight,
+join the lake, or reach the world edge, with three styled `crossings`
+(`stone-arch`, `covered-wood`, `iron-truss`), lakeside and countryside `landmarks`,
+and three `named_segments` (Towpath Gravel Sector sprint, Millbrook Koppenberg Cat 4
+climb, Waterfront Sprint). Roadside walls and fences are brief single-sided accents
+at the watermill crossing and the over-tunnel overpass; most open and forest zones
+keep `furniture: none`, matching [course-design.md](course-design.md) *Roadside
+furniture restraint*. Passes `./x course-check --strict` with zero errors and zero
+warnings.
 
 ## Redrock Caldera
 
@@ -307,9 +316,11 @@ errors and zero warnings.
 
 ## Coordinates
 
-Meters, right-handed, Y up. A position is `[x, y, z]`: `x` east, `y`
-elevation, `z` north. Heading zero points toward +x. A positive arc
-angle turns toward +z (left if you are facing +x).
+Meters, right-handed, Y up. A position is `[x, y, z]` with `y` as
+elevation. Heading zero points toward +x. A positive arc angle turns
+toward +z, which is a **right** turn for the rider. Older text calls `x`
+east and `z` north. [coordinates.md](coordinates.md) has a diagram and
+lists the maps and labels that are mirrored.
 
 The tangent from `tangent_at` is the direction of travel, already a
 unit vector. Point the rider along that vector. Godot's camera forward
@@ -355,7 +366,7 @@ the default catalog. `register_routes` skips ids already in that catalog.
 Shipped `route.json` files carry the C1 pack fields (`catalog`,
 `records_key`, `badge_id`, `layout_seed`). Resolvers use those values, or
 generic defaults when a field is omitted. See [course-isolation.md](course-isolation.md)
-for remaining world isolation (C4–C8).
+for how registration and world isolation work.
 
 The route id must be a lowercase slug (`[a-z][a-z0-9_-]*`). On Linux,
 Godot maps `user://` to
@@ -363,7 +374,8 @@ Godot maps `user://` to
 
 Each JSON file may include optional metadata fields on the root object
 (alongside `name`, `start`, `segments`, `centerline`, `crossings`, `surfaces`,
-`rivers`, `zones`, `landmarks`, `named_segments`, `galleries`, and `cliffs`):
+`rivers`, `zones`, `landmarks`, `signs`, `named_segments`, `galleries`,
+`cliffs`, `branch_roads`, and `music_altitude`):
 
 | Field | Default | Valid values |
 | --- | --- | --- |
@@ -371,12 +383,13 @@ Each JSON file may include optional metadata fields on the root object
 | `kind` | `"road"` | `road` for a paved course, or `trail` for a gravel and dirt bed with no paved road |
 | `description` | `""` | Any string (course-picker blurb) |
 | `theme` | `"alpine"` | Theme file stem under `godot/themes/` (e.g. `alpine`, `desert`, `farmland`) |
-| `mood` | `"energetic"` | `energetic`, `cruising`, or `solitary` (ride music) |
+| `mood` | `"energetic"` | `energetic`, `cruising`, or `solitary` (fallback ride-music palette when no zone, segment, or altitude spec applies; see [music.md](music.md)) |
 | `bots` | `true` | `true` or `false` — when `false`, the route rides without pacing bots |
 | `arcade` | `true` | `true` or `false` — when `false`, the route rides without fish or powerups even when Settings has Fish and powerups on |
 | `horizon_bearing_rad` | omitted | Optional finite angle in radians from +X toward +Z for the distant horizon peak |
 | `road_wear` | omitted | Optional integer `1..=10` overriding the theme's asphalt sun-baked / wear level (`1` freshly laid, `10` heavily sun-baked & cracked) |
-| `water_table_y` | omitted | Optional finite valley water-table elevation (metres); renders one flat subdivided water plane at `y` instead of sloped river ribbons |
+| `water_table_y` | omitted | Optional finite valley water-table elevation (metres); renders one flat subdivided water plane at `y`. Rivers near that height share it; a river more than 2 m above it keeps its own sloped ribbon |
+| `trough` | omitted | Optional authored glacial landform in world space: channels, peaks, terraces, glaciers, meadows, and props. It replaces procedural relief, and the road and rivers are cut into it. Heights are metres above `water_table_y`. See [trough.md](trough.md) |
 | `catalog` | omitted | Optional object with `builtin` (`true`/`false`) and `order` (integer). When omitted, `builtin` is false and `order` is omitted so the picker appends the row. A built-in sets `builtin` true and `order` so the picker inserts the row. Shipped packs already set these fields. |
 | `records_key` | omitted | Optional records key string. When omitted, the key is `route:{id}`. Reverse appends `:rev`. Shipped packs set `route:{id}` explicitly. |
 | `badge_id` | omitted | Optional arcade badge course id. When omitted, the badge id is the folder id. Shipped packs set the folder id unless a course needs a distinct badge scope. |
@@ -386,7 +399,7 @@ Invalid JSON, or a **closed** course whose geometry does not close, is
 rejected at parse time. The picker skips ids that fail slug validation.
 
 The file is a horizontal path plus a stored 3D centreline. Segment lengths
-and arc radii are meters. Arc angles are radians, positive left. When
+and arc radii are meters. Arc angles are radians, positive to the right. When
 `centerline` is present, each entry is `[x, y, z]` in metres. The bake
 samples the smoothed road every `10 m` and keeps a point only when
 dropping the span would move the road more than `1.0 m` in 3D, so a flat
@@ -433,6 +446,7 @@ Legacy `wave` is `amplitude_pct * sin(2π * cycles * s / length)` and must
 start from 0%.
 
 `crossings` is an optional array of deck openings (bridges and similar).
+[bridges.md](bridges.md) lists lengths, depths, and arch positions.
 Each entry has `start_m`, `length_m`, and `drop_m` in 3D centreline metres
 (the same measure as `position_at` sampling), plus a `surface` label such as
 `wooden-boards` or the other `RoadSurface` kebab names in `pp-core`. Optional
@@ -512,9 +526,9 @@ from 0 to the lap length without gaps larger than 1 mm. A road may omit
 have to cover the lap. [`Course::surface_at`] still returns a crossing deck
 surface when one wins over the bed.
 
-### Optional course logic (`zones`, `landmarks`, `named_segments`, `galleries`, `cliffs`)
+### Optional course logic (`zones`, `landmarks`, `named_segments`, `galleries`, `cliffs`, `branch_roads`, `signs`)
 
-All four arrays are optional (omitted or empty is valid, preserving full
+All of these arrays are optional (omitted or empty is valid, preserving full
 backwards compatibility with existing route files). Distances are in 3D
 centreline metres on the stored forward course.
 
@@ -534,7 +548,8 @@ zone boundaries while staying within `BANK_TAN`.
 | `cut_side` | `"none"` | `none`, `left`, `right`, `both` |
 | `scatter_density` | `1.0` | Finite float in `0.0..=3.0` |
 | `crowds` | `"normal"` | `normal`, `none`, `low`, `high` |
-| `furniture` | `"none"` | `none`, `stone-wall`, `wood-fence`, `parapet`, `guardrail`, `quay-wall`, `town-lamps` |
+| `furniture` | `"none"` | `none`, `stone-wall`, `wood-fence`, `parapet` (spawns `pp_alpine_parapet` on alpine themes), `pass-bollards` (spawns `pp_pass_bollards`), `timber-rail` (spawns `pp_timber_guardrail`), `snow-fence`, `snow-poles`, `guardrail`, `quay-wall`, `town-lamps`, `paved-street` (kit-authored town street: no automatic zone furniture, reflector posts, guardrails, crowds, or scatter within 30 m of the centreline) |
+| `music` | omitted | Optional ride-music palette for this zone (granular moods, comma list, `track:<file>`, `silent`, or legacy course mood). See [music.md](music.md). |
 
 `landmarks` pins specific landmarks along the course (`0 <= distance_m <= length_m`).
 [`Course::landmarks_in_travel_order`] mirrors distances and flips `left`/`right`
@@ -544,7 +559,7 @@ of a summit satisfies `climb-crest-payoff`.
 
 | Field | Default | Valid values |
 | --- | --- | --- |
-| `id` | required | Non-empty landmark kind id (e.g. `village`, `hut`, `waterfall`, `arch`, `animals`, `barn`) |
+| `id` | required | Kit id or alias under `godot/kits/` (e.g. `village`, `hut`, `waterfall`, `arch`, `animals`, `barn`) |
 | `distance_m` | required | Finite 3D metres (`0.0 <= distance_m <= length_m`) |
 | `side` | `"right"` | `right`, `left`, `vista`, `span` |
 | `road_m` | `24.0` | Lateral offset from centreline in `0.0..=150.0` m |
@@ -562,6 +577,14 @@ of a summit satisfies `climb-crest-payoff`.
 | `kind` | required | `climb` or `sprint` |
 | `start_m`, `end_m` | required | Finite 3D metres in `0.0..=length_m`, `start_m != end_m` |
 | `category` | omitted | Optional non-empty category label (e.g. `"HC"`, `"Cat 1"`..`"Cat 4"`) |
+| `music` | omitted | Optional palette override while this segment is active; wins over zone and altitude palettes. See [music.md](music.md). |
+
+On the route root, optional **`music_altitude`** is an array of bands:
+`{"min_m": …, "max_m": …, "music": "…"}` (either bound may be omitted for an
+open-ended range). Bands are sorted by ascending `min_m` when present;
+elevation picks the first matching band with hysteresis at edges. Same `music`
+string rules as zones. Theme JSON may also define `audio.music_altitude`; route
+bands take priority when both apply. Details in [music.md](music.md).
 
 `galleries` declares overhead alpine avalanche galleries and rock tunnels along
 the centerline (`start_m >= 0.0`, `length_m >= 8.0`, `start_m + length_m <= length_m`,
@@ -582,7 +605,8 @@ also count as visual beats in `./x course-check` (`ride-time-pacing`).
 Faces may overlap each other or galleries. [`Course::reversed`] mirrors
 `start_m`, flips `left`/`right` on `side`, and keeps the slice sorted by
 `start_m`. `closed_course_field` calls `Field::set_cliffs` after gallery
-mound fill.
+mound fill. For large natural cliffs, shape the landform with a
+[trough](trough.md).
 
 | Field | Default | Valid values |
 | --- | --- | --- |
@@ -594,6 +618,24 @@ mound fill.
 | `crest_height_m` | `16.0` | Crest height above road bed at full strength (`> 0`) |
 | `slope_limit` | `20.0` | Maximum face slope as rise/run (`> 0`, matches `CLIFF_SLOPE_LIMIT`) |
 | `fade_m` | `36.0` | Back-bench length past the crest into the hill (`> 0`) |
+
+`branch_roads` adds short side roads that leave the main road. They are
+scenery only: the rider cannot take them and they do not rejoin the route.
+
+| Field | Default | Valid values |
+| --- | --- | --- |
+| `at_m` | required | Junction position in 3D metres (`0.0 <= at_m < length_m`) |
+| `side` | required | `left` or `right` |
+| `angle_deg` | `65.0` | Angle away from the forward direction of travel in `20.0..=160.0` |
+| `length_m` | `70.0` | Spur length in `15.0..=250.0` m |
+| `width_m` | `5.8` | Ribbon width including shoulders in `3.0..=9.0` m |
+| `surface` | `"smooth"` | A `RoadSurface` label |
+| `grade_pct` | `0.0` | Average grade away from the main road in `-18.0..=18.0` |
+| `closed_gate` | `false` | `true` puts a barrier gate across the spur about 16 m in |
+| `label` | omitted | Optional non-empty note for authors |
+
+`signs` places roadside welcome and distance signs. Its fields are in
+[signs.md](signs.md).
 
 ```json
 {
@@ -635,7 +677,7 @@ mound fill.
 
 The checked-in loop is generated by
 `courses/penguin_pass/generate.rs`: straights and arcs
-with known radii, scaled to 25 000 m and about 800 m of ascent, viaduct
+with known radii, about 16.5 km long with about 650 m of ascent, viaduct
 breathers on straight segments, and a balanced descent. The
 `generate_penguin_pass` bin writes
 `godot/routes/penguin_pass/route.json` (validated before replace).

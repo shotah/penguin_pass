@@ -128,7 +128,7 @@ fn verge_ground_color(theme: &crate::theme::Theme) -> [f32; 3] {
         "salt_playa" => [0.765, 0.595, 0.425],
         "farmland_crops" | "vineyard_rows" => mix(theme.verge_color, base, 0.35),
         "gorge_limestone" => mix(theme.verge_color, base, 0.45),
-        "fjord_turf" => mix(theme.verge_color, base, 0.38),
+        "fjord_turf" => base,
         "jungle_canopy" => mix(base, [0.231, 0.478, 0.278], 0.25),
         _ => mix(base, [0.43, 0.55, 0.28], 0.40),
     }
@@ -215,6 +215,12 @@ pub fn road_material(
     catalog.bind_road(&mut material);
     set_stylized_verge(&mut material, theme);
     material.set_shader_parameter("road_wear", &theme.road_wear_unit().to_variant());
+    let nordic = if theme.ground_style == "fjord_turf" {
+        1.0_f32
+    } else {
+        0.0
+    };
+    material.set_shader_parameter("nordic_style", &nordic.to_variant());
     material
 }
 

@@ -7,8 +7,11 @@ docs/alpine-village.md, docs/blender-assets.md):
 
 1. `pp_fence.gltf` — Modular 4.00 m alpine post-and-rail timber fence along
    glTF X (-2.00..+2.00 m exact tileable span, ~1.12 m above ground, buried
-   post roots to glTF Y = -0.80 m). Features two rugged chamfered end posts
-   (X = +-1.90 m), a slightly thinner middle support post (X = 0.00 m), two
+   post roots to glTF Y = -0.80 m). Features one rugged chamfered joint post
+   centred on X = -2.00 m and a matching middle post (X = 0.00 m), so chained
+   sections share a single post per joint and posts stand every 2.00 m. The
+   X = +2.00 m end has no post: the next section or a `pp_fence_post` closes
+   it, so these sections must not be flipped 180 degrees. Also has two
    sturdy hand-hewn 6-sided horizontal rails (Z ~ 0.44 m & 0.90 m) with subtle
    naturalistic bow/taper and seamless end-to-end chaining at X = +-2.00 m, a
    diagonal alpine timber brace, and faceted wooden through-pegs at every
@@ -666,15 +669,14 @@ def build_fence(mat_timber: bpy.types.Material) -> bpy.types.Object:
     c_peg_top = (0.96, 0.91, 0.81, 1.0)
     c_peg_bot = (0.66, 0.65, 0.68, 1.0)
 
-    # 1) Three rugged chamfered timber fence posts:
-    #    - End posts at X = -1.90 m and +1.90 m (~0.15 m thick, peaking at 1.120 m / 1.114 m)
-    #    - Slightly thinner middle support post at X = 0.00 m (~0.132 m thick, peaking at 1.088 m)
+    # 1) Two rugged chamfered timber fence posts (~0.15 m thick):
+    #    - Joint post centred on X = -2.00 m, shared with the previous section
+    #    - Middle post at X = 0.00 m
     #    All buried solidly to Z = -0.80 m with subtle hand-hewn taper & facet lean.
     post_specs = [
         # (cx, hx_gnd, hy_gnd, hx_top, hy_top, sh_z, apex_z, skew_top_x, skew_top_y, u_off)
-        (-1.90, 0.076, 0.076, 0.068, 0.068, 1.045, FENCE_TOP_Z, 0.004, -0.005, 0.00),
-        (0.00, 0.067, 0.067, 0.060, 0.060, 1.020, 1.088, -0.003, 0.004, 0.27),
-        (1.90, 0.076, 0.076, 0.069, 0.068, 1.042, 1.114, -0.004, -0.003, 0.54),
+        (-FENCE_HALF_LEN, 0.076, 0.076, 0.068, 0.068, 1.045, FENCE_TOP_Z, 0.004, -0.005, 0.00),
+        (0.00, 0.076, 0.076, 0.069, 0.068, 1.042, 1.114, -0.003, 0.004, 0.27),
     ]
     for cx, hxg, hyg, hxt, hyt, sh_z, apex_z, skx, sky, u_off in post_specs:
         ch_g = min(hxg, hyg) * 0.25
@@ -723,8 +725,8 @@ def build_fence(mat_timber: bpy.types.Material) -> bpy.types.Object:
     #    Thinner in Y (hy = 0.032 < rail 0.044 < post 0.076) so ends seat inside
     #    with zero coplanar z-fighting and stay cleanly above ground on slopes.
     brace_stations = [
-        (Vector((-1.86, 0.0, RAIL_LOW_Z + 0.01)), 0.032, 0.044, 0.91),
-        (Vector((-0.94, 0.0, 0.5 * (RAIL_LOW_Z + RAIL_HIGH_Z) + 0.006)), 0.033, 0.046, 1.00),
+        (Vector((-1.96, 0.0, RAIL_LOW_Z + 0.01)), 0.032, 0.044, 0.91),
+        (Vector((-0.99, 0.0, 0.5 * (RAIL_LOW_Z + RAIL_HIGH_Z) + 0.006)), 0.033, 0.046, 1.00),
         (Vector((-0.03, 0.0, RAIL_HIGH_Z - 0.01)), 0.032, 0.044, 0.91),
     ]
     add_hewn_beam(
@@ -732,15 +734,13 @@ def build_fence(mat_timber: bpy.types.Material) -> bpy.types.Object:
         c_brace_top, c_brace_side, c_brace_bot, u_offset=0.38,
     )
 
-    # 4) Six chunky hand-whittled oak through-pegs pinned through every post-rail
+    # 4) Four chunky hand-whittled oak through-pegs pinned through every post-rail
     #    mortise joint (protruding ~2.4 cm proud on both -Y and +Y faces).
     peg_joints = [
-        (-1.90, RAIL_LOW_Z, 0.098, 0.022, 0.05),
-        (-1.90, RAIL_HIGH_Z, 0.096, 0.022, 0.25),
-        (0.00, RAIL_LOW_Z, 0.088, 0.020, 0.45),
-        (0.00, RAIL_HIGH_Z, 0.086, 0.020, 0.65),
-        (1.90, RAIL_LOW_Z, 0.098, 0.022, 0.15),
-        (1.90, RAIL_HIGH_Z, 0.096, 0.022, 0.35),
+        (-FENCE_HALF_LEN, RAIL_LOW_Z, 0.098, 0.022, 0.05),
+        (-FENCE_HALF_LEN, RAIL_HIGH_Z, 0.096, 0.022, 0.25),
+        (0.00, RAIL_LOW_Z, 0.098, 0.022, 0.45),
+        (0.00, RAIL_HIGH_Z, 0.096, 0.022, 0.65),
     ]
     for px, pz, hly, rad, u_off in peg_joints:
         add_wooden_peg(
@@ -789,15 +789,13 @@ def _build_unbraced_fence(
 
     post_specs = (
         [
-            (-1.90, 0.076, 0.076, 0.068, 0.068, 1.042, FENCE_TOP_Z - 0.004,  0.012, -0.014, 0.08),
-            ( 0.00, 0.068, 0.068, 0.060, 0.060, 1.012, 1.078,               -0.016,  0.018, 0.36),
-            ( 1.90, 0.076, 0.076, 0.068, 0.068, 1.046, FENCE_TOP_Z,         -0.010, -0.012, 0.64),
+            (-FENCE_HALF_LEN, 0.076, 0.076, 0.068, 0.068, 1.046, FENCE_TOP_Z, 0.012, -0.014, 0.08),
+            ( 0.00, 0.076, 0.076, 0.068, 0.068, 1.032, FENCE_TOP_Z - 0.014, -0.016,  0.018, 0.36),
         ]
         if rustic
         else [
-            (-1.90, 0.076, 0.076, 0.068, 0.068, 1.045, FENCE_TOP_Z,         0.003, -0.004, 0.04),
-            ( 0.00, 0.067, 0.067, 0.060, 0.060, 1.022, 1.092,              -0.002,  0.003, 0.31),
-            ( 1.90, 0.076, 0.076, 0.069, 0.068, 1.040, FENCE_TOP_Z - 0.006,-0.003, -0.002, 0.58),
+            (-FENCE_HALF_LEN, 0.076, 0.076, 0.068, 0.068, 1.045, FENCE_TOP_Z, 0.003, -0.004, 0.04),
+            ( 0.00, 0.076, 0.076, 0.069, 0.068, 1.040, FENCE_TOP_Z - 0.006,-0.002,  0.003, 0.31),
         ]
     )
     for cx, hxg, hyg, hxt, hyt, sh_z, apex_z, skx, sky, u_off in post_specs:
@@ -846,12 +844,10 @@ def _build_unbraced_fence(
     add_hewn_beam(bm, uv, col, rail_high_stations, c_rail_top, c_rail_side, c_rail_bot, u_offset=0.68 if rustic else 0.74, square_ends=True)
 
     peg_joints = [
-        (-1.90, RAIL_LOW_Z, 0.098, 0.022, 0.08),
-        (-1.90, RAIL_HIGH_Z, 0.096, 0.022, 0.28),
-        ( 0.00, RAIL_LOW_Z, 0.088, 0.020, 0.48),
-        ( 0.00, RAIL_HIGH_Z, 0.086, 0.020, 0.68),
-        ( 1.90, RAIL_LOW_Z, 0.098, 0.022, 0.18),
-        ( 1.90, RAIL_HIGH_Z, 0.096, 0.022, 0.38),
+        (-FENCE_HALF_LEN, RAIL_LOW_Z, 0.098, 0.022, 0.08),
+        (-FENCE_HALF_LEN, RAIL_HIGH_Z, 0.096, 0.022, 0.28),
+        ( 0.00, RAIL_LOW_Z, 0.098, 0.022, 0.48),
+        ( 0.00, RAIL_HIGH_Z, 0.096, 0.022, 0.68),
     ]
     for px, pz, hly, rad, u_off in peg_joints:
         add_wooden_peg(bm, uv, col, px, pz, hly, rad, c_peg_top, c_peg_bot, u_offset=u_off)
@@ -1164,8 +1160,9 @@ def verify_gltf(path: str, asset_id: str) -> dict:
     # Model-specific bounds, budgets & outward-normal checks in glTF Y-up space
     # Blender (x, y, z) -> glTF (x, z, -y)
     if asset_id in ("pp_fence", "pp_fence_plain", "pp_fence_rustic"):
-        assert abs(mins[0] - (-FENCE_HALF_LEN)) < 0.003 and abs(maxs[0] - FENCE_HALF_LEN) < 0.003, (
-            f"{asset_id} X bounds [{mins[0]:.4f}, {maxs[0]:.4f}] != [-2.00, +2.00]"
+        # The joint post straddles X = -2.00; bare rails stop exactly at X = +2.00.
+        assert abs(mins[0] - (-FENCE_HALF_LEN - 0.08)) < 0.005 and abs(maxs[0] - FENCE_HALF_LEN) < 0.003, (
+            f"{asset_id} X bounds [{mins[0]:.4f}, {maxs[0]:.4f}] != [-2.08, +2.00]"
         )
         assert abs(mins[1] - FENCE_ROOT_Z) < 0.005, f"{asset_id} root min Y={mins[1]}"
         assert abs(maxs[1] - FENCE_TOP_Z) < 0.015, f"{asset_id} top max Y={maxs[1]}"
@@ -1174,7 +1171,7 @@ def verify_gltf(path: str, asset_id: str) -> dict:
         check_dir("rail_high_top", lambda c: abs(c[0]) < 1.8 and 0.90 < c[1] < 1.00, axis=1, sign=1.0)
         check_dir("rail_high_bot", lambda c: abs(c[0]) < 1.8 and 0.80 < c[1] < 0.86 and abs(c[2]) < 0.05, axis=1, sign=-1.0)
         check_dir("rail_low_top", lambda c: 0.2 < c[0] < 1.7 and 0.45 < c[1] < 0.53, axis=1, sign=1.0)
-        check_dir("rail_left_end", lambda c: c[0] < -1.99, axis=0, sign=-1.0)
+        check_dir("rail_left_end", lambda c: abs(c[0] + FENCE_HALF_LEN) < 0.005 and abs(c[2]) < 0.05 and 0.3 < c[1] < 1.0, axis=0, sign=-1.0)
         check_dir("rail_right_end", lambda c: c[0] > 1.99, axis=0, sign=1.0)
         check_dir("post_root_bot", lambda c: c[1] < FENCE_ROOT_Z + 0.01, axis=1, sign=-1.0)
         check_dir("post_caps_up", lambda c: c[1] > 1.04, axis=1, sign=1.0, thresh=0.35)
@@ -1290,7 +1287,7 @@ def render_preview(fence: bpy.types.Object, post: bpy.types.Object) -> str:
         created.append(_place_copy(fence, f"fence_chain_{i}", tuple(pos), (0.0, 0.0, left_yaw)))
 
     # Corner / gateway anchor post cleanly terminating the right end of the 3-section run
-    corner_pos = left_origin + ux_l * 6.26
+    corner_pos = left_origin + ux_l * 6.0
     created.append(_place_copy(post, "fence_corner_post", tuple(corner_pos), (0.0, 0.0, left_yaw)))
 
     # 1.80 m orange cyclist-height scale post standing on Z = 0 beside the corner post
@@ -1349,6 +1346,8 @@ def render_preview(fence: bpy.types.Object, post: bpy.types.Object) -> str:
     for i, local_x in enumerate((-2.0, 2.0)):
         pos = right_origin + rot_fence @ Vector((local_x, 0.0, 0.0))
         created.append(_place_copy(fence, f"fence_slope_{i}", tuple(pos), tuple(fence_euler)))
+    pos = right_origin + rot_fence @ Vector((4.0, 0.0, 0.0))
+    created.append(_place_copy(post, "fence_slope_post", tuple(pos), tuple(fence_euler)))
 
     # Translucent 22-degree sloped hillside meadow plane
     bpy.ops.mesh.primitive_plane_add(size=1.0, location=tuple(right_origin))
@@ -1453,6 +1452,7 @@ def render_fence_variants_preview(
     fence_plain: bpy.types.Object,
     fence_braced: bpy.types.Object,
     fence_rustic: bpy.types.Object,
+    post: bpy.types.Object,
 ) -> str:
     """Cycles studio render of all 3 pasture fence variants chained end-to-end (12 m run)."""
     out_path = os.path.join(PREVIEW_DIR, "pp_fence_variants.png")
@@ -1461,11 +1461,12 @@ def render_fence_variants_preview(
         if o.type in ("CAMERA", "LIGHT") or o.name.startswith("Preview"):
             bpy.data.objects.remove(o, do_unlink=True)
     for o in list(bpy.data.objects):
-        o.hide_render = o not in (fence_plain, fence_braced, fence_rustic)
+        o.hide_render = o not in (fence_plain, fence_braced, fence_rustic, post)
 
     fence_plain.location = Vector((-4.0, 0.0, 0.0))
     fence_braced.location = Vector((0.0, 0.0, 0.0))
     fence_rustic.location = Vector((4.0, 0.0, 0.0))
+    post.location = Vector((6.0, 0.0, 0.0))
 
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -1508,7 +1509,7 @@ def render_fence_variants_preview(
     scene.render.filepath = out_path
     bpy.context.view_layer.update()
     bpy.ops.render.render(write_still=True)
-    for f in (fence_plain, fence_braced, fence_rustic):
+    for f in (fence_plain, fence_braced, fence_rustic, post):
         f.location = Vector((0.0, 0.0, 0.0))
     return out_path
 
@@ -1566,7 +1567,8 @@ def main() -> int:
             }
         )
 
-    preview = render_fence_variants_preview(fence_plain, fence, fence_rustic)
+    print(f"PREVIEW: {render_preview(fence, post)}")
+    preview = render_fence_variants_preview(fence_plain, fence, fence_rustic, post)
     print(f"PREVIEW: {preview}")
 
     os.makedirs(os.path.dirname(STATS_PATH), exist_ok=True)

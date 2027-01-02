@@ -7,12 +7,13 @@ use pp_world::Field;
 use crate::furniture::zone_has_barrier_on_side;
 use crate::gallery::in_gallery_road_corridor;
 use crate::geom::{vec3_add, vec3_cross, vec3_dot, vec3_len, vec3_normalize, vec3_scale, vec3_sub};
-use crate::types::MeshData;
+use crate::types::{MeshData, PreparedGuardRail};
 
-pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData> {
+pub fn build_guard_rails_data(course: &Course, field: &Field) -> Vec<PreparedGuardRail> {
     struct RailPost {
         pos: [f32; 3],
         inward: [f32; 3],
+        distance_m: f64,
     }
 
     let length = course.length_m();
@@ -62,12 +63,13 @@ pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData
             posts.push(RailPost {
                 pos: [place[0], ground, place[2]],
                 inward: vec3_scale(outward, -1.0),
+                distance_m: distance,
             });
         }
         distance += 4.0;
     }
     if posts.len() < 2 {
-        return None;
+        return Vec::new();
     }
 
     // Matte alpine timber-and-steel curve barrier palette (sRGB, matching docs/art-direction.md).
@@ -79,11 +81,24 @@ pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData
     let reflector_backing = rail_hex_srgb(0x0B_12_20);
     let reflector_gold = rail_hex_srgb(0xFF_D1_66);
 
-    let mut mesh = MeshData::default();
+    struct BucketPiece {
+        mesh: MeshData,
+        travel_start_m: f64,
+        travel_end_m: f64,
+    }
+
+    let mut buckets: std::collections::BTreeMap<u64, BucketPiece> =
+        std::collections::BTreeMap::new();
     let mut previous: Option<&RailPost> = None;
     for (index, post) in posts.iter().enumerate() {
+        let bucket = (post.distance_m / 128.0).floor() as u64;
+        let piece = buckets.entry(bucket).or_insert_with(|| BucketPiece {
+            mesh: MeshData::default(),
+            travel_start_m: post.distance_m,
+            travel_end_m: post.distance_m,
+        });
         push_rail_post(
-            &mut mesh,
+            &mut piece.mesh,
             post.pos,
             post.inward,
             post_colour,
@@ -98,7 +113,7 @@ pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData
             if gap < 6.5 && same_side {
                 let mid_inward = vec3_normalize(vec3_add(before.inward, post.inward), post.inward);
                 push_rail_beam(
-                    &mut mesh,
+                    &mut piece.mesh,
                     before.pos,
                     post.pos,
                     mid_inward,
@@ -106,11 +121,20 @@ pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData
                     channel_colour,
                     rub_rail_colour,
                 );
+                piece.travel_start_m = piece.travel_start_m.min(before.distance_m);
             }
         }
+        piece.travel_end_m = post.distance_m;
         previous = Some(post);
     }
-    Some(mesh)
+    buckets
+        .into_values()
+        .map(|piece| PreparedGuardRail {
+            travel_start_m: piece.travel_start_m,
+            travel_end_m: piece.travel_end_m,
+            mesh: piece.mesh,
+        })
+        .collect()
 }
 
 const fn rail_hex_srgb(hex: u32) -> [f32; 4] {
@@ -355,16 +379,59 @@ mod tests {
         let smooth_mesh = build_guard_rails_data(&smooth_course, &smooth_field);
         assert!(
             smooth_mesh
-                .as_ref()
-                .is_some_and(|mesh| !mesh.positions.is_empty()),
+                .iter()
+                .any(|rails| !rails.mesh.positions.is_empty()),
             "expected highway guardrails on a tight smooth-asphalt curve"
         );
 
         let (cobble_course, cobble_field) = tight_curve_course("cobblestones-soft");
         let cobble_mesh = build_guard_rails_data(&cobble_course, &cobble_field);
         assert!(
-            cobble_mesh.is_none(),
+            cobble_mesh.is_empty(),
             "expected no highway guardrails on a cobblestones-soft curve"
         );
+    }
+
+    #[test]
+    fn long_curved_course_splits_guard_rails_into_ordered_route_buckets() {
+        let radius = 220.0_f64;
+        let lap_m = radius * std::f64::consts::TAU;
+        let json = serde_json::json!({
+            "name": "Long curve guardrail buckets",
+            "kind": "road",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::TAU}],
+            "grade": [{"type": "hold", "length_m": lap_m, "grade_pct": 0.0}],
+            "surfaces": [
+                {"start_m": 0.0, "length_m": lap_m, "surface": "smooth"}
+            ]
+        });
+        let course = Course::from_str(&json.to_string()).expect("long arc");
+        let raw: Vec<[f32; 3]> = (0..96)
+            .map(|i| course.position_at((i as f64 / 96.0) * course.length_m()))
+            .collect();
+        let field = Field::new(&raw, 1);
+        let pieces = build_guard_rails_data(&course, &field);
+        assert!(
+            pieces.len() >= 3,
+            "expected several guard-rail pieces along a {:.0} m lap, got {}",
+            lap_m,
+            pieces.len()
+        );
+        let mut prev_end = -1.0_f64;
+        for piece in &pieces {
+            assert!(piece.travel_start_m <= piece.travel_end_m);
+            let span = piece.travel_end_m - piece.travel_start_m;
+            assert!(
+                span <= 132.0,
+                "piece span {span:.1} m should stay within one 128 m bucket plus beam carry"
+            );
+            assert!(
+                piece.travel_start_m >= prev_end - 0.01,
+                "pieces should follow route order"
+            );
+            prev_end = piece.travel_end_m;
+            assert!(!piece.mesh.positions.is_empty());
+        }
     }
 }

@@ -1,6 +1,7 @@
 {
   "id": "shop_row",
   "clearance_m": 3.8,
+  "pad_radius_m": 22.0,
   "props": [
     { "name": "GardenTreeA", "id": "pp_broadleaf_1", "x": -1.5, "y": 0.0, "z": 10.5, "yaw": 0.4, "scale": 1.0 },
     { "name": "GardenTreeB", "id": "pp_broadleaf_2", "x": 17.5, "y": 0.0, "z": 12.0, "yaw": 1.1, "scale": 1.0 }

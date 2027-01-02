@@ -55,23 +55,25 @@ Draft palette (hex values need a later
 
 ## Binding docs and worker rules
 
-Until **1 Jan 2027**, mesh authoring is **Grok 4.7 XH**. One mesh id
-and one pass per worker.
+> The per-model worker splits in this plan are historical. Current practice
+> allows a related family in one pass and shows the user a draft first
+> ([`.cursor/rules/do-the-work.mdc`](../../.cursor/rules/do-the-work.mdc)).
+
+Mesh authoring is **Grok 5**.
 
 | Role | Who | Owns |
 | --- | --- | --- |
-| Meshes, Blender scripts, textures, preview judgement | Grok 4.7 XH | `tools/models/<id>.py`, glTF, shared PNGs, `tools/models/previews/` |
+| Meshes, Blender scripts, textures, preview judgement | Grok 5 | `tools/models/<id>.py`, glTF, shared PNGs, `tools/models/previews/` |
 | Manifest rows, kit JSON, theme scatter ids, `assets.md` credits | Coding workers | `godot/assets/manifests/*.json`, `godot/kits/*.json`, `docs/assets.md` |
 | This plan | Planning slice | `docs/courses/vineyard-kit.md` |
 
 Rules:
 
-- **One model and one pass per worker.** Do not bundle two mesh ids, or
-  a Draft and a Final, in one agent.
+- One model or related family per pass; keep draft and final apart.
 - **Draft then Final.** A Draft worker authors the script, export, and
   preview for one id. A later Final worker, on that same id only,
-  revises silhouette, grounding, textures, and craft until the preview
-  gate passes. Final does not start on an id until that id's Draft
+  revises silhouette, grounding, textures, and craft to meet the preview
+  gate. Final does not start on an id until that id's Draft
   export exists.
 - Two workers never edit the same script path in the same wave. Each
   owned id has its own `tools/models/<id>.py`.
@@ -458,7 +460,7 @@ alpine shrubs as the wine-country read.
 
 ## Draft then Final wave plan
 
-One id per worker. Exclusive writable path is that id's script, plus
+Exclusive writable path is that id's script, plus
 preview PNGs and the glTF export for that id. Texture writes only on
 the authoring mesh named in the shared-texture table.
 
@@ -470,32 +472,32 @@ Final waits for `pp_cypress_1` Draft bark and foliage.
 
 | Wave | Pass | Worker | Exclusive id | Depends on |
 | --- | --- | --- | --- | --- |
-| D1 | Draft | Grok 4.7 XH | `pp_vineyard_house_a` (authors plaster, terracotta, terrace stone, oak, glass) | — |
-| D2 | Draft | Grok 4.7 XH | `pp_vine_row` (authors vine leaf and post maps) | — |
-| D3 | Draft | Grok 4.7 XH | `pp_cypress_1` (authors cypress bark and foliage) | — |
-| D4 | Draft | Grok 4.7 XH | `pp_vineyard_house_b` | D1 textures on disk |
-| D5 | Draft | Grok 4.7 XH | `pp_vineyard_church` | D1 textures on disk |
-| D6 | Draft | Grok 4.7 XH | `pp_vineyard_chapel` | D1 textures on disk |
-| D7 | Draft | Grok 4.7 XH | `pp_vineyard_winery` | D1 textures; D2 vine leaf on disk |
-| D8 | Draft | Grok 4.7 XH | `pp_vineyard_fountain` | D1 stone on disk |
-| D9 | Draft | Grok 4.7 XH | `pp_vine_clump_a` | D2 vine maps on disk |
-| D10 | Draft | Grok 4.7 XH | `pp_cypress_2` | D3 cypress maps on disk |
-| F1 | Final | Grok 4.7 XH | `pp_vineyard_house_a` | D1 |
-| F2 | Final | Grok 4.7 XH | `pp_vine_row` | D2 |
-| F3 | Final | Grok 4.7 XH | `pp_cypress_1` | D3 |
-| F4 | Final | Grok 4.7 XH | `pp_vineyard_house_b` | D4, F1 maps accepted |
-| F5 | Final | Grok 4.7 XH | `pp_vineyard_church` | D5, F1 maps accepted |
-| F6 | Final | Grok 4.7 XH | `pp_vineyard_chapel` | D6, F1 maps accepted |
-| F7 | Final | Grok 4.7 XH | `pp_vineyard_winery` | D7, F1 maps, F2 vine leaf |
-| F8 | Final | Grok 4.7 XH | `pp_vineyard_fountain` | D8, F1 stone accepted |
-| F9 | Final | Grok 4.7 XH | `pp_vine_clump_a` | D9, F2 vine maps |
-| F10 | Final | Grok 4.7 XH | `pp_cypress_2` | D10, F3 cypress maps |
+| D1 | Draft | Grok 5 | `pp_vineyard_house_a` (authors plaster, terracotta, terrace stone, oak, glass) | — |
+| D2 | Draft | Grok 5 | `pp_vine_row` (authors vine leaf and post maps) | — |
+| D3 | Draft | Grok 5 | `pp_cypress_1` (authors cypress bark and foliage) | — |
+| D4 | Draft | Grok 5 | `pp_vineyard_house_b` | D1 textures on disk |
+| D5 | Draft | Grok 5 | `pp_vineyard_church` | D1 textures on disk |
+| D6 | Draft | Grok 5 | `pp_vineyard_chapel` | D1 textures on disk |
+| D7 | Draft | Grok 5 | `pp_vineyard_winery` | D1 textures; D2 vine leaf on disk |
+| D8 | Draft | Grok 5 | `pp_vineyard_fountain` | D1 stone on disk |
+| D9 | Draft | Grok 5 | `pp_vine_clump_a` | D2 vine maps on disk |
+| D10 | Draft | Grok 5 | `pp_cypress_2` | D3 cypress maps on disk |
+| F1 | Final | Grok 5 | `pp_vineyard_house_a` | D1 |
+| F2 | Final | Grok 5 | `pp_vine_row` | D2 |
+| F3 | Final | Grok 5 | `pp_cypress_1` | D3 |
+| F4 | Final | Grok 5 | `pp_vineyard_house_b` | D4, F1 maps accepted |
+| F5 | Final | Grok 5 | `pp_vineyard_church` | D5, F1 maps accepted |
+| F6 | Final | Grok 5 | `pp_vineyard_chapel` | D6, F1 maps accepted |
+| F7 | Final | Grok 5 | `pp_vineyard_winery` | D7, F1 maps, F2 vine leaf |
+| F8 | Final | Grok 5 | `pp_vineyard_fountain` | D8, F1 stone accepted |
+| F9 | Final | Grok 5 | `pp_vine_clump_a` | D9, F2 vine maps |
+| F10 | Final | Grok 5 | `pp_cypress_2` | D10, F3 cypress maps |
 | M | Coding | manifests | New `vineyard.json` family; rows in `trees.json` and `undergrowth.json`; `docs/assets.md` | Matching Final accepted |
 | K | Coding | kits | One `godot/kits/<id>.json` per kit above | Meshes registered |
 | T | Coding | theme | `godot/themes/vineyard.json` scatter and landmark ids | Kits, meshes, engine gaps in the course plan |
 
 D1, D2, and D3 may start together. D4–D8 may start after D1 has written
-the architecture PNGs, still one id per worker. D9 waits on D2 maps.
+the architecture PNGs. D9 waits on D2 maps.
 D10 waits on D3 maps.
 
 Each Draft and Final worker:

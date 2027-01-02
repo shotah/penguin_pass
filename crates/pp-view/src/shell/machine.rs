@@ -1,16 +1,18 @@
-use pp_session::CourseChoice;
+use pp_session::{CourseChoice, GeneratorField, generator_theme_label};
 
 use crate::cursor::{ListIndexMoveMode, move_list_index};
 use crate::menu::{Action, Command, MenuState, Snapshot};
 
 use super::rows::{
-    GENERATOR_FIELDS, PauseRow, TitleEntry, TitleGroup, TitleRow, course_picker_catalog_index,
-    course_picker_is_direction_row, course_picker_row_count, course_picker_view_index,
-    disclosure_row, generator_field_row, indent_row, pause_detail, pause_row_count,
-    pause_row_kinds, pause_rows, row, title_entry_for_label, visible_title_entries,
+    GENERATOR_BUILD_ROW, GENERATOR_CANCEL_ROW, GENERATOR_FIELDS, GENERATOR_PREVIEW_ROW, PauseRow,
+    TitleEntry, TitleGroup, TitleRow, course_picker_catalog_index, course_picker_is_direction_row,
+    course_picker_row_count, course_picker_view_index, disclosure_row, generator_field_row,
+    indent_row, pause_detail, pause_row_count, pause_row_kinds, pause_rows, row,
+    title_entry_for_label, visible_title_entries,
 };
 use super::types::{
-    CourseCard, Screen, ShellEffect, ShellNet, ShellRow, ShellView, WorkoutEntry, course_card_facts,
+    CourseCard, GeneratorPane, Screen, ShellEffect, ShellNet, ShellRow, ShellView, WorkoutEntry,
+    course_card_facts,
 };
 
 /// The screen stack.
@@ -32,6 +34,8 @@ pub struct Shell {
     /// Generator-card steppers replace the catalog list.
     course_generator_editing: bool,
     generator_draft: Option<CourseChoice>,
+    generator_previewed: Option<CourseChoice>,
+    generator_pending: Option<CourseChoice>,
     generator_catalog_index: usize,
     confirm_index: usize,
     progress_index: usize,
@@ -82,6 +86,8 @@ impl Default for Shell {
             course_reversed: false,
             course_generator_editing: false,
             generator_draft: None,
+            generator_previewed: None,
+            generator_pending: None,
             generator_catalog_index: 0,
             confirm_index: 0,
             progress_index: 0,
@@ -224,6 +230,8 @@ impl Shell {
         self.course_reversed = reversed;
         self.course_generator_editing = false;
         self.generator_draft = None;
+        self.generator_previewed = None;
+        self.generator_pending = None;
         self.generator_catalog_index = 0;
     }
 
@@ -231,6 +239,8 @@ impl Shell {
     pub fn open_generator_editor(&mut self, catalog_index: usize, choice: CourseChoice) {
         self.course_generator_editing = true;
         self.generator_catalog_index = catalog_index;
+        self.generator_previewed = Some(choice.clone());
+        self.generator_pending = None;
         self.generator_draft = Some(choice);
         self.course_index = 0;
     }
@@ -238,7 +248,101 @@ impl Shell {
     pub(crate) fn close_generator_editor(&mut self) {
         self.course_generator_editing = false;
         self.generator_draft = None;
+        self.generator_previewed = None;
+        self.generator_pending = None;
         self.generator_catalog_index = 0;
+    }
+
+    /// Draft generator settings while the Random closed loop editor is open.
+    #[must_use]
+    pub fn generator_draft(&self) -> Option<&CourseChoice> {
+        self.generator_draft.as_ref()
+    }
+
+    /// Whether the previewed route matches the draft shape (theme ignored).
+    #[must_use]
+    pub fn generator_preview_current(&self) -> bool {
+        self.generator_draft_matches_previewed()
+    }
+
+    /// Preview build finished or failed. Clears pending; `Some(choice)` becomes
+    /// the previewed route. No-op when the editor is closed.
+    pub fn finish_generator_preview(&mut self, result: Option<CourseChoice>) {
+        if !self.course_generator_editing {
+            return;
+        }
+        self.generator_pending = None;
+        if let Some(choice) = result {
+            self.generator_previewed = Some(choice);
+        }
+    }
+
+    /// Right-hand preview column for the generator editor.
+    #[must_use]
+    pub fn generator_pane(&self) -> Option<GeneratorPane> {
+        let draft = self.generator_draft.as_ref()?;
+        let mut description = draft.description();
+        let (theme, distance_km) = match draft {
+            CourseChoice::Generated {
+                distance_km, theme, ..
+            } => (generator_theme_label(theme), *distance_km),
+            _ => return None,
+        };
+        let pending_meta = if self.generator_draft_matches_pending() {
+            Some(format!("{theme} · {distance_km} km · Building preview…"))
+        } else if self.generator_preview_current() {
+            None
+        } else {
+            description.push_str(" Preview route shows the map, climbing, and grades.");
+            Some(format!("{theme} · {distance_km} km · Not previewed"))
+        };
+        Some(GeneratorPane {
+            heading: draft.label(),
+            description,
+            pending_meta,
+        })
+    }
+
+    fn generator_draft_matches_previewed(&self) -> bool {
+        match (&self.generator_draft, &self.generator_previewed) {
+            (Some(draft), Some(previewed)) => previewed.same_generator_shape(draft),
+            _ => false,
+        }
+    }
+
+    fn generator_draft_matches_pending(&self) -> bool {
+        match (&self.generator_draft, &self.generator_pending) {
+            (Some(draft), Some(pending)) => pending.same_generator_shape(draft),
+            _ => false,
+        }
+    }
+
+    fn generator_preview_row_detail(&self) -> String {
+        if self.generator_draft_matches_pending() {
+            "Building…".to_owned()
+        } else if self.generator_preview_current() {
+            "Up to date".to_owned()
+        } else {
+            String::new()
+        }
+    }
+
+    fn generator_editor_detail(&self, focused_row: usize) -> String {
+        if focused_row < GENERATOR_PREVIEW_ROW {
+            "Left and right adjust the row. Nothing is built until you preview or build.".to_owned()
+        } else if focused_row == GENERATOR_PREVIEW_ROW {
+            "Accept shows the map, climbing, and grades for these settings.".to_owned()
+        } else if focused_row == GENERATOR_BUILD_ROW {
+            "Accept builds this closed loop and returns to the title.".to_owned()
+        } else {
+            "Accept discards your changes and returns to the course list.".to_owned()
+        }
+    }
+
+    fn cancel_generator_editor(&mut self) {
+        let catalog = self.generator_catalog_index;
+        self.close_generator_editor();
+        self.course_index = course_picker_view_index(catalog);
     }
 
     /// Name shown on the title's Workout row, and the picker list.
@@ -575,19 +679,16 @@ impl Shell {
                         .iter()
                         .map(|field| generator_field_row(*field, draft))
                         .collect();
-                    let start_at = rows.len();
-                    rows.push(row("Start route", ""));
-                    let detail = if self.course_index >= start_at {
-                        "Accept builds this closed loop and returns to the title.".to_owned()
-                    } else {
-                        "Left and right adjust the row. Back returns to the course list.".to_owned()
-                    };
+                    rows.push(row("Preview route", &self.generator_preview_row_detail()));
+                    rows.push(row("Build route", ""));
+                    rows.push(row("Cancel", ""));
+                    let focused = self.course_index.min(rows.len().saturating_sub(1));
                     list_view(
                         Screen::Course,
                         "Random closed loop",
                         &rows,
-                        self.course_index.min(rows.len().saturating_sub(1)),
-                        &detail,
+                        focused,
+                        &self.generator_editor_detail(focused),
                     )
                 } else {
                     let mut rows: Vec<ShellRow> = vec![row(
@@ -1152,7 +1253,10 @@ impl Shell {
                 let Some(catalog) = course_picker_catalog_index(index) else {
                     return ShellEffect::None;
                 };
-                if courses.get(catalog).is_some_and(|card| card.rerollable) {
+                if courses
+                    .get(catalog)
+                    .is_some_and(|card| card.rerollable && !card.generator)
+                {
                     return ShellEffect::Reroll(catalog);
                 }
             }
@@ -1162,32 +1266,47 @@ impl Shell {
 
     fn generator_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
         let total = course_picker_row_count(&[], true);
-        let start_at = GENERATOR_FIELDS.len();
         if self.course_index >= total {
             self.course_index = total.saturating_sub(1);
         }
         match command {
             Command::Up => move_focus(&mut self.course_index, total, false, fresh),
             Command::Down => move_focus(&mut self.course_index, total, true, fresh),
-            Command::Back => {
-                self.close_generator_editor();
-            }
+            Command::Back => self.cancel_generator_editor(),
             Command::Accept => {
-                if self.course_index >= start_at {
-                    let index = self.generator_catalog_index;
+                let index = self.course_index.min(total.saturating_sub(1));
+                self.course_index = index;
+                if index == GENERATOR_PREVIEW_ROW {
+                    if !self.generator_preview_current() && !self.generator_draft_matches_pending()
+                    {
+                        let draft = self.generator_draft.clone().expect("generator draft");
+                        self.generator_pending = Some(draft.clone());
+                        return ShellEffect::RefreshGenerator(draft);
+                    }
+                } else if index == GENERATOR_BUILD_ROW {
+                    let catalog = self.generator_catalog_index;
                     let choice = self.generator_draft.clone().expect("generator draft");
                     self.close_generator_editor();
                     self.return_to_title();
-                    return ShellEffect::CommitGenerator { index, choice };
+                    return ShellEffect::CommitGenerator {
+                        index: catalog,
+                        choice,
+                    };
+                } else if index == GENERATOR_CANCEL_ROW {
+                    self.cancel_generator_editor();
                 }
             }
             Command::Left | Command::Right => {
-                if self.course_index < start_at && fresh {
+                if self.course_index < GENERATOR_PREVIEW_ROW {
                     let field = GENERATOR_FIELDS[self.course_index];
+                    let needs_fresh =
+                        matches!(field, GeneratorField::Terrain | GeneratorField::Theme);
+                    if needs_fresh && !fresh {
+                        return ShellEffect::None;
+                    }
                     let increase = command == Command::Right;
                     if let Some(draft) = self.generator_draft.as_mut() {
                         draft.step_generator_field(field, increase);
-                        return ShellEffect::RefreshGenerator(draft.clone());
                     }
                 }
             }

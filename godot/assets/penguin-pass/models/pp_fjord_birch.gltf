@@ -1,0 +1,264 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "pp_fjord_birch"
+  }
+ ],
+ "materials": [
+  {
+   "name": "Bark_Birch",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9,
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  },
+  {
+   "name": "Foliage_Birch",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.2384,
+     0.3916,
+     0.0513,
+     1.0
+    ],
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "pp_fjord_birch",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "name": "foliage_birch_bark.png",
+   "uri": "../textures/foliage_birch_bark.png"
+  },
+  {
+   "name": "foliage_nordic_leaf.png",
+   "uri": "../textures/foliage_nordic_leaf.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 291,
+   "max": [
+    1.6212668418884277,
+    10.170841217041016,
+    1.7798992395401
+   ],
+   "min": [
+    -2.039397716522217,
+    -1.0022709369659424,
+    -1.9903532266616821
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 291,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 291,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 291,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 528,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 5812,
+   "max": [
+    2.920590877532959,
+    12.726144790649414,
+    3.020535707473755
+   ],
+   "min": [
+    -3.8914079666137695,
+    3.8136048316955566,
+    -3.730473518371582
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 5812,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 5812,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 5812,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 6000,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 3492,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 3492,
+   "byteOffset": 3492,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2328,
+   "byteOffset": 6984,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2328,
+   "byteOffset": 9312,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1056,
+   "byteOffset": 11640,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 69744,
+   "byteOffset": 12696,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 69744,
+   "byteOffset": 82440,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 46496,
+   "byteOffset": 152184,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 46496,
+   "byteOffset": 198680,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 12000,
+   "byteOffset": 245176,
+   "target": 34963
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 257176,
+   "uri": "pp_fjord_birch.bin"
+  }
+ ]
+}

@@ -925,6 +925,224 @@ fn route_metadata_defaults_and_validation() {
 }
 
 #[test]
+fn zone_music_parses_validates_and_zone_at_preserves() {
+    let lap = Course::from_str(&tiny_loop_json().to_string())
+        .expect("measure")
+        .length_m();
+    let mut json = tiny_loop_json();
+    json.as_object_mut().unwrap().insert(
+        "zones".to_owned(),
+        serde_json::json!([
+            {
+                "id": "village",
+                "start_m": 0.0,
+                "end_m": lap * 0.5,
+                "music": "Village"
+            },
+            {
+                "id": "climb",
+                "start_m": lap * 0.5,
+                "end_m": lap,
+                "music": "Drive,Heroic"
+            }
+        ]),
+    );
+    let course = Course::from_str(&json.to_string()).expect("zones with music");
+    assert_eq!(course.zones()[0].music.as_deref(), Some("village"));
+    assert_eq!(course.zones()[1].music.as_deref(), Some("drive,heroic"));
+
+    let mut track_json = tiny_loop_json();
+    track_json.as_object_mut().unwrap().insert(
+        "zones".to_owned(),
+        serde_json::json!([{
+            "id": "town",
+            "start_m": 0.0,
+            "end_m": lap,
+            "music": "track:town-theme-rpg.mp3"
+        }]),
+    );
+    let track_course = Course::from_str(&track_json.to_string()).expect("track zone");
+    assert_eq!(
+        track_course.zones()[0].music.as_deref(),
+        Some("track:town-theme-rpg.mp3")
+    );
+    assert_eq!(
+        track_course.zone_at(lap * 0.25).unwrap().music.as_deref(),
+        Some("track:town-theme-rpg.mp3")
+    );
+
+    let mut silent_json = tiny_loop_json();
+    silent_json.as_object_mut().unwrap().insert(
+        "zones".to_owned(),
+        serde_json::json!([{
+            "id": "quiet",
+            "start_m": 0.0,
+            "end_m": lap,
+            "music": "silent"
+        }]),
+    );
+    let silent_course = Course::from_str(&silent_json.to_string()).expect("silent zone");
+    assert_eq!(
+        silent_course.zone_at(1.0).unwrap().music.as_deref(),
+        Some("silent")
+    );
+
+    let mut bad_json = tiny_loop_json();
+    bad_json.as_object_mut().unwrap().insert(
+        "zones".to_owned(),
+        serde_json::json!([{
+            "id": "bad",
+            "start_m": 0.0,
+            "end_m": lap,
+            "music": "jazzercise"
+        }]),
+    );
+    let bad_err = Course::from_str(&bad_json.to_string()).expect_err("invalid zone music");
+    assert!(
+        bad_err.to_string().contains("zone 0 music"),
+        "unexpected error: {bad_err}"
+    );
+
+    let mut mirror_json = tiny_loop_json();
+    mirror_json.as_object_mut().unwrap().insert(
+        "zones".to_owned(),
+        serde_json::json!([{
+            "id": "balcony",
+            "start_m": lap * 0.4,
+            "end_m": lap * 0.6,
+            "music": "bright,cruise",
+            "enclosure": "open-right",
+            "cut_side": "left"
+        }]),
+    );
+    let mirror_course = Course::from_str(&mirror_json.to_string()).expect("mirror zone");
+    let forward_mid = lap * 0.5;
+    assert_eq!(
+        mirror_course.zone_at(forward_mid).unwrap().music.as_deref(),
+        Some("bright,cruise")
+    );
+    let rev = mirror_course.reversed();
+    let rev_mid = lap - forward_mid;
+    assert_eq!(
+        rev.zone_at(rev_mid).unwrap().music.as_deref(),
+        Some("bright,cruise")
+    );
+}
+
+#[test]
+fn named_segment_music_parses_and_named_segment_lookup() {
+    let lap = Course::from_str(&tiny_loop_json().to_string())
+        .expect("measure")
+        .length_m();
+    let mut json = tiny_loop_json();
+    json.as_object_mut().unwrap().insert(
+        "named_segments".to_owned(),
+        serde_json::json!([
+            {
+                "id": "col_test",
+                "name": "Test Climb",
+                "kind": "climb",
+                "start_m": 10.0,
+                "end_m": lap * 0.5,
+                "music": "heroic"
+            },
+            {
+                "id": "boss_battle",
+                "name": "Boss Sprint",
+                "kind": "sprint",
+                "start_m": lap * 0.6,
+                "end_m": lap * 0.9,
+                "music": "track:battle-theme-a.mp3"
+            }
+        ]),
+    );
+    let course = Course::from_str(&json.to_string()).expect("named segments");
+    let climb = course.named_segment("col_test").expect("climb segment");
+    assert_eq!(climb.music.as_deref(), Some("heroic"));
+    let sprint = course.named_segment("boss_battle").expect("sprint segment");
+    assert_eq!(sprint.music.as_deref(), Some("track:battle-theme-a.mp3"));
+    assert!(course.named_segment("missing").is_none());
+
+    let mut bad_json = tiny_loop_json();
+    bad_json.as_object_mut().unwrap().insert(
+        "named_segments".to_owned(),
+        serde_json::json!([{
+            "id": "bad_music",
+            "name": "Bad",
+            "kind": "climb",
+            "start_m": 0.0,
+            "end_m": lap * 0.5,
+            "music": "unknown"
+        }]),
+    );
+    let bad_err = Course::from_str(&bad_json.to_string()).expect_err("invalid segment music");
+    assert!(
+        bad_err.to_string().contains("named_segment 0 music"),
+        "unexpected error: {bad_err}"
+    );
+}
+
+#[test]
+fn music_altitude_parses_validates_and_reverses() {
+    let lap = Course::from_str(&tiny_loop_json().to_string())
+        .expect("measure")
+        .length_m();
+    assert!(
+        Course::from_str(&tiny_loop_json().to_string())
+            .unwrap()
+            .music_altitude()
+            .is_empty()
+    );
+
+    let mut json = tiny_loop_json();
+    json.as_object_mut().unwrap().insert(
+        "music_altitude".to_owned(),
+        serde_json::json!([
+            {"max_m": 500.0, "music": "village"},
+            {"min_m": 500.0, "max_m": 1500.0, "music": "drive,heroic"},
+            {"min_m": 1500.0, "music": "void"}
+        ]),
+    );
+    let course = Course::from_str(&json.to_string()).expect("music_altitude");
+    let bands = course.music_altitude();
+    assert_eq!(bands.len(), 3);
+    assert_eq!(bands[0].max_m, Some(500.0));
+    assert_eq!(bands[0].music, "village");
+    assert_eq!(bands[1].min_m, Some(500.0));
+    assert_eq!(bands[1].max_m, Some(1500.0));
+    assert_eq!(bands[1].music, "drive,heroic");
+    assert_eq!(bands[2].min_m, Some(1500.0));
+    assert_eq!(bands[2].max_m, None);
+    assert_eq!(bands[2].music, "void");
+    assert_eq!(course.reversed().music_altitude(), bands);
+
+    let mut bad_bounds = tiny_loop_json();
+    bad_bounds.as_object_mut().unwrap().insert(
+        "music_altitude".to_owned(),
+        serde_json::json!([{"min_m": 800.0, "max_m": 400.0, "music": "cruise"}]),
+    );
+    let bounds_err = Course::from_str(&bad_bounds.to_string()).expect_err("inverted band");
+    assert!(
+        bounds_err
+            .to_string()
+            .contains("min_m must be less than max_m"),
+        "unexpected error: {bounds_err}"
+    );
+
+    let mut bad_music = tiny_loop_json();
+    bad_music.as_object_mut().unwrap().insert(
+        "music_altitude".to_owned(),
+        serde_json::json!([{"max_m": lap, "music": "not_a_mood"}]),
+    );
+    let music_err = Course::from_str(&bad_music.to_string()).expect_err("invalid band music");
+    assert!(
+        music_err.to_string().contains("music spec is invalid"),
+        "unexpected error: {music_err}"
+    );
+    let _ = lap;
+}
+
+#[test]
 fn pack_metadata_omitted_fields_use_generic_defaults() {
     let user = Course::from_str(&tiny_loop_json().to_string()).expect("user loop");
     let meta = user.meta();
@@ -1312,7 +1530,7 @@ fn penguin_pass_crossing_surface_and_travel_start() {
         .expect("valley creek bridge");
     assert!((valley.start_m - 120.0).abs() < 1.0e-6);
     assert!((valley.length_m - 11.6).abs() < 1.0e-6);
-    assert!((valley.drop_m - 2.15).abs() < 1.0e-9);
+    assert!((valley.drop_m - 2.4).abs() < 1.0e-9);
     assert_eq!(valley.surface, RoadSurface::WoodenBoards);
     assert_eq!(
         course.surface_at(valley.start_m + 1.0),
@@ -1431,6 +1649,9 @@ fn road_furniture_alpine_snow_fence_and_poles_round_trip() {
     for (furniture, variant) in [
         ("snow-fence", RoadFurniture::SnowFence),
         ("snow-poles", RoadFurniture::SnowPoles),
+        ("pass-bollards", RoadFurniture::PassBollards),
+        ("timber-rail", RoadFurniture::TimberRail),
+        ("paved-street", RoadFurniture::PavedStreet),
     ] {
         let zone: CourseZone = serde_json::from_value(serde_json::json!({
             "id": "high_alpine",
@@ -2327,4 +2548,243 @@ fn signed_curvature_sign_convention_matches_right_handed_world() {
 
     // Non-finite distances return 0.0.
     assert_eq!(course.signed_curvature_at(f64::NAN), 0.0);
+}
+
+fn signs_loop_json(signs: serde_json::Value) -> serde_json::Value {
+    let mut doc = tiny_loop_json();
+    doc.as_object_mut()
+        .unwrap()
+        .insert("signs".to_owned(), signs);
+    doc
+}
+
+#[test]
+fn signs_parse_defaults_and_sort() {
+    let doc = signs_loop_json(serde_json::json!([
+        {
+            "distance_m": 180.0,
+            "title": "Summit",
+            "style": "rock"
+        },
+        {
+            "distance_m": 40.0,
+            "side": "left",
+            "title": "Village",
+            "subtitle": "Elev 640 m"
+        }
+    ]));
+    let course = Course::from_str(&doc.to_string()).expect("signs parse");
+    assert_eq!(course.signs().len(), 2);
+    assert_eq!(course.signs()[0].title, "Village");
+    assert_eq!(course.signs()[0].side, LandmarkSide::Left);
+    assert_eq!(course.signs()[0].style, None);
+    assert_eq!(course.signs()[1].title, "Summit");
+    assert_eq!(course.signs()[1].style, Some(SignStyle::Rock));
+    assert!((course.signs()[1].yaw_deg - 12.0).abs() < 1e-6);
+    assert!(!course.signs()[1].one_way);
+}
+
+#[test]
+fn signs_parse_rejects_bad_fields() {
+    let lap = Course::from_str(&tiny_loop_json().to_string())
+        .expect("lap")
+        .length_m();
+
+    let vista = signs_loop_json(serde_json::json!([{
+        "distance_m": 10.0,
+        "side": "vista",
+        "title": "Nope"
+    }]));
+    let err = Course::from_str(&vista.to_string()).unwrap_err();
+    assert!(err.to_string().contains("side"), "{err}");
+
+    let blank_title = signs_loop_json(serde_json::json!([{
+        "distance_m": 10.0,
+        "title": "   "
+    }]));
+    let err = Course::from_str(&blank_title.to_string()).unwrap_err();
+    assert!(err.to_string().contains("title"), "{err}");
+
+    let long_title = "X".repeat(29);
+    let too_long = signs_loop_json(serde_json::json!([{
+        "distance_m": 10.0,
+        "title": long_title
+    }]));
+    let err = Course::from_str(&too_long.to_string()).unwrap_err();
+    assert!(err.to_string().contains("28"), "{err}");
+
+    let past_lap = signs_loop_json(serde_json::json!([{
+        "distance_m": lap + 50.0,
+        "title": "Far"
+    }]));
+    let err = Course::from_str(&past_lap.to_string()).unwrap_err();
+    assert!(err.to_string().contains("distance_m"), "{err}");
+
+    let road_bad = signs_loop_json(serde_json::json!([{
+        "distance_m": 10.0,
+        "title": "Near",
+        "road_m": 3.0
+    }]));
+    let err = Course::from_str(&road_bad.to_string()).unwrap_err();
+    assert!(err.to_string().contains("road_m"), "{err}");
+
+    let yaw_bad = signs_loop_json(serde_json::json!([{
+        "distance_m": 10.0,
+        "title": "Yaw",
+        "yaw_deg": 40.0
+    }]));
+    let err = Course::from_str(&yaw_bad.to_string()).unwrap_err();
+    assert!(err.to_string().contains("yaw_deg"), "{err}");
+}
+
+#[test]
+fn signs_in_travel_order_forward_and_reverse() {
+    let lap = Course::from_str(&tiny_loop_json().to_string())
+        .expect("lap")
+        .length_m();
+    let doc = signs_loop_json(serde_json::json!([
+        {
+            "distance_m": 50.0,
+            "side": "right",
+            "title": "Welcome",
+            "back_title": "Leaving",
+            "back_subtitle": "Careful"
+        },
+        {
+            "distance_m": 100.0,
+            "side": "left",
+            "title": "One way",
+            "one_way": true
+        },
+        {
+            "distance_m": 120.0,
+            "side": "right",
+            "title": "Countdown",
+            "target_distance_m": 200.0
+        }
+    ]));
+    let course = Course::from_str(&doc.to_string()).expect("signs");
+    let forward = course.signs_in_travel_order();
+    assert_eq!(forward.len(), 3);
+    assert_eq!(forward[0].title, "Welcome");
+
+    let rev = course.reversed();
+    let travel = rev.signs_in_travel_order();
+    assert_eq!(travel.len(), 1, "drops one_way and forward-only countdown");
+    let welcome = travel
+        .iter()
+        .find(|s| s.title == "Leaving")
+        .expect("back copy swapped");
+    assert_eq!(welcome.subtitle.as_deref(), Some("Careful"));
+    assert_eq!(welcome.back_title.as_deref(), Some("Welcome"));
+    assert!(welcome.target_distance_m.is_none());
+    assert_eq!(welcome.side, LandmarkSide::Left);
+    assert!((welcome.distance_m - (lap - 50.0)).abs() < 1e-6);
+    assert!(
+        !rev.reversed().signs().is_empty(),
+        "signs preserved on toggle"
+    );
+}
+
+#[test]
+fn resolve_sign_copy_distance_formats() {
+    let lap = Course::from_str(&tiny_loop_json().to_string())
+        .expect("lap")
+        .length_m();
+    let long_doc = serde_json::json!({
+        "name": "Open east",
+        "closed": false,
+        "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+        "segments": [{"type": "line", "length_m": 3000.0}],
+        "grade": [{"type": "hold", "length_m": 3000.0, "grade_pct": 0.0}],
+        "signs": [{
+            "distance_m": 100.0,
+            "title": "Col",
+            "target_distance_m": 2500.0
+        }]
+    });
+    let course = Course::from_str(&long_doc.to_string()).expect("sign");
+    let sign = course.signs()[0].clone();
+    let (title, sub) = resolve_sign_copy(&sign, &course).expect("copy");
+    assert_eq!(title, "Col");
+    assert_eq!(sub.as_deref(), Some("2.4 KM"));
+
+    let token_doc = serde_json::json!({
+        "name": "Open token",
+        "closed": false,
+        "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+        "segments": [{"type": "line", "length_m": 1000.0}],
+        "grade": [{"type": "hold", "length_m": 1000.0, "grade_pct": 0.0}],
+        "signs": [{
+            "distance_m": 100.0,
+            "title": "Summit",
+            "subtitle": "{dist} to top",
+            "target_distance_m": 750.0
+        }]
+    });
+    let token = Course::from_str(&token_doc.to_string()).expect("token");
+    let sign = token.signs()[0].clone();
+    let (_, sub) = resolve_sign_copy(&sign, &token).expect("token sub");
+    assert_eq!(sub.as_deref(), Some("650 M to top"));
+
+    let static_copy = resolve_sign_copy(
+        &RoadSign {
+            distance_m: 0.0,
+            side: LandmarkSide::Right,
+            style: None,
+            title: "Hi".to_owned(),
+            subtitle: None,
+            back_title: None,
+            back_subtitle: None,
+            target_distance_m: None,
+            road_m: None,
+            yaw_deg: 12.0,
+            one_way: false,
+        },
+        &course,
+    )
+    .expect("static");
+    assert_eq!(static_copy.0, "Hi");
+
+    let behind = RoadSign {
+        distance_m: 200.0,
+        side: LandmarkSide::Right,
+        style: None,
+        title: "Bad".to_owned(),
+        subtitle: None,
+        back_title: None,
+        back_subtitle: None,
+        target_distance_m: Some(100.0),
+        road_m: None,
+        yaw_deg: 12.0,
+        one_way: false,
+    };
+    assert!(resolve_sign_copy(&behind, &course).is_none());
+
+    let wrap_near = RoadSign {
+        distance_m: lap - 5.0,
+        side: LandmarkSide::Right,
+        style: None,
+        title: "Wrap".to_owned(),
+        subtitle: None,
+        back_title: None,
+        back_subtitle: None,
+        target_distance_m: Some(lap - 4.5),
+        road_m: None,
+        yaw_deg: 12.0,
+        one_way: false,
+    };
+    let loop_course = Course::from_str(&tiny_loop_json().to_string()).expect("loop");
+    assert!(resolve_sign_copy(&wrap_near, &loop_course).is_none());
+}
+
+#[test]
+fn sign_style_from_str_opt() {
+    assert_eq!(SignStyle::from_str_opt("wood"), Some(SignStyle::Wood));
+    assert_eq!(
+        SignStyle::from_str_opt("wayfinder"),
+        Some(SignStyle::Wayfinder)
+    );
+    assert!(SignStyle::from_str_opt("iron").is_none());
+    assert_eq!(SignStyle::Wood.as_str(), "wood");
 }

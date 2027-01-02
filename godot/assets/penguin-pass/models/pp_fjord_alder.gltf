@@ -1,0 +1,264 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "pp_fjord_alder"
+  }
+ ],
+ "materials": [
+  {
+   "name": "Bark_Spruce",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9,
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  },
+  {
+   "name": "Foliage_Alder",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.1221,
+     0.2384,
+     0.0423,
+     1.0
+    ],
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "pp_fjord_alder",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "name": "bark_spruce_coastal.png",
+   "uri": "../textures/bark_spruce_coastal.png"
+  },
+  {
+   "name": "foliage_nordic_leaf.png",
+   "uri": "../textures/foliage_nordic_leaf.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 358,
+   "max": [
+    1.7833812236785889,
+    8.812366485595703,
+    2.228604555130005
+   ],
+   "min": [
+    -2.3888423442840576,
+    -1.013823390007019,
+    -2.250962495803833
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 358,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 358,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 358,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 696,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 5380,
+   "max": [
+    3.5053486824035645,
+    10.733855247497559,
+    4.216148853302002
+   ],
+   "min": [
+    -3.9096245765686035,
+    3.0138754844665527,
+    -4.051924228668213
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 5380,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 5380,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 5380,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 5520,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 4296,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 4296,
+   "byteOffset": 4296,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2864,
+   "byteOffset": 8592,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 2864,
+   "byteOffset": 11456,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1392,
+   "byteOffset": 14320,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 64560,
+   "byteOffset": 15712,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 64560,
+   "byteOffset": 80272,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 43040,
+   "byteOffset": 144832,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 43040,
+   "byteOffset": 187872,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 11040,
+   "byteOffset": 230912,
+   "target": 34963
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 241952,
+   "uri": "pp_fjord_alder.bin"
+  }
+ ]
+}

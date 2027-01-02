@@ -41,9 +41,9 @@ pub use sim::SimTrainer;
 pub mod bluez {
     pub use crate::ble_radio::{device_name, first_adapter, join_timeout, run_bluetooth_worker};
     pub use crate::ble_scan::{
-        Advertisement, AdvertisementTable, BleScanner, ScanNeedGuard, ScannerAdapterWait,
-        advertisement_matches_query, advertisement_matches_query_parts, shutdown_ble_scanner,
-        sort_advertisements_by_rssi,
+        Advertisement, AdvertisementTable, BleScanner, ScanNeedGuard, ScanPauseGuard,
+        ScannerAdapterWait, advertisement_matches_query, advertisement_matches_query_parts,
+        is_scan_collision_error, shutdown_ble_scanner, sort_advertisements_by_rssi,
     };
 }
 

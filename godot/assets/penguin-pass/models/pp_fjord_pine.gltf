@@ -1,0 +1,264 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v5.3.43",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "pp_fjord_pine"
+  }
+ ],
+ "materials": [
+  {
+   "name": "Bark_Scots",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.7454,
+     0.3916,
+     0.1878,
+     1.0
+    ],
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  },
+  {
+   "name": "Foliage_Pine",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.0762,
+     0.1441,
+     0.0423,
+     1.0
+    ],
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   },
+   "doubleSided": false,
+   "alphaMode": "OPAQUE"
+  }
+ ],
+ "meshes": [
+  {
+   "name": "pp_fjord_pine",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2,
+      "COLOR_0": 3
+     },
+     "indices": 4,
+     "material": 0
+    },
+    {
+     "attributes": {
+      "POSITION": 5,
+      "NORMAL": 6,
+      "TEXCOORD_0": 7,
+      "COLOR_0": 8
+     },
+     "indices": 9,
+     "material": 1
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  }
+ ],
+ "images": [
+  {
+   "name": "bark_coast_pine.png",
+   "uri": "../textures/bark_coast_pine.png"
+  },
+  {
+   "name": "foliage_nordic_needle.png",
+   "uri": "../textures/foliage_nordic_needle.png"
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 436,
+   "max": [
+    2.874685525894165,
+    14.118593215942383,
+    2.06062912940979
+   ],
+   "min": [
+    -1.4528611898422241,
+    -1.2000000476837158,
+    -1.7517775297164917
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 436,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 436,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 436,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5123,
+   "count": 738,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 3954,
+   "max": [
+    5.35962438583374,
+    15.911689758300781,
+    4.045312404632568
+   ],
+   "min": [
+    -3.950009346008301,
+    9.470941543579102,
+    -4.317028999328613
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 3954,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5126,
+   "count": 3954,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 8,
+   "componentType": 5123,
+   "count": 3954,
+   "normalized": true,
+   "type": "VEC4"
+  },
+  {
+   "bufferView": 9,
+   "componentType": 5123,
+   "count": 4200,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 5232,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 5232,
+   "byteOffset": 5232,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 3488,
+   "byteOffset": 10464,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 3488,
+   "byteOffset": 13952,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 1476,
+   "byteOffset": 17440,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteLength": 47448,
+   "byteOffset": 18916,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 47448,
+   "byteOffset": 66364,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 31632,
+   "byteOffset": 113812,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 31632,
+   "byteOffset": 145444,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 8400,
+   "byteOffset": 177076,
+   "target": 34963
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 185476,
+   "uri": "pp_fjord_pine.bin"
+  }
+ ]
+}

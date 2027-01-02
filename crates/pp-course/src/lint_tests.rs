@@ -665,3 +665,102 @@ fn furniture_run_flags_overlong_contiguous_wall_and_fence_corridors() {
     assert_eq!(findings[1].severity, Severity::Warning);
     assert!(findings[1].message.contains("wood-fence"));
 }
+
+fn signs_loop_with(signs: serde_json::Value, crossings: Option<serde_json::Value>) -> Course {
+    let r = 40.0;
+    let len = r * TAU;
+    let mut doc = json!({
+        "name": "Sign Lint",
+        "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+        "segments": [{"type": "arc", "radius_m": r, "angle_rad": TAU}],
+        "grade": [{"type": "hold", "length_m": len, "grade_pct": 0.0}],
+        "signs": signs,
+    });
+    if let Some(cross) = crossings {
+        doc.as_object_mut()
+            .unwrap()
+            .insert("crossings".to_owned(), cross);
+    }
+    Course::from_str(&doc.to_string()).expect("sign lint course")
+}
+
+#[test]
+fn sign_road_clearance_errors_when_too_close() {
+    let course = signs_loop_with(
+        json!([{
+            "distance_m": 60.0,
+            "title": "Tight",
+            "road_m": 3.5
+        }]),
+        None,
+    );
+    let report = lint_course(&course);
+    let err = report
+        .findings
+        .iter()
+        .find(|f| f.rule == "sign-road-clearance")
+        .expect("clearance error");
+    assert_eq!(err.severity, Severity::Error);
+}
+
+#[test]
+fn sign_crossing_warns_within_margin() {
+    let course = signs_loop_with(
+        json!([{
+            "distance_m": 130.0,
+            "title": "Bridge",
+            "road_m": 6.0
+        }]),
+        Some(json!([{
+            "start_m": 120.0,
+            "length_m": 10.0,
+            "drop_m": 2.0,
+            "surface": "wooden-boards"
+        }])),
+    );
+    let report = lint_course(&course);
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|f| f.rule == "sign-crossing" && f.severity == Severity::Warning)
+    );
+}
+
+#[test]
+fn sign_crowding_warns_same_side_close() {
+    let course = signs_loop_with(
+        json!([
+            {"distance_m": 40.0, "side": "right", "title": "A", "road_m": 6.0},
+            {"distance_m": 55.0, "side": "right", "title": "B", "road_m": 6.0}
+        ]),
+        None,
+    );
+    let report = lint_course(&course);
+    let warn = report
+        .findings
+        .iter()
+        .find(|f| f.rule == "sign-crowding")
+        .expect("crowding");
+    assert_eq!(warn.severity, Severity::Warning);
+}
+
+#[test]
+fn sign_copy_length_warns_long_combined_title() {
+    let course = signs_loop_with(
+        json!([{
+            "distance_m": 80.0,
+            "title": "ABCDEFGHIJKLMNOPQRSTUVWXY",
+            "subtitle": "ABCDEFGHIJKLMNOPQRSTUVWXYZZ",
+            "road_m": 6.0
+        }]),
+        None,
+    );
+    let report = lint_course(&course);
+    let warn = report
+        .findings
+        .iter()
+        .find(|f| f.rule == "sign-copy-length")
+        .expect("copy length");
+    assert_eq!(warn.severity, Severity::Warning);
+}

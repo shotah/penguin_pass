@@ -1,7 +1,10 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, depth_prepass_alpha;
 
+#include "res://shaders/road_haze.gdshaderinc"
+
 varying vec3 world_pos;
+varying float cam_y;
 
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -30,6 +33,7 @@ vec3 srgb_to_linear(vec3 c) {
 
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    cam_y = INV_VIEW_MATRIX[3].y;
 }
 
 uniform sampler2D asphalt_tex : source_color, repeat_enable, filter_linear_mipmap;
@@ -50,6 +54,9 @@ uniform float wetness = 0.0;
 uniform float snow_cover = 0.0;
 uniform vec3 verge_color : source_color = vec3(0.49, 0.46, 0.39);
 uniform vec3 verge_ground_color : source_color = vec3(0.358, 0.478, 0.238);
+// 1.0: Norwegian country road. Yellow centre line, dashed edge lines, frost
+// repairs, and a narrow gravel shoulder that gives way to turf.
+uniform float nordic_style = 0.0;
 
 void fragment() {
     float u = UV.x;
@@ -67,7 +74,10 @@ void fragment() {
     // World-space verge noise synced with terrain.gdshader Layer E.
     float verge_macro = fbm2(world_pos.xz * 0.16 + vec2(17.1, 29.4));
     float verge_grit = fbm2(world_pos.xz * 0.88 + vec2(3.7, 11.2));
-    float verge_fine = vnoise(world_pos.xz * 2.4 + vec2(9.3, 21.7));
+    float verge_fine = 0.5;
+    if (near_detail > 0.005 || nordic_style > 0.5) {
+        verge_fine = vnoise(world_pos.xz * 2.4 + vec2(9.3, 21.7));
+    }
 
     // 7.2 m ribbon. Asphalt is the middle 4.8 m (from_center < 0.333).
     // Fresh roads have crisp edges; heavily sun-baked roads fray slightly at the lip.
@@ -77,6 +87,10 @@ void fragment() {
     float shoulder = smoothstep(0.320 + edge_soft, 0.346 + edge_soft, from_center);
     float verge_edge_n = (verge_macro - 0.5) * 0.040 - (verge_grit - 0.5) * 0.016;
     float verge = smoothstep(0.412, 0.474, from_center + verge_edge_n);
+    if (nordic_style > 0.5) {
+        float fray = (verge_macro - 0.5) * 0.07 + (verge_grit - 0.5) * 0.05 + (verge_fine - 0.5) * 0.025;
+        verge = smoothstep(0.375, 0.43, from_center + fray);
+    }
 
     // 1. Clean, calm anti-tiled asphalt base scaled along the 1..10 sun-baked curve.
     vec2 uv_a = across / asphalt_tile;
@@ -149,17 +163,21 @@ void fragment() {
     float stamp_alpha = 0.0;
     float stamp_rough_target = 0.78;
     vec2 stamp_n = vec2(0.0);
-    if (has_stamps > 0.5 && in_box > 0.001) {
+    vec2 q_dx = dFdx(vec2(sample_x, local_y)) * 0.5;
+    vec2 q_dy = dFdy(vec2(sample_x, local_y)) * 0.5;
+    if (has_stamps > 0.5 && in_box > 0.001 && mid_detail > 0.005) {
         // Brand-new roads (wear 1-2) only pick skid marks; worn roads cycle all 4 stamps.
         float quad = (w < 0.16) ? 0.0 : mod(stamp_slot, 4.0);
         vec2 q_off = vec2(mod(quad, 2.0), floor(quad * 0.5)) * 0.5;
         vec2 q_uv = q_off + clamp(vec2(sample_x, local_y), vec2(0.02), vec2(0.98)) * 0.5;
-        vec4 st_col = texture(stamp_tex, q_uv);
-        vec3 st_norm = texture(stamp_normal, q_uv).rgb * 2.0 - 1.0;
+        vec4 st_col = textureGrad(stamp_tex, q_uv, q_dx, q_dy);
+        vec3 st_norm = textureGrad(stamp_normal, q_uv, q_dx, q_dy).rgb * 2.0 - 1.0;
         st_norm.x *= mix(1.0, -1.0, flip_x);
 
         float wear_stamp_gain = mix(0.65, 1.0, smoothstep(0.0, 0.5, w));
         stamp_alpha = st_col.a * in_box * (1.0 - shoulder) * mid_detail * wear_stamp_gain;
+        // The Nordic road draws its own frost repairs.
+        stamp_alpha *= 1.0 - nordic_style;
         // Keep bright mineral crack edges bright against pale sun-baked tarmac, dark cores dark.
         float st_luma = dot(st_col.rgb, vec3(0.2126, 0.7152, 0.0722));
         vec3 st_rgb = st_col.rgb * mix(1.0, 1.32, smoothstep(0.10, 0.28, st_luma) * w);
@@ -172,7 +190,7 @@ void fragment() {
     float baked_crack_w = smoothstep(0.64, 1.0, w);
     float baked_crack = 0.0;
     vec2 baked_crack_n = vec2(0.0);
-    if (baked_crack_w > 0.005) {
+    if (baked_crack_w > 0.005 && mid_detail > 0.005) {
         float crack_pocket = smoothstep(0.36, 0.72, fbm2(world_pos.xz * 0.055 + vec2(27.1, 11.4)));
         vec2 cp = vec2(across.x * 0.58, across.y * 0.28);
         vec2 cw = vec2(
@@ -191,6 +209,40 @@ void fragment() {
         float cdx = (abs(fbm2(cp + cw + vec2(0.03, 0.0)) - 0.5) - ridge) * 9.0;
         float cdy = (abs(fbm2(cp + cw + vec2(0.0, 0.03)) - 0.5) - ridge) * 9.0;
         baked_crack_n = vec2(cdx, cdy) * c_line * 0.28;
+    }
+
+    if (nordic_style > 0.5) {
+        // Cool grey granite aggregate.
+        float l = dot(asphalt, vec3(0.3, 0.59, 0.11));
+        asphalt = mix(asphalt, vec3(l) * vec3(0.97, 1.0, 1.05), 0.7) * 1.12;
+        // Resurfaced stretches and saw-cut frost repairs.
+        float seg = floor(along / 140.0);
+        float seg_h = hash(vec2(seg, 3.1));
+        asphalt *= mix(0.93, 1.07, seg_h);
+        float cell = floor(along / 37.0);
+        float ph = hash(vec2(cell, 7.7));
+        if (ph < 0.3) {
+            float pc = (cell + 0.5) * 37.0 + (hash(vec2(cell, 1.3)) - 0.5) * 8.0;
+            float pl = mix(1.5, 7.0, hash(vec2(cell, 2.9)));
+            float px = (hash(vec2(cell, 4.4)) - 0.5) * 3.0;
+            float pw = mix(0.5, 1.3, hash(vec2(cell, 5.5)));
+            vec2 q = abs(vec2(across.x - px, along - pc)) - vec2(pw, pl);
+            float sd = max(q.x, q.y) + (fine_grain - 0.5) * 0.08;
+            float inside = 1.0 - smoothstep(-0.06, 0.06, sd);
+            float seam = (1.0 - smoothstep(0.0, 0.05, abs(sd))) * mid_detail;
+            asphalt *= mix(1.0, mix(0.88, 1.08, step(0.7, hash(vec2(cell, 8.8)))), inside);
+            asphalt *= 1.0 - seam * 0.15;
+        }
+        if (mid_detail > 0.005) {
+            // Longitudinal frost crack sealed with tar.
+            float crack_on = smoothstep(0.55, 0.7, vnoise(vec2(along * 0.02, 9.0)));
+            float cx = 1.3 * (vnoise(vec2(along * 0.05, 4.0)) - 0.5) * 2.4 + (vnoise(vec2(along * 1.3, 1.0)) - 0.5) * 0.12;
+            float crack = (1.0 - smoothstep(0.015, 0.04, abs(across.x - cx))) * crack_on * mid_detail;
+            asphalt *= 1.0 - crack * 0.25;
+            // Cross joint between paving runs.
+            float joint = (1.0 - smoothstep(0.03, 0.1, abs(fract(along / 140.0 + 0.5) - 0.5) * 140.0)) * mid_detail;
+            asphalt *= 1.0 - joint * 0.3;
+        }
     }
 
     // 4. Biome-matched gravel & earth shoulder + sun-baked roadside dust creep.
@@ -218,6 +270,11 @@ void fragment() {
     float turf_t = smoothstep(0.358, 0.438, from_center + turf_warp);
     vec3 ground_col = verge_ground_color * mix(0.86, 1.04, verge_grit);
     vec3 shoulder_col = mix(shoulder_earth, ground_col, turf_t * 0.62);
+    if (nordic_style > 0.5) {
+        float grit = mix(1.0, clamp(gravel_luma * 2.2, 0.6, 1.4), textured * near_detail);
+        float tufts = smoothstep(0.35, 0.45, from_center + (verge_grit - 0.5) * 0.12 + (verge_fine - 0.5) * 0.06);
+        shoulder_col = mix(verge_color * grit * mix(0.85, 1.1, verge_grit), ground_col, tufts * 0.8);
+    }
 
     vec3 surface = mix(asphalt, shoulder_col, shoulder);
 
@@ -232,6 +289,20 @@ void fragment() {
     float dash = smoothstep(0.0, aa_along, dash_f)
         * (1.0 - smoothstep(0.45 - aa_along, 0.45 + aa_along, dash_f));
     float center_line = 1.0 - smoothstep(0.008 - aa_u, 0.008 + aa_u, from_center);
+    if (nordic_style > 0.5) {
+        // 3 m dash, 9 m gap, turning solid through some stretches.
+        float solid_run = step(0.72, hash(vec2(floor(along / 220.0), 6.1)));
+        float nd = fract(along / 12.0);
+        float na = aa_along * 0.35;
+        dash = max(solid_run, smoothstep(0.0, na, nd) * (1.0 - smoothstep(0.25 - na, 0.25 + na, nd)));
+        dash = mix(max(solid_run, 0.25), dash, 1.0 - smoothstep(120.0, 300.0, dist));
+        center_line = 1.0 - smoothstep(0.009 - aa_u, 0.009 + aa_u, from_center);
+        float ed = fract(along / 4.0);
+        float edge_dash = smoothstep(0.0, aa_along, ed) * (1.0 - smoothstep(0.5 - aa_along, 0.5 + aa_along, ed));
+        edge_dash = mix(0.5, edge_dash, 1.0 - smoothstep(60.0, 180.0, dist));
+        edge_line = smoothstep(0.300 - aa_u, 0.300 + aa_u, from_center)
+            * (1.0 - smoothstep(0.316 - aa_u, 0.316 + aa_u, from_center)) * edge_dash * (1.0 - shoulder);
+    }
 
     float paint_wear_noise = fbm2(vec2(along * 0.16, u * 5.0 + 2.3));
     float paint_strength = mix(0.98, 0.54, w * w)
@@ -244,12 +315,19 @@ void fragment() {
         * (1.0 - edge_dust * 0.65)
         * (1.0 - verge);
     vec3 paint_col = srgb_to_linear(mix(vec3(0.92, 0.92, 0.89), vec3(0.84, 0.82, 0.76), w));
+    if (nordic_style > 0.5) {
+        paint_col = mix(paint_col, srgb_to_linear(vec3(0.95, 0.72, 0.16)), center_line);
+        mark = clamp(mark * 1.25, 0.0, 1.0);
+    }
     vec3 col = mix(surface, paint_col, mark);
 
     // 6. Distance-faded tactile normal relief (asphalt grain + stamp + baked cracks + shoulder grit).
-    float g_dx = (fbm2((world_pos.xz + vec2(0.18, 0.0)) * 0.88 + vec2(3.7, 11.2)) - verge_grit);
-    float g_dy = (fbm2((world_pos.xz + vec2(0.0, 0.18)) * 0.88 + vec2(3.7, 11.2)) - verge_grit);
-    vec2 gravel_n = vec2(g_dx, g_dy) * 0.75 * shoulder * near_detail;
+    vec2 gravel_n = vec2(0.0);
+    if (near_detail > 0.005) {
+        float g_dx = (fbm2((world_pos.xz + vec2(0.18, 0.0)) * 0.88 + vec2(3.7, 11.2)) - verge_grit);
+        float g_dy = (fbm2((world_pos.xz + vec2(0.0, 0.18)) * 0.88 + vec2(3.7, 11.2)) - verge_grit);
+        gravel_n = vec2(g_dx, g_dy) * 0.75 * shoulder * near_detail;
+    }
 
     vec2 base_tex_n = photo_norm.xy * has_normal * (1.0 - shoulder * 0.75) * (1.0 - mark * 0.45);
     vec2 combined_n = base_tex_n * mix(0.45, 0.68, w) + stamp_n * 0.85 + baked_crack_n + gravel_n;
@@ -264,32 +342,42 @@ void fragment() {
     asphalt_rough = mix(asphalt_rough, 0.82, mark * 0.75);
     float rough = mix(asphalt_rough, 0.96, shoulder);
     float spec = mix(mix(0.48, 0.32, w), 0.16, shoulder);
+    if (nordic_style > 0.5) {
+        rough = mix(max(rough, 0.88), 1.0, shoulder);
+        spec = mix(0.2, 0.0, shoulder);
+    }
 
-    float wet = clamp(wetness, 0.0, 1.0);
-    float puddle_noise = fbm2(world_pos.xz * 0.22 + vec2(9.4, 21.7));
-    float puddle = smoothstep(0.45, 0.75, puddle_noise + wheel_track * 0.30)
-        * (1.0 - shoulder)
-        * smoothstep(0.15, 0.85, wet);
+    if (wetness > 0.001) {
+        float wet = clamp(wetness, 0.0, 1.0);
+        float puddle_noise = fbm2(world_pos.xz * 0.22 + vec2(9.4, 21.7));
+        float puddle = smoothstep(0.45, 0.75, puddle_noise + wheel_track * 0.30)
+            * (1.0 - shoulder)
+            * smoothstep(0.15, 0.85, wet);
 
-    col = mix(col, col * vec3(0.52, 0.55, 0.60), wet * (1.0 - verge));
-    float wet_rough = mix(0.36, 0.18, puddle);
-    rough = mix(rough, mix(wet_rough, 0.66, shoulder), wet);
-    spec = mix(spec, 0.64, puddle * 0.55);
-    combined_n *= 1.0 - puddle * 0.75;
+        col = mix(col, col * vec3(0.52, 0.55, 0.60), wet * (1.0 - verge));
+        float wet_rough = mix(0.36, 0.18, puddle);
+        rough = mix(rough, mix(wet_rough, 0.66, shoulder), wet);
+        spec = mix(spec, 0.64, puddle * 0.55);
+        combined_n *= 1.0 - puddle * 0.75;
+    }
 
     vec3 final_norm = normalize(vec3(combined_n, 1.0));
     NORMAL_MAP = final_norm * 0.5 + 0.5;
     NORMAL_MAP_DEPTH = mix(0.16, mix(0.38, 0.54, w), near_detail);
 
     // 8. Winter snow clings to shoulders and edges while wheel tracks stay clearer.
-    float road_snow_n = vnoise(vec2(along * 0.16, u * 3.5));
-    float edge_snow = smoothstep(0.24, 0.36, from_center + (road_snow_n - 0.5) * 0.10);
-    float track_clear = 1.0 - wheel_track * 0.40;
-    float road_snow = clamp(snow_cover, 0.0, 1.0)
-        * clamp(shoulder * 0.94 + edge_snow * 0.48, 0.0, 0.92)
-        * mix(1.0, track_clear, 1.0 - shoulder);
-    col = mix(col, vec3(0.66, 0.73, 0.82), road_snow * (1.0 - verge));
-    rough = mix(rough, 0.95, road_snow * 0.85);
+    if (snow_cover > 0.001) {
+        float road_snow_n = vnoise(vec2(along * 0.16, u * 3.5));
+        float edge_snow = smoothstep(0.24, 0.36, from_center + (road_snow_n - 0.5) * 0.10);
+        float track_clear = 1.0 - wheel_track * 0.40;
+        float road_snow = clamp(snow_cover, 0.0, 1.0)
+            * clamp(shoulder * 0.94 + edge_snow * 0.48, 0.0, 0.92)
+            * mix(1.0, track_clear, 1.0 - shoulder);
+        col = mix(col, vec3(0.66, 0.73, 0.82), road_snow * (1.0 - verge));
+        rough = mix(rough, 0.95, road_snow * 0.85);
+    }
+
+    apply_road_haze(dist, world_pos.y, cam_y, col, rough, spec);
 
     ALBEDO = col;
     ROUGHNESS = rough;

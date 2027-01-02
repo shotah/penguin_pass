@@ -1,12 +1,12 @@
 ---
 description: Mandatory course-building rules, anti-robot shape invariants, cyclist sightline pacing, and ./x course-check gate for Penguin Pass courses.
-globs: godot/routes/**,courses/**,crates/pp-course/**,crates/pp-routegen/**,crates/pp-world/src/landmarks.rs
+globs: godot/routes/**,courses/**,crates/pp-course/**,crates/pp-routegen/**,crates/pp-place/src/landmarks.rs
 alwaysApply: false
 ---
 
 # Course Design & Review Gate
 
-Before authoring or modifying any route (`godot/routes/**`), built-in loop generator (`courses/**`), seeded course generator (`crates/pp-routegen/**`), or landmark placer, read [`docs/course-design.md`](../../docs/course-design.md).
+Before authoring or modifying any route (`godot/routes/**`), built-in loop generator (`courses/**`), seeded course generator (`crates/pp-routegen/**`), or landmark placer, read the relevant sections of [`docs/course-design.md`](../../docs/course-design.md). [`docs/world-pipeline.md`](../../docs/world-pipeline.md) maps what an author controls, [`docs/coordinates.md`](../../docs/coordinates.md) settles left and right, and [`docs/bridges.md`](../../docs/bridges.md) lists bridge sizes.
 
 ## Non-Negotiable Rules
 
@@ -16,8 +16,10 @@ Before authoring or modifying any route (`godot/routes/**`), built-in loop gener
 4. **Pace by 200 W ride-time, not meters**: Keep visual beats (grade shifts, bends, crossings, zone changes, landmarks) within ~45–90 s of simulated 200 W ride time, stage hero views in the rider's forward cone (`±25°`), and open the outside of elevated bends for valley sightlines.
 5. **Respect v1 seed stability**: Never change the byte output of existing `pp_routegen::generate` v1 seeds; use the organic/blueprint API for new shapes.
 
-## Mandatory Review Gate
+## Review
 
-Every route change must pass before done:
+Follow `do-the-work.mdc`. For a new or reshaped route, show the user an early map and profile, or a few shots, before dressing and polishing it.
+
+Every route change must pass before it is finished:
 - `./x course-check <route.json>` (zero errors; justify any remaining warnings)
-- Inspect the top-down map, elevation profile, and multi-act rider's-eye shots (`./x shots` / `./x course-shots`)
+- Inspect the top-down map, elevation profile, and multi-act rider's-eye shots (`./x shots` / `./x course-shots`). The `./x course-check` map is mirrored compared with the 3D world.

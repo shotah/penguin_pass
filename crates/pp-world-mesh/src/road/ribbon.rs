@@ -185,47 +185,87 @@ fn unslewed_road_bank_rad(course: &Course, distance_m: f64) -> f32 {
     bank * bank_crossing_fade(course, distance_m) * bank_gallery_fade(course, distance_m)
 }
 
+fn slew_limit_banks_one_pass(banks: &mut [f32], max_delta: f32, closed: bool) -> bool {
+    let mut changed = false;
+    for i in 1..banks.len() {
+        let limited = banks[i].clamp(banks[i - 1] - max_delta, banks[i - 1] + max_delta);
+        if (limited - banks[i]).abs() > 1.0e-7 {
+            banks[i] = limited;
+            changed = true;
+        }
+    }
+    if closed {
+        let last = banks.len() - 1;
+        let limited = banks[0].clamp(banks[last] - max_delta, banks[last] + max_delta);
+        if (limited - banks[0]).abs() > 1.0e-7 {
+            banks[0] = limited;
+            changed = true;
+        }
+    }
+    for i in (0..banks.len() - 1).rev() {
+        let limited = banks[i].clamp(banks[i + 1] - max_delta, banks[i + 1] + max_delta);
+        if (limited - banks[i]).abs() > 1.0e-7 {
+            banks[i] = limited;
+            changed = true;
+        }
+    }
+    if closed {
+        let last = banks.len() - 1;
+        let limited = banks[last].clamp(banks[0] - max_delta, banks[0] + max_delta);
+        if (limited - banks[last]).abs() > 1.0e-7 {
+            banks[last] = limited;
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn slew_limit_banks_envelope(banks: &mut [f32], max_delta: f32) {
+    let len = banks.len();
+    let mut lower = banks.to_vec();
+    let mut upper = banks.to_vec();
+    for _ in 0..2 {
+        for i in 1..len {
+            lower[i] = lower[i].min(lower[i - 1] + max_delta);
+        }
+        lower[0] = lower[0].min(lower[len - 1] + max_delta);
+        for i in (0..len - 1).rev() {
+            lower[i] = lower[i].min(lower[i + 1] + max_delta);
+        }
+        lower[len - 1] = lower[len - 1].min(lower[0] + max_delta);
+
+        for i in 1..len {
+            upper[i] = upper[i].max(upper[i - 1] - max_delta);
+        }
+        upper[0] = upper[0].max(upper[len - 1] - max_delta);
+        for i in (0..len - 1).rev() {
+            upper[i] = upper[i].max(upper[i + 1] - max_delta);
+        }
+        upper[len - 1] = upper[len - 1].max(upper[0] - max_delta);
+    }
+    for (index, bank) in banks.iter_mut().enumerate() {
+        *bank = 0.5 * (lower[index] + upper[index]);
+    }
+}
+
 fn slew_limit_banks(banks: &mut [f32], step_m: f32, closed: bool) {
     if banks.len() < 2 || !step_m.is_finite() || step_m <= 0.0 {
         return;
     }
     let max_delta = BANK_SLEW_RAD_PER_M * step_m;
-    let max_iters = if closed { banks.len() } else { 1 };
-    for _ in 0..max_iters {
-        let mut changed = false;
-        for i in 1..banks.len() {
-            let limited = banks[i].clamp(banks[i - 1] - max_delta, banks[i - 1] + max_delta);
-            if (limited - banks[i]).abs() > 1.0e-7 {
-                banks[i] = limited;
-                changed = true;
-            }
-        }
-        if closed {
-            let last = banks.len() - 1;
-            let limited = banks[0].clamp(banks[last] - max_delta, banks[last] + max_delta);
-            if (limited - banks[0]).abs() > 1.0e-7 {
-                banks[0] = limited;
-                changed = true;
-            }
-        }
-        for i in (0..banks.len() - 1).rev() {
-            let limited = banks[i].clamp(banks[i + 1] - max_delta, banks[i + 1] + max_delta);
-            if (limited - banks[i]).abs() > 1.0e-7 {
-                banks[i] = limited;
-                changed = true;
-            }
-        }
-        if closed {
-            let last = banks.len() - 1;
-            let limited = banks[last].clamp(banks[0] - max_delta, banks[0] + max_delta);
-            if (limited - banks[last]).abs() > 1.0e-7 {
-                banks[last] = limited;
-                changed = true;
-            }
-        }
+    let max_passes = if closed { 4 } else { 1 };
+    let mut need_envelope = false;
+    for pass_index in 0..max_passes {
+        let changed = slew_limit_banks_one_pass(banks, max_delta, closed);
         if !changed {
             break;
         }
+        if closed && pass_index == max_passes - 1 {
+            need_envelope = true;
+        }
+    }
+    if need_envelope {
+        slew_limit_banks_envelope(banks, max_delta);
     }
 }
 
@@ -344,7 +384,7 @@ pub(crate) const ROAD_CROSS_SECTION: [(f32, f32); 6] = [
     (1.0, 0.28),        // +3.60 m: buried 6 cm below the -0.22 m terrain bed
 ];
 
-fn densify_banked_samples(samples: &[CenterPoint], course: &Course) -> Vec<CenterPoint> {
+pub(crate) fn densify_banked_samples(samples: &[CenterPoint], course: &Course) -> Vec<CenterPoint> {
     if samples.len() < 2 {
         return samples.to_vec();
     }
@@ -1018,7 +1058,8 @@ pub fn build_branch_road_ribbon_data(
     mesh
 }
 
-fn populate_tangents(mesh: &mut MeshData) {
+/// MikkTSpace-style tangent buffer (`tangents` is four floats per vertex).
+pub(crate) fn populate_tangents(mesh: &mut MeshData) {
     let count = mesh.positions.len();
     if count == 0 || mesh.uvs.len() != count {
         return;
@@ -1328,6 +1369,10 @@ pub(crate) fn keep_scatter_clear_of_branch_roads(field: &Field, x: f32, z: f32) 
             < branch.branch.width_m * 0.5 + BRANCH_SCATTER_CLEARANCE_M
     })
 }
+
+#[cfg(test)]
+#[path = "ribbon_bank_tests.rs"]
+mod bank_slew_tests;
 
 #[cfg(test)]
 mod trail_mesh_tests {

@@ -75,6 +75,8 @@ func _commands() -> Array[String]:
 		return _steam_commands()
 	if _pass == "group":
 		return _group_commands()
+	if _pass == "generator":
+		return _generator_commands()
 	push_error("unknown menu shot pass %s" % _pass)
 	_failed = true
 	return steps
@@ -220,6 +222,28 @@ func _steam_commands() -> Array[String]:
 	steps.append("yield")
 	steps.append("yield")
 	steps.append("shot|28-together-find|title|Settings|Find a ride")
+	return steps
+
+
+func _generator_commands() -> Array[String]:
+	var steps: Array[String] = []
+	steps.append("home")
+	steps.append("focus-title|Course")
+	steps.append("accept")
+	steps.append("focus-shell|Random closed loop")
+	steps.append("accept")
+	steps.append("focus-shell|Distance")
+	steps.append("shot|04b-generator-open|course|Settings|")
+	steps.append("left")
+	steps.append("focus-shell|Preview route")
+	steps.append("shot|04c-generator-stale|course|Settings|")
+	steps.append("accept")
+	steps.append("yield")
+	steps.append("yield")
+	steps.append("yield")
+	steps.append("yield")
+	steps.append("focus-shell|Build route")
+	steps.append("shot|04d-generator-preview|course|Settings|")
 	return steps
 
 

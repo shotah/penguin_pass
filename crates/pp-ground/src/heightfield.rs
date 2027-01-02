@@ -271,6 +271,7 @@ pub struct Field {
     pub(crate) terrace_nz: i32,
     pub(crate) village_terrace: Vec<f32>,
     pub(crate) baked_reach_m: Option<f32>,
+    pub(crate) trough: Option<std::sync::Arc<crate::TroughGround>>,
 }
 
 impl Field {
@@ -403,6 +404,7 @@ impl Field {
             terrace_nz: 0,
             village_terrace: Vec::new(),
             baked_reach_m: None,
+            trough: None,
         };
         field.bake_cut_bias_grid(&auto_grid);
         field
@@ -423,6 +425,11 @@ impl Field {
     /// radius plus corridor, unload margin, and field pad (~1 km) so the bake
     /// stays on the frame thread without sampling a continent-wide grid.
     pub fn use_relief_reach(&mut self, relief: Relief, seed: u32, reach_m: f32) {
+        let reach_m = if self.trough.is_some() {
+            reach_m.min(400.0)
+        } else {
+            reach_m
+        };
         self.relief = relief;
         self.relief_seed = seed;
         self.baked_reach_m = Some(reach_m);
@@ -476,6 +483,9 @@ impl Field {
     /// fades the relief base to the coarse bake, then applies the same operators.
     #[must_use]
     pub fn height_exact(&self, x: f32, z: f32) -> f32 {
+        if let Some(ground) = &self.trough {
+            return self.with_branch_roads(x, z, self.trough_height(ground, x, z));
+        }
         let carved = self.with_rivers(x, z, self.with_pads(x, z, self.relief_height(x, z)));
         let stacked = self.with_gallery_mounds(x, z, self.with_notches(x, z, carved));
         let stacked = self.with_cliffs(x, z, stacked);
@@ -485,6 +495,9 @@ impl Field {
     }
 
     pub(crate) fn relief_height(&self, x: f32, z: f32) -> f32 {
+        if let Some(ground) = &self.trough {
+            return ground.height(x, z, 0.0);
+        }
         let (dist, road_y, field_y) = self.road_inputs(x, z);
         let cut_bias = self.cut_bias_at(x, z, dist);
         let height = relief::compose_directed(
@@ -511,6 +524,9 @@ impl Field {
     /// roads, slope faces, village terrace, and the road bed stay on live [`Self::height`].
     #[must_use]
     pub fn base_map_height(&self, x: f32, z: f32) -> f32 {
+        if let Some(ground) = &self.trough {
+            return ground.land().height(x, z);
+        }
         let dist = self.road(x, z).0;
         let cut_bias = self.cut_bias_at(x, z, dist);
         relief::base_map_height_directed(x, z, &self.relief, self.relief_seed, cut_bias)
@@ -606,6 +622,9 @@ impl Field {
     }
 
     pub(crate) fn height_before_branch_roads(&self, x: f32, z: f32) -> f32 {
+        if let Some(ground) = &self.trough {
+            return self.trough_height(ground, x, z);
+        }
         let carved = self.with_rivers(x, z, self.pre_river_height(x, z));
         let stacked = self.with_gallery_mounds(x, z, self.with_notches(x, z, carved));
         let stacked = self.with_cliffs(x, z, stacked);

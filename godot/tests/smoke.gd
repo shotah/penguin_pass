@@ -75,9 +75,10 @@ func _probe() -> String:
 
 
 func _exercise(game: Node, version: String) -> void:
-	# Debug world build can take around 15–22 s locally and on shared CI VMs,
-	# so smoke allows 30 s for Game::_ready.
-	var ready_budget_ms := 30000
+	# Debug Game::_ready takes about 3 s on the development desktop and an
+	# estimated 5-9 s on shared CI runners. The budget is about twice the
+	# slowest CI estimate.
+	var ready_budget_ms := 20000
 	if int(game.debug_ready_ms()) > ready_budget_ms:
 		_fail("ready took %s ms (budget %s ms)" % [game.debug_ready_ms(), ready_budget_ms])
 		return
@@ -151,6 +152,64 @@ func _exercise(game: Node, version: String) -> void:
 		return
 	if int(game.lap()) < 1:
 		_fail("lap should be at least 1 after moving")
+		return
+	var stream_stats: Dictionary = game.debug_stream_stats()
+	var planned_crowds: Dictionary = stream_stats.get("crowds", {})
+	var lap_len: float = game.course_length_m()
+	var far_crowd_name := ""
+	var far_crowd_m := 0.0
+	for crowd_name in planned_crowds:
+		var crowd_m := float(planned_crowds[crowd_name])
+		if crowd_name == "StartFinishCrowd":
+			continue
+		if crowd_m > 3000.0 and (lap_len - crowd_m) > 3000.0:
+			far_crowd_name = crowd_name
+			far_crowd_m = crowd_m
+			break
+	if far_crowd_name.is_empty():
+		_fail("no planned crowd pocket > 3000 m from start and lap end")
+		return
+	game.debug_seek(far_crowd_m, 400.0, 0.0)
+	var loaded_far := false
+	var start_crowd_unloaded := not planned_crowds.has("StartFinishCrowd")
+	for _fi in 240:
+		game.debug_advance(1.0 / 60.0)
+		stream_stats = game.debug_stream_stats()
+		var loaded_crowds: PackedStringArray = stream_stats.get("loaded_crowds", PackedStringArray())
+		if planned_crowds.has("StartFinishCrowd"):
+			start_crowd_unloaded = not loaded_crowds.has("StartFinishCrowd")
+		if loaded_crowds.has(far_crowd_name) and start_crowd_unloaded:
+			loaded_far = true
+			break
+	if not loaded_far:
+		_fail("far crowd '%s' not loaded after seek to %.0f m" % [far_crowd_name, far_crowd_m])
+		return
+	var world := game.get_node_or_null("World")
+	if world == null:
+		_fail("World node missing for crowd streaming check")
+		return
+	var crowds_parent := world.get_node_or_null("Crowds")
+	if crowds_parent == null or not crowds_parent.has_node(far_crowd_name):
+		_fail("crowd group '%s' missing under World/Crowds" % far_crowd_name)
+		return
+	if planned_crowds.has("StartFinishCrowd"):
+		var loaded_after: PackedStringArray = stream_stats.get("loaded_crowds", PackedStringArray())
+		if loaded_after.has("StartFinishCrowd"):
+			_fail("StartFinishCrowd should stay unloaded far from the start")
+			return
+	for _si in 2:
+		game.debug_advance(1.0 / 60.0)
+	stream_stats = game.debug_stream_stats()
+	var shadow_missing := int(stream_stats.get("shadow_missing", 0))
+	if shadow_missing != 0:
+		var missing_names: PackedStringArray = stream_stats.get(
+			"shadow_missing_names", PackedStringArray()
+		)
+		_fail("shadow_missing %s inside 72 m: %s" % [shadow_missing, missing_names])
+		return
+	var shadow_casting := int(stream_stats.get("shadow_casting", 0))
+	if shadow_casting <= 0:
+		_fail("shadow_casting %s, expected > 0 near far crowd" % shadow_casting)
 		return
 	game.debug_seek(game.course_length_m() + 40.0, 400.0, 0.0)
 	if int(game.lap()) < 2:
@@ -253,6 +312,8 @@ func _exercise(game: Node, version: String) -> void:
 	if not _ride_together(game):
 		return
 	if not _end_and_course(game):
+		return
+	if not await _generator_editor(game):
 		return
 	if not await _async_course_load(game):
 		return
@@ -566,6 +627,174 @@ func _end_and_course(game: Node) -> bool:
 	return true
 
 
+func _generator_editor(game: Node) -> bool:
+	var penguin: float = game.course_length_m()
+	var wait_ms := 120000 if OS.is_debug_build() else 300000
+	game.debug_show_title()
+	if not game.debug_focus_title_label("Course"):
+		_fail("generator: could not focus Course")
+		return false
+	game.debug_menu_action("accept")
+	if str(game.debug_screen()) != "course":
+		_fail("generator: course picker did not open")
+		return false
+	if not _generator_catalog_facts_startswith(game, "10.0 km"):
+		return false
+	if not _focus_shell_row(game, "Random closed loop"):
+		return false
+	game.debug_menu_action("accept")
+	if str(game.debug_screen()) != "course":
+		_fail("generator: editor did not open")
+		return false
+	var heading := _course_heading(game)
+	if heading != "Rolling 10 km":
+		_fail("generator: heading '%s', expected Rolling 10 km" % heading)
+		return false
+	game.debug_menu_action("down")
+	if _course_heading(game) != "Rolling 10 km":
+		_fail("generator: heading changed after focus move")
+		return false
+	if not _focus_shell_row(game, "Distance"):
+		return false
+	game.debug_menu_action("left")
+	await process_frame
+	var meta := _course_meta(game)
+	if meta.find("Not previewed") < 0:
+		_fail("generator: stale distance missing Not previewed: %s" % meta)
+		return false
+	if _course_elevation_visible(game):
+		_fail("generator: elevation label visible while stale")
+		return false
+	if abs(float(game.course_length_m()) - penguin) > 1.0:
+		_fail("generator: loaded course changed while editing")
+		return false
+	if not _focus_shell_row(game, "Cancel"):
+		return false
+	game.debug_menu_action("accept")
+	if str(game.debug_screen()) != "course":
+		_fail("generator: cancel did not return to course list")
+		return false
+	if not _generator_catalog_facts_startswith(game, "10.0 km"):
+		return false
+	if not _focus_shell_row(game, "Random closed loop"):
+		return false
+	game.debug_menu_action("accept")
+	if not _focus_shell_row(game, "Distance"):
+		return false
+	game.debug_menu_action("left")
+	if not _focus_shell_row(game, "Preview route"):
+		return false
+	game.debug_menu_action("accept")
+	var pump_start: int = Time.get_ticks_msec()
+	while true:
+		meta = _course_meta(game)
+		if meta.find("Not previewed") < 0 and meta.find("Building") < 0:
+			break
+		if Time.get_ticks_msec() - pump_start > wait_ms:
+			_fail("generator: preview timed out: %s" % meta)
+			return false
+		await process_frame
+	if not _course_elevation_visible(game):
+		_fail("generator: elevation label hidden after preview")
+		return false
+	var preview_detail := _screen_row_detail(game, "Preview route")
+	if preview_detail != "Up to date":
+		_fail("generator: preview row '%s', expected Up to date" % preview_detail)
+		return false
+	if not _focus_shell_row(game, "Distance"):
+		return false
+	game.debug_menu_action("left")
+	if not _focus_shell_row(game, "Build route"):
+		return false
+	game.debug_menu_action("accept")
+	pump_start = Time.get_ticks_msec()
+	while game.debug_is_course_loading():
+		if Time.get_ticks_msec() - pump_start > wait_ms:
+			_fail("generator: build route load timed out")
+			return false
+		await process_frame
+	await process_frame
+	if str(game.debug_screen()) != "title":
+		_fail("generator: build did not return to title: %s" % game.debug_screen())
+		return false
+	var built: float = game.course_length_m()
+	if abs(built - 8000.0) >= 100.0:
+		_fail("generator: built length %s, expected ~8000 m" % built)
+		return false
+	if not game.debug_focus_title_label("Course"):
+		_fail("generator: could not reopen Course")
+		return false
+	game.debug_menu_action("accept")
+	if not _generator_catalog_facts_startswith(game, "8.0 km"):
+		return false
+	game.debug_menu_action("back")
+	if str(game.debug_screen()) != "title":
+		_fail("generator: back from course list failed: %s" % game.debug_screen())
+		return false
+	return true
+
+
+func _course_heading(game: Node) -> String:
+	var node := game.find_child("CourseHeading", true, false)
+	if node == null:
+		return ""
+	return str(node.text)
+
+
+func _course_meta(game: Node) -> String:
+	var node := game.find_child("CourseMeta", true, false)
+	if node == null:
+		return ""
+	return str(node.text)
+
+
+func _course_elevation_visible(game: Node) -> bool:
+	var node := game.find_child("CourseElevation", true, false)
+	if node == null:
+		return false
+	return bool(node.visible)
+
+
+func _screen_row_detail(game: Node, label: String) -> String:
+	for i in 24:
+		var row := game.find_child("ScreenRow%d" % i, true, false)
+		var detail := game.find_child("ScreenRowDetail%d" % i, true, false)
+		if row != null and str(row.text) == label and detail != null:
+			return str(detail.text)
+	return ""
+
+
+func _focus_shell_row(game: Node, label: String) -> bool:
+	game.debug_focus_shell_row(label)
+	for row in game.debug_shell_rows():
+		if str(row) == label:
+			return true
+	_fail("generator: shell row missing: %s (have %s)" % [label, game.debug_shell_rows()])
+	return false
+
+
+func _generator_catalog_facts(game: Node) -> String:
+	for i in 24:
+		var row := game.find_child("ScreenRow%d" % i, true, false)
+		var detail := game.find_child("ScreenRowDetail%d" % i, true, false)
+		if row == null or detail == null:
+			continue
+		if str(row.text) == "Random closed loop":
+			return str(detail.text)
+	return ""
+
+
+func _generator_catalog_facts_startswith(game: Node, prefix: String) -> bool:
+	var facts := _generator_catalog_facts(game)
+	if facts.is_empty():
+		_fail("generator: Random closed loop catalog row not found")
+		return false
+	if not facts.begins_with(prefix):
+		_fail("generator: catalog facts '%s', expected prefix '%s'" % [facts, prefix])
+		return false
+	return true
+
+
 func _async_course_load(game: Node) -> bool:
 	game.debug_show_title()
 	# Test 1 — instant non-blocking pick (Millbrook Crossing, catalog index 1).
@@ -654,9 +883,10 @@ func _async_course_load(game: Node) -> bool:
 		_fail("Endless Road rider y %s drifted from road %s" % [endless_rider.y, endless_course.y])
 		return false
 	game.debug_advance(0.1)
+	if not await _endless_haze_weather_survives_rebuild(game):
+		return false
 	# Test 5 — start_when_ready while loading Lonely Road (catalog index 5).
 	# Welcome to the Jungle is the next row (catalog index 6, order 14).
-	game.debug_show_title()
 	game.debug_pick_course_async(5)
 	if not game.debug_is_course_loading():
 		_fail("Lonely Road pick did not start loading")
@@ -686,6 +916,109 @@ func _async_course_load(game: Node) -> bool:
 	print(
 		"PENGUIN_PASS_ASYNC_OK pick_ms=%s max_upload_frame_ms=%s" % [pick_ms, max_frame_ms]
 	)
+	return true
+
+
+func _endless_weather_haze_snapshot(game: Node) -> Dictionary:
+	var snap := {
+		"road_id": 0,
+		"wetness": 0.0,
+		"haze_start": 0.0,
+		"haze_end": 0.0,
+	}
+	var world := game.get_node_or_null("World")
+	if world == null:
+		return snap
+	var road := world.get_node_or_null("Road")
+	if road != null:
+		snap["road_id"] = road.get_instance_id()
+		var road_mat: Material = road.get_surface_override_material(0)
+		if road_mat != null:
+			snap["wetness"] = float(road_mat.get_shader_parameter("wetness"))
+	var terrain := world.get_node_or_null("Terrain")
+	if terrain == null:
+		return snap
+	for group in terrain.get_children():
+		for child in group.get_children():
+			if not child is MeshInstance3D:
+				continue
+			if not str(child.name).begins_with("Chunk"):
+				continue
+			var tmat: Material = child.get_surface_override_material(0)
+			if tmat == null:
+				continue
+			snap["haze_start"] = float(tmat.get_shader_parameter("haze_start"))
+			snap["haze_end"] = float(tmat.get_shader_parameter("haze_end"))
+			return snap
+	return snap
+
+
+func _endless_haze_weather_survives_rebuild(game: Node) -> bool:
+	game.debug_set_sky("day", "rain")
+	game.debug_start_ride()
+	await process_frame
+	game.debug_seek(game.distance_m(), 400.0, 0.0)
+	await process_frame
+	var before := _endless_weather_haze_snapshot(game)
+	if before["road_id"] == 0:
+		_fail("endless haze: World/Road missing")
+		return false
+	if before["wetness"] <= 0.1:
+		_fail("endless haze: wetness %s in rain" % before["wetness"])
+		return false
+	if abs(before["haze_start"] - 600.0) > 2.0 or abs(before["haze_end"] - 1433.6) > 2.0:
+		_fail(
+			"endless haze: expected ~600 / 1433.6, got %s / %s"
+			% [before["haze_start"], before["haze_end"]]
+		)
+		return false
+	var road_id_before: int = before["road_id"]
+	game.debug_seek(game.distance_m() + 900.0, 400.0, 0.0)
+	var rebuilt := false
+	for _frame in 30:
+		await process_frame
+		var road := game.get_node_or_null("World/Road")
+		if road != null and road.get_instance_id() != road_id_before:
+			rebuilt = true
+			break
+	if not rebuilt:
+		_fail("endless haze: Road mesh did not rebuild after +900 m seek")
+		return false
+	var after := _endless_weather_haze_snapshot(game)
+	if after["wetness"] <= 0.1:
+		_fail("endless haze: wetness after rebuild %s" % after["wetness"])
+		return false
+	if abs(after["wetness"] - before["wetness"]) > 0.05:
+		_fail("endless haze: wetness changed %s -> %s" % [before["wetness"], after["wetness"]])
+		return false
+	if abs(after["haze_start"] - before["haze_start"]) > 1.0:
+		_fail(
+			"endless haze: haze_start changed %s -> %s"
+			% [before["haze_start"], after["haze_start"]]
+		)
+		return false
+	if abs(after["haze_end"] - before["haze_end"]) > 1.0:
+		_fail(
+			"endless haze: haze_end changed %s -> %s"
+			% [before["haze_end"], after["haze_end"]]
+		)
+		return false
+	print(
+		(
+			"PENGUIN_PASS_ENDLESS_HAZE_OK road_id=%s->%s wetness=%s "
+			+ "haze_start=%s haze_end=%s"
+		)
+		% [
+			road_id_before,
+			after["road_id"],
+			after["wetness"],
+			after["haze_start"],
+			after["haze_end"],
+		]
+	)
+	game.debug_set_sky("day", "clear")
+	game.debug_show_title()
+	await process_frame
 	return true
 
 

@@ -2,6 +2,14 @@
 
 > **Status:** Implemented (`courses/tidewater_headland/generate.rs`, `godot/routes/tidewater_headland/route.json`, `godot/themes/coast.json`, and coastal kits/models).
 
+> **Directions in this plan are mirrored.** It was written from a map with
+> +Z up. In the 3D world a positive arc turns the rider **right**, so turn
+> directions, clockwise and counter-clockwise, and which side the inside of
+> the loop falls on are reversed here. `left` and `right` values in
+> `route.json` fields such as `side` and `enclosure` are the rider's real
+> sides. Check the shipped route before relying on a side named in this
+> plan. See [coordinates.md](../coordinates.md).
+
 Working title **Tidewater Headland**. Proposed id `tidewater_headland`.
 This is a new beach and tidewater ride: sand, tide, headland, and sea
 horizon. No shipped loop is coastal. The plan is a closed lollipop
@@ -143,9 +151,10 @@ the headland (`atan2(z, x)` of the crest pin, from `+X` toward `+Z`).
 
 ## Start pose
 
-Coordinates: metres, right-handed, **Y up**, **X east**, **Z north**.
-Heading `0` points toward `+X`. A positive arc angle turns left
-(toward `+Z` when facing `+X`).
+Coordinates: metres, right-handed, **Y up**. This plan calls **+X east** and
+**+Z north**. Heading `0` points toward `+X`. A positive arc angle turns
+toward `+Z`, which is right for the rider and left on this plan's mirrored
+map ([coordinates.md](../coordinates.md)).
 
 | Field | Value |
 | --- | --- |
@@ -210,7 +219,7 @@ Harbour at the origin, headland pointing east, north strand near
 
 Copy this sequence into the generator. `line` lengths are metres.
 `arc` angles are degrees in the table and radians in the last column;
-positive is left. Distances are horizontal PLAN metres from the start.
+positive turns toward `+Z`. Distances are horizontal PLAN metres from the start.
 
 | Step | Type | Length (m) / R (m) | Angle (deg) | Angle (rad) | Start (m) |
 | --- | --- | --- | --- | --- | --- |
@@ -708,8 +717,7 @@ descent. Inland `cut_side` stays `right` in the matching zones.
 
 ## Kit composition
 
-Each NEW kit lists planned mesh ids and layout. Author one mesh per
-later pass.
+Each NEW kit lists planned mesh ids and layout.
 
 | Kit id | Layout | Mesh ids |
 | --- | --- | --- |
@@ -888,7 +896,7 @@ the course, the order is:
 
 1. World slice for a coastal sea table and a `sea` horizon kind.
 2. Theme `coast`, `coast_strand` ground, palette lock, audio stems.
-3. New meshes and kits, one model per pass.
+3. New meshes and kits.
 4. Generator under `courses/tidewater_headland/`, then
    `godot/routes/tidewater_headland/route.json`.
 5. `./x course-check --strict`, review sheets, `./x course-shots`, and

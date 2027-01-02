@@ -20,7 +20,7 @@ Road, Welcome to the Jungle.
 **Out of scope:** riding other trainer brands. Hardware breadth is
 listed as a shipping risk.
 
-Visual judgement used Grok 4.7 after Gemini was unavailable. Live play
+Visual judgement used Grok 4.7. Live play
 confirmed several shot findings and retired one stale marketing bug:
 the checked-in Settings shot still clips a Ghost row; the live Settings
 screen now uses grouped sections and did not clip that row.

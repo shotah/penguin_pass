@@ -170,6 +170,67 @@ pub fn rider_tag_alpha(gap_m: f64) -> f32 {
     }
 }
 
+/// Straight-line distance (metres) at which a hidden other rider becomes visible.
+pub const RIDER_SHOW_M: f64 = 350.0;
+/// Straight-line distance (metres) beyond which a visible other rider is hidden.
+pub const RIDER_HIDE_M: f64 = 380.0;
+/// Straight-line distance (metres) inside which other riders pose every frame.
+pub const RIDER_POSE_NEAR_M: f64 = 150.0;
+/// Pose interval (seconds) for other riders farther than [`RIDER_POSE_NEAR_M`].
+pub const RIDER_POSE_INTERVAL_S: f64 = 0.05;
+
+/// Whether a bot or remote human mesh should be drawn at `gap_m` metres away.
+///
+/// Uses [`RIDER_SHOW_M`] / [`RIDER_HIDE_M`] hysteresis so riders near the
+/// cutoff do not flicker. Non-finite gaps are hidden.
+#[must_use]
+pub fn rider_visible(gap_m: f64, was_visible: bool) -> bool {
+    if !gap_m.is_finite() {
+        return false;
+    }
+    if was_visible {
+        gap_m <= RIDER_HIDE_M
+    } else {
+        gap_m < RIDER_SHOW_M
+    }
+}
+
+/// Straight-line distance in metres between two course positions.
+#[must_use]
+pub fn rider_gap_m(a: [f32; 3], b: [f32; 3]) -> f64 {
+    let dx = f64::from(a[0] - b[0]);
+    let dy = f64::from(a[1] - b[1]);
+    let dz = f64::from(a[2] - b[2]);
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+/// Seconds of animation to apply this frame for an other rider's pose.
+///
+/// Within [`RIDER_POSE_NEAR_M`] the full `dt_s` (plus any banked time) is
+/// returned. Beyond that, time accumulates until [`RIDER_POSE_INTERVAL_S`].
+/// A non-positive or non-finite `dt_s` clears the accumulator and returns
+/// `dt_s` so the mesh snaps on a seek or cut.
+#[must_use]
+pub fn rider_pose_step(gap_m: f64, accum_s: &mut f64, dt_s: f64) -> Option<f64> {
+    if !dt_s.is_finite() || dt_s <= 0.0 {
+        *accum_s = 0.0;
+        return Some(dt_s);
+    }
+    if gap_m <= RIDER_POSE_NEAR_M {
+        let step = dt_s + *accum_s;
+        *accum_s = 0.0;
+        return Some(step);
+    }
+    *accum_s += dt_s;
+    if *accum_s >= RIDER_POSE_INTERVAL_S {
+        let step = *accum_s;
+        *accum_s = 0.0;
+        Some(step)
+    } else {
+        None
+    }
+}
+
 /// `Sweet spot  2 of 3` when the plan has more than one step.
 #[must_use]
 pub fn workout_title(label: &str, index: usize, count: usize) -> String {
@@ -358,6 +419,81 @@ mod tests {
         assert_eq!(snapped_bots(7), 8);
         assert_eq!(draft_chip(4), None);
         assert_eq!(draft_chip(24), Some("Draft -24%".to_owned()));
+    }
+
+    #[test]
+    fn rider_visibility_uses_straight_line_hysteresis() {
+        assert!(!rider_visible(f64::NAN, false));
+        assert!(!rider_visible(400.0, false));
+        assert!(rider_visible(349.0, false));
+        assert!(!rider_visible(400.0, true));
+        assert!(!rider_visible(381.0, true));
+        assert!(rider_visible(380.0, true));
+        assert!(rider_visible(365.0, true));
+        assert!(!rider_visible(365.0, false));
+    }
+
+    #[test]
+    fn rider_gap_m_is_straight_line_distance() {
+        let a = [0.0, 0.0, 0.0];
+        let b = [3.0, 0.0, 4.0];
+        assert!((rider_gap_m(a, b) - 5.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn rider_pose_step_nears_full_rate_and_far_throttles() {
+        let mut accum = 0.0;
+        assert_eq!(rider_pose_step(100.0, &mut accum, 0.016), Some(0.016));
+        assert_eq!(accum, 0.0);
+
+        accum = 0.03;
+        assert_eq!(rider_pose_step(100.0, &mut accum, 0.01), Some(0.04));
+        assert_eq!(accum, 0.0);
+
+        accum = 0.0;
+        assert_eq!(rider_pose_step(200.0, &mut accum, 0.01), None);
+        assert!((accum - 0.01).abs() < 1e-9);
+        assert_eq!(rider_pose_step(200.0, &mut accum, 0.04), Some(0.05));
+        assert_eq!(accum, 0.0);
+
+        accum = 1.0;
+        assert_eq!(rider_pose_step(200.0, &mut accum, 0.0), Some(0.0));
+        assert_eq!(accum, 0.0);
+        assert!(
+            rider_pose_step(200.0, &mut accum, f64::NAN)
+                .unwrap()
+                .is_nan()
+        );
+        assert_eq!(accum, 0.0);
+    }
+
+    #[test]
+    fn switchback_route_gap_is_near_but_along_route_is_far() {
+        use std::str::FromStr;
+
+        use pp_session::Course;
+
+        let leg_m = 250.0;
+        let radius_m = 40.0;
+        let angle = std::f64::consts::PI;
+        let length_m = leg_m * 2.0 + radius_m * angle;
+        let json = format!(
+            "{{\"name\":\"Switchback\",\"closed\":false,\"start\":{{\"x\":0.0,\"z\":0.0,\"heading_rad\":0.0}},\"segments\":[{{\"type\":\"line\",\"length_m\":{leg_m}}},{{\"type\":\"arc\",\"radius_m\":{radius_m},\"angle_rad\":{angle}}},{{\"type\":\"line\",\"length_m\":{leg_m}}}],\"grade\":[{{\"type\":\"hold\",\"length_m\":{length_m},\"grade_pct\":0.0}}]}}"
+        );
+        let course = Course::from_str(&json).expect("switchback course");
+        let along_route_m = 600.0;
+        assert!(along_route_m < course.length_m());
+        let player = course.position_at(0.0);
+        let ahead = course.position_at(along_route_m);
+        let gap = rider_gap_m(player, ahead);
+        assert!(
+            (gap - 80.0).abs() < 15.0,
+            "expected ~80 m spatial gap, got {gap} m at {along_route_m} m along route"
+        );
+        assert!(
+            rider_visible(gap, false),
+            "rider {along_route_m} m along route but {gap} m in space must show"
+        );
     }
 
     #[test]

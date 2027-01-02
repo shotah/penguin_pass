@@ -1,13 +1,15 @@
 //! `route.json` parse and validation for [`Course`](crate::course::Course).
 
 use pp_core::RoadSurface;
+use pp_theme::{self, validate_music_altitude_bands};
 use serde::Deserialize;
 
 use crate::course::{
     BranchRoad, CatalogMeta, Course, CourseCliff, CourseError, CourseGallery, CourseKind,
     CourseMeta, CourseRiver, CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide,
     GalleryKind, LandmarkSide, NamedSegment, NamedSegmentKind, PinnedLandmark, RiverPoint,
-    RoadFurniture, SurfaceSpan, ZoneEnclosure, angle_diff, is_route_id, sample_arc, sample_line,
+    RoadFurniture, RoadSign, SignStyle, SurfaceSpan, ZoneEnclosure, angle_diff, is_route_id,
+    sample_arc, sample_line,
 };
 
 fn clamp_lap_end(value: f64, lap_length_m: f64) -> f64 {
@@ -291,6 +293,8 @@ struct CourseFile {
     #[serde(default)]
     landmarks: Vec<PinnedLandmarkFile>,
     #[serde(default)]
+    signs: Vec<RoadSignFile>,
+    #[serde(default)]
     named_segments: Vec<NamedSegmentFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     galleries: Vec<CourseGalleryFile>,
@@ -302,6 +306,8 @@ struct CourseFile {
     rivers: Vec<CourseRiverFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     water_table_y: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trough: Option<crate::Trough>,
     #[serde(default)]
     catalog: Option<CatalogFile>,
     #[serde(default)]
@@ -310,6 +316,8 @@ struct CourseFile {
     badge_id: Option<String>,
     #[serde(default)]
     layout_seed: Option<u64>,
+    #[serde(default)]
+    music_altitude: Vec<pp_theme::MusicAltitudeBand>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -337,6 +345,8 @@ struct CourseZoneFile {
     crowds: CrowdDensity,
     #[serde(default)]
     furniture: RoadFurniture,
+    #[serde(default)]
+    music: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -354,6 +364,35 @@ struct PinnedLandmarkFile {
     parallel_to_road: bool,
 }
 
+fn default_sign_yaw_deg() -> f32 {
+    12.0
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoadSignFile {
+    distance_m: f64,
+    #[serde(default)]
+    side: LandmarkSide,
+    #[serde(default)]
+    style: Option<SignStyle>,
+    title: String,
+    #[serde(default)]
+    subtitle: Option<String>,
+    #[serde(default)]
+    back_title: Option<String>,
+    #[serde(default)]
+    back_subtitle: Option<String>,
+    #[serde(default)]
+    target_distance_m: Option<f64>,
+    #[serde(default)]
+    road_m: Option<f32>,
+    #[serde(default = "default_sign_yaw_deg")]
+    yaw_deg: f32,
+    #[serde(default)]
+    one_way: bool,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NamedSegmentFile {
@@ -364,6 +403,35 @@ struct NamedSegmentFile {
     end_m: f64,
     #[serde(default)]
     category: Option<String>,
+    #[serde(default)]
+    music: Option<String>,
+}
+
+fn normalize_music_spec(spec: &str) -> String {
+    let trimmed = spec.trim();
+    if !trimmed.contains(',') {
+        return trimmed.to_ascii_lowercase();
+    }
+    trimmed
+        .split(',')
+        .map(|token| token.trim().to_ascii_lowercase())
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn parse_optional_music(raw: Option<&str>, context: &str) -> Result<Option<String>, CourseError> {
+    match raw {
+        None => Ok(None),
+        Some(s) => {
+            let trimmed = s.trim();
+            if !pp_theme::is_valid_music_spec(trimmed) {
+                return Err(CourseError::new(format!(
+                    "{context} music '{s}' is not valid"
+                )));
+            }
+            Ok(Some(normalize_music_spec(trimmed)))
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -535,6 +603,9 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
     {
         return Err(CourseError::new("water_table_y must be finite"));
     }
+    if let Some(trough) = &file.trough {
+        trough.validate()?;
+    }
     let records_key = optional_pack_key(file.records_key.as_deref(), "records_key")?;
     let badge_id = optional_pack_key(file.badge_id.as_deref(), "badge_id")?;
     let catalog = match &file.catalog {
@@ -634,6 +705,17 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
         .map(|line| line.horizontal_m())
         .unwrap_or(horizontal_m);
 
+    validate_music_altitude_bands(&file.music_altitude).map_err(CourseError::new)?;
+    let music_altitude = file
+        .music_altitude
+        .into_iter()
+        .map(|band| pp_theme::MusicAltitudeBand {
+            min_m: band.min_m,
+            max_m: band.max_m,
+            music: normalize_music_spec(&band.music),
+        })
+        .collect();
+
     let draft = Course {
         name: file.name,
         meta,
@@ -650,12 +732,15 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
         crossings: Vec::new(),
         zones: Vec::new(),
         landmarks: Vec::new(),
+        signs: Vec::new(),
         named_segments: Vec::new(),
         galleries: Vec::new(),
         cliffs: Vec::new(),
         branch_roads: Vec::new(),
         rivers: Vec::new(),
         water_table_y: file.water_table_y,
+        trough: file.trough.clone().map(std::sync::Arc::new),
+        music_altitude,
         s_h_at_s3d: Vec::new(),
     };
     let (length_m, s_h_at_s3d) = if let Some(line) = &draft.centerline {
@@ -667,6 +752,7 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
     let surfaces = parse_surfaces(&file.surfaces, length_m, kind)?;
     let zones = parse_zones(&file.zones, length_m)?;
     let landmarks = parse_landmarks(&file.landmarks, length_m)?;
+    let signs = parse_signs(&file.signs, length_m)?;
     let named_segments = parse_named_segments(&file.named_segments, length_m)?;
     let galleries = parse_galleries(&file.galleries, length_m)?;
     let cliffs = parse_cliffs(&file.cliffs, length_m)?;
@@ -679,6 +765,7 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
         surfaces,
         zones,
         landmarks,
+        signs,
         named_segments,
         galleries,
         cliffs,
@@ -725,6 +812,7 @@ fn parse_zones(file: &[CourseZoneFile], lap_length_m: f64) -> Result<Vec<CourseZ
                 entry.scatter_density
             )));
         }
+        let music = parse_optional_music(entry.music.as_deref(), &format!("zone {index}"))?;
         zones.push(CourseZone {
             id: id.to_owned(),
             start_m: entry.start_m,
@@ -734,6 +822,7 @@ fn parse_zones(file: &[CourseZoneFile], lap_length_m: f64) -> Result<Vec<CourseZ
             scatter_density: entry.scatter_density,
             crowds: entry.crowds,
             furniture: entry.furniture,
+            music,
         });
     }
     let mut order: Vec<usize> = (0..zones.len()).collect();
@@ -795,6 +884,110 @@ fn parse_landmarks(
     Ok(landmarks)
 }
 
+fn sign_side_valid(side: LandmarkSide) -> bool {
+    matches!(side, LandmarkSide::Left | LandmarkSide::Right)
+}
+
+fn parse_sign_copy_field(
+    index: usize,
+    field: &str,
+    raw: &str,
+    required: bool,
+) -> Result<String, CourseError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        if required {
+            return Err(CourseError::new(format!(
+                "sign {index} {field} must not be empty"
+            )));
+        }
+        return Err(CourseError::new(format!(
+            "sign {index} {field} must not be blank when present"
+        )));
+    }
+    let chars = trimmed.chars().count();
+    if chars > 28 {
+        return Err(CourseError::new(format!(
+            "sign {index} {field} has {chars} characters (limit 28)"
+        )));
+    }
+    Ok(trimmed.to_owned())
+}
+
+fn parse_optional_sign_copy(
+    index: usize,
+    field: &str,
+    raw: Option<&String>,
+) -> Result<Option<String>, CourseError> {
+    match raw {
+        None => Ok(None),
+        Some(s) => parse_sign_copy_field(index, field, s, false).map(Some),
+    }
+}
+
+fn parse_signs(file: &[RoadSignFile], lap_length_m: f64) -> Result<Vec<RoadSign>, CourseError> {
+    let mut signs = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        let distance_m = clamp_lap_end(entry.distance_m, lap_length_m);
+        if !distance_m.is_finite() || distance_m < 0.0 || distance_m > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "sign {index} distance_m {} must be within 0.0..={lap_length_m}",
+                entry.distance_m
+            )));
+        }
+        if !sign_side_valid(entry.side) {
+            return Err(CourseError::new(format!(
+                "sign {index} side must be left or right"
+            )));
+        }
+        let title = parse_sign_copy_field(index, "title", &entry.title, true)?;
+        let subtitle = parse_optional_sign_copy(index, "subtitle", entry.subtitle.as_ref())?;
+        let back_title = parse_optional_sign_copy(index, "back_title", entry.back_title.as_ref())?;
+        let back_subtitle =
+            parse_optional_sign_copy(index, "back_subtitle", entry.back_subtitle.as_ref())?;
+        if let Some(target) = entry.target_distance_m {
+            let target = clamp_lap_end(target, lap_length_m);
+            if !target.is_finite() || target < 0.0 || target > lap_length_m + 1.0e-9 {
+                return Err(CourseError::new(format!(
+                    "sign {index} target_distance_m {} must be within 0.0..={lap_length_m}",
+                    entry.target_distance_m.unwrap()
+                )));
+            }
+        }
+        if let Some(road_m) = entry.road_m
+            && (!road_m.is_finite() || !(3.5..=12.0).contains(&road_m))
+        {
+            return Err(CourseError::new(format!(
+                "sign {index} road_m {} must be within 3.5..=12.0",
+                road_m
+            )));
+        }
+        if !entry.yaw_deg.is_finite() || !(-35.0..=35.0).contains(&entry.yaw_deg) {
+            return Err(CourseError::new(format!(
+                "sign {index} yaw_deg {} must be within -35.0..=35.0",
+                entry.yaw_deg
+            )));
+        }
+        signs.push(RoadSign {
+            distance_m,
+            side: entry.side,
+            style: entry.style,
+            title,
+            subtitle,
+            back_title,
+            back_subtitle,
+            target_distance_m: entry
+                .target_distance_m
+                .map(|t| clamp_lap_end(t, lap_length_m)),
+            road_m: entry.road_m,
+            yaw_deg: entry.yaw_deg,
+            one_way: entry.one_way,
+        });
+    }
+    signs.sort_by(|a, b| a.distance_m.total_cmp(&b.distance_m));
+    Ok(signs)
+}
+
 fn parse_named_segments(
     file: &[NamedSegmentFile],
     lap_length_m: f64,
@@ -848,6 +1041,8 @@ fn parse_named_segments(
             }
             None => None,
         };
+        let music =
+            parse_optional_music(entry.music.as_deref(), &format!("named_segment {index}"))?;
         segments.push(NamedSegment {
             id: id.to_owned(),
             name: name.to_owned(),
@@ -855,6 +1050,7 @@ fn parse_named_segments(
             start_m: entry.start_m,
             end_m,
             category,
+            music,
         });
     }
     Ok(segments)

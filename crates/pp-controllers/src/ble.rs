@@ -14,8 +14,8 @@ use btleplug::api::{CharPropFlags, Peripheral as _, WriteType};
 use btleplug::platform::Peripheral;
 use futures_util::StreamExt;
 use pp_trainer::bluez::{
-    Advertisement, BleScanner, ScanNeedGuard, ScannerAdapterWait, join_timeout,
-    run_bluetooth_worker,
+    Advertisement, BleScanner, ScanNeedGuard, ScannerAdapterWait, is_scan_collision_error,
+    join_timeout, run_bluetooth_worker,
 };
 use tokio::sync::{Notify, mpsc::UnboundedReceiver, oneshot};
 use tokio::task::JoinHandle as TokioJoin;
@@ -124,7 +124,7 @@ enum Cmd {
 
 struct Live {
     stop: Option<oneshot::Sender<()>>,
-    task: TokioJoin<()>,
+    task: TokioJoin<bool>,
     stopping: bool,
 }
 
@@ -237,6 +237,7 @@ async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedRece
 
     let mut live: HashMap<String, Live> = HashMap::new();
     let mut retries: HashMap<String, Instant> = HashMap::new();
+    let mut pause_next: std::collections::HashSet<String> = std::collections::HashSet::new();
 
     loop {
         if take_commands(&mut cmd_rx, &shared, &mut live, &mut retries) {
@@ -256,9 +257,9 @@ async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedRece
         if take_commands(&mut cmd_rx, &shared, &mut live, &mut retries) {
             break;
         }
-        reap(&mut live, &mut retries, shared.wants());
+        reap(&mut live, &mut retries, &mut pause_next, shared.wants()).await;
         if shared.wants() {
-            connect_new(&scanner, &shared, &mut live, &mut retries).await;
+            connect_new(&scanner, &shared, &mut live, &mut retries, &mut pause_next).await;
         } else {
             stop_sessions(&mut live);
         }
@@ -318,7 +319,12 @@ fn signal_stop(slot: &mut Live) {
     }
 }
 
-fn reap(live: &mut HashMap<String, Live>, retries: &mut HashMap<String, Instant>, want: bool) {
+async fn reap(
+    live: &mut HashMap<String, Live>,
+    retries: &mut HashMap<String, Instant>,
+    pause_next: &mut std::collections::HashSet<String>,
+    want: bool,
+) {
     let finished: Vec<String> = live
         .iter()
         .filter(|(_, slot)| slot.task.is_finished())
@@ -328,15 +334,19 @@ fn reap(live: &mut HashMap<String, Live>, retries: &mut HashMap<String, Instant>
         let Some(slot) = live.remove(&id) else {
             continue;
         };
+        let pause_retry = slot.task.await.unwrap_or(false);
         if want && !slot.stopping {
-            retries.insert(id, Instant::now() + RECONNECT_AFTER);
+            retries.insert(id.clone(), Instant::now() + RECONNECT_AFTER);
+            if pause_retry {
+                pause_next.insert(id);
+            }
         }
     }
 }
 
 async fn finish_tasks(live: &mut HashMap<String, Live>) {
     stop_sessions(live);
-    let mut pending: Vec<TokioJoin<()>> = live.drain().map(|(_, slot)| slot.task).collect();
+    let mut pending: Vec<TokioJoin<bool>> = live.drain().map(|(_, slot)| slot.task).collect();
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
         pending.retain(|task| !task.is_finished());
@@ -358,6 +368,7 @@ async fn connect_new(
     shared: &Arc<Shared>,
     live: &mut HashMap<String, Live>,
     retries: &mut HashMap<String, Instant>,
+    pause_next: &mut std::collections::HashSet<String>,
 ) {
     let found = shared.discovered();
     if found.is_empty() {
@@ -377,6 +388,7 @@ async fn connect_new(
             continue;
         };
         retries.remove(&device.id);
+        let pause_scan = pause_next.remove(&device.id);
         let (stop_tx, stop_rx) = oneshot::channel();
         let task = tokio::spawn(run_session(
             peripheral,
@@ -388,6 +400,8 @@ async fn connect_new(
             device.name.clone(),
             Arc::clone(shared),
             stop_rx,
+            Arc::clone(scanner),
+            pause_scan,
         ));
         live.insert(
             device.id,
@@ -400,6 +414,7 @@ async fn connect_new(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_session(
     peripheral: Peripheral,
     identity: DeviceIdentity,
@@ -407,28 +422,32 @@ async fn run_session(
     name: String,
     shared: Arc<Shared>,
     mut stop: oneshot::Receiver<()>,
-) {
+    scanner: Arc<BleScanner>,
+    pause_scan: bool,
+) -> bool {
     let mut guard = FlightGuard::begin(Arc::clone(&shared), id, name);
-    tokio::select! {
-        result = session_body(&peripheral, &mut guard, identity) => {
-            if let Err(err) = result {
-                eprintln!(
-                    "pp-controllers: connect failed \"{}\": {err}",
-                    guard.name
-                );
-            }
-        }
-        _ = &mut stop => {}
-    }
+    let pause_retry = tokio::select! {
+        result = session_body(&peripheral, &mut guard, identity, &scanner, pause_scan) => result,
+        _ = &mut stop => false,
+    };
     cleanup(&peripheral).await;
+    pause_retry
 }
 
 async fn session_body(
     peripheral: &Peripheral,
     guard: &mut FlightGuard,
     identity: DeviceIdentity,
-) -> Result<(), String> {
-    let mut notes = open_link(peripheral).await?;
+    scanner: &Arc<BleScanner>,
+    pause_scan: bool,
+) -> bool {
+    let mut notes = match open_link(peripheral, scanner, pause_scan).await {
+        Ok(stream) => stream,
+        Err(err) => {
+            eprintln!("pp-controllers: connect failed \"{}\": {err}", guard.name);
+            return is_scan_collision_error(&err) && !pause_scan;
+        }
+    };
     guard.mark_connected(identity);
     let mut decoder = InputDecoder::new();
     while let Some(note) = notes.next().await {
@@ -440,12 +459,19 @@ async fn session_body(
         }
     }
     drop(notes);
-    Ok(())
+    false
 }
 
 async fn open_link(
     peripheral: &Peripheral,
+    scanner: &Arc<BleScanner>,
+    pause_scan: bool,
 ) -> Result<impl futures_util::Stream<Item = btleplug::api::ValueNotification> + use<>, String> {
+    let pause_guard = if pause_scan {
+        Some(scanner.pause_discovery_for_connect().await)
+    } else {
+        None
+    };
     if !peripheral
         .is_connected()
         .await
@@ -457,10 +483,9 @@ async fn open_link(
             Err(_) => return Err("connection timed out".to_string()),
         }
     }
-    peripheral
-        .discover_services()
-        .await
-        .map_err(|err| err.to_string())?;
+    let discover_res = peripheral.discover_services().await;
+    drop(pause_guard);
+    discover_res.map_err(|err| err.to_string())?;
     let chars = peripheral.characteristics();
     let async_char = chars
         .iter()

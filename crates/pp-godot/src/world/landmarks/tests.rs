@@ -1103,7 +1103,9 @@ fn river_dock_snaps_to_water_table_shoreline_when_no_river_is_nearby() {
     }
     let mut field = Field::new(&loop_raw, 0);
     field.set_course_zones(&course);
-    field.use_relief_reach(crate::theme::Theme::builtin().relief.clone(), 0, 128.0);
+    let mut relief = crate::theme::Theme::builtin().relief.clone();
+    relief.valley_floor_m = None;
+    field.use_relief_reach(relief, 0, 128.0);
     field.set_water_table_y(course.water_table_y());
 
     let placed = plan_landmarks_for_field(
@@ -1712,4 +1714,67 @@ fn alpine_landmarks_prepare_pads_and_gondola_cableway_marches_uphill() {
             "pylon {idx} must clear the road corridor"
         );
     }
+}
+
+#[test]
+fn paving_slab_footprint_ground_y_covers_sloped_plaza_corners() {
+    use pp_world::plan;
+    use pp_world_mesh::drawn_terrain_y;
+
+    let mut raw = Vec::new();
+    let mut x = 0.0_f32;
+    while x <= 400.0 {
+        raw.push([x, 12.0 + x * 0.05, 0.0]);
+        x += 2.0;
+    }
+    let mut field = Field::new(&raw, 17);
+    field.use_relief_reach(crate::theme::Theme::builtin().relief.clone(), 17, 256.0);
+    let ground_plan = plan(&field);
+    let trail = false;
+    let wx = 220.0_f32;
+    let wz = 12.0_f32;
+    let world_yaw = 0.42_f32;
+    let scale = 1.0_f32;
+    let (sin_y, cos_y) = world_yaw.sin_cos();
+    let (hx, hz) = (6.0_f32, 6.0_f32);
+    let sample_y =
+        |x: f32, z: f32| drawn_terrain_y(&field, &ground_plan, x, z, trail).max(field.height(x, z));
+    let center_y = sample_y(wx, wz);
+    let grid = [-1.0_f32, -0.5, 0.0, 0.5, 1.0];
+    let mut max_corner = center_y;
+    for &u in &grid {
+        for &v in &grid {
+            let lx = u * hx * scale;
+            let lz = v * hz * scale;
+            let sx = wx + lx * cos_y + lz * sin_y;
+            let sz = wz - lx * sin_y + lz * cos_y;
+            if field.road_segment_distance(sx, sz) < 3.5 {
+                continue;
+            }
+            max_corner = max_corner.max(sample_y(sx, sz));
+        }
+    }
+    assert!(
+        max_corner > center_y + 0.02,
+        "test needs measurable slope across 12 m plaza (center={center_y:.3}, max_corner={max_corner:.3})"
+    );
+    let raised = paving_slab_footprint_ground_y(
+        &field,
+        &ground_plan,
+        trail,
+        "pp_plaza_slab",
+        wx,
+        wz,
+        world_yaw,
+        scale,
+    );
+    assert!(
+        raised + 1.0e-4 >= max_corner,
+        "footprint ground y {raised:.4} must cover highest corner {max_corner:.4}"
+    );
+    assert!(
+        raised <= center_y + 0.55 + 1.0e-4,
+        "footprint ground y {raised:.4} must cap at center + 0.55 ({:.4})",
+        center_y + 0.55
+    );
 }

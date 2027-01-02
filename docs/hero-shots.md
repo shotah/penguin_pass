@@ -63,17 +63,16 @@ Hillside wine loop: village church vista, cypress allée, terrace staircase, cha
 
 ## Fjord Shelf (`fjord_shelf`)
 
-Cold fjord ring: ferry quay, sea stacks on the shelf, turf hamlet balcony, crest viaduct, and headland rock tunnel.
+Norwegian fjord loop: Skarvvik ferry quay, shore farms, the cliff road through the Narrows, the Shelf Stair hairpins, and the high shelf home.
 
 | Role | Stand (m) | Camera | Must be in frame |
 | --- | ---: | --- | --- |
-| Ferry open | 140 | chase | Ferry village, brook bridge (203.0 m), harbour light, far wall |
-| **Hero** | 1420 | chase | Sea stacks (1480.6 m), fjord water, cliff shelf |
-| Beck deck | 1920 | chase | Shelf beck (crossing 1968.9 m), stacks, water |
-| Stair balcony | 4800 | chase | Turf hamlet (4865.3 m), lower shelf and fjord floor below |
-| Crest | 7060 | chase | Bothy (7129.0 m), crest viaduct (6929.0 m), parapet |
-| Tunnel | 8920 | chase | Headland bore mouth (gallery 8983.8 m), cliff and water |
-| Aerial | 7190 | helicopter | Fjord ring, water, cliff, quay hook |
+| Ferry open | 60 | chase | Timber quay, painted houses, ferry berth, far wall |
+| Cascade | 2100 | chase | Spray beside the road, stone arch (2126.6 m), steamer on the water |
+| **Hero** | 2450 | chase | Cliff on the left, guard stones, fjord water, falls at the head — promoted as `fjord-shelf-ride.png` |
+| Tunnel | 2680 | chase | Rock tunnel mouth (gallery 2722.5 m), guardrail, water — promoted as `fjord-tunnel.png` |
+| Falls approach | 3600 | chase | Stone arch (3667.9 m), fjord head, snow peaks |
+| Viaduct | 8600 | chase | Viaduct (8637.4 m), falls across the fjord |
 
 ## Tidewater Headland (`tidewater_headland`)
 

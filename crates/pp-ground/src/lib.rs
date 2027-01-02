@@ -18,6 +18,8 @@ mod protect;
 mod relief;
 mod roadbed;
 mod slope;
+mod trough;
+mod trough_road;
 mod village;
 mod zones;
 
@@ -40,3 +42,5 @@ pub use relief::{
 };
 pub use roadbed::{RoadIndex, conform_height, leg_cap};
 pub use slope::{SLOPE_ALONG_TAPER_M, SLOPE_LIMIT};
+pub use trough::{ChannelFrame, ChannelPose, TroughLand, trough_hash, trough_noise};
+pub use trough_road::TroughGround;

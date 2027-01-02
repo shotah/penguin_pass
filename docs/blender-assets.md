@@ -22,10 +22,12 @@ only builds geometry that deforms to the course spline (terrain, road ribbon,
 curve guard rails), the 22-part IK rider (`pp-rider`), and dynamic `Label3D`
 text.
 
-> **Model authoring rule:** Only `gemini-4-neon-high` may author or modify
-> 3D models (`tools/models/*.py`, procedural geometry, or textures). Grok,
-> Composer (`composer-2.5` / `composer-2.5-fast`), and every other model
-> hand that work to `gemini-4-neon-high`.
+> **Model authoring rule (in-repo agents):** `grok-5-beta-high` authors or
+> modifies 3D models (`tools/models/*.py`, procedural geometry, or textures),
+> including rider, human, and crowd meshes (`pp_riders.py`, `pp_people_base.py`,
+> `pp_fans_base.py`, `pp_rider_*`, `pp_bike_*`, `pp_fan_*`).
+> Composer (`composer-2.5` / `composer-2.5-fast`) and every other model that
+> is not the assigned one hand visual slices to the assigned slug.
 
 > **Stylized exaggeration (flare, height, contrast):** Read the **Heroic
 > exaggeration — video game, not real life** block in
@@ -266,6 +268,9 @@ From a window that is already open: File → Import → glTF 2.0.
 
 ## Look at the picture before calling it done
 
+Show the user a quick draft preview first and agree on the direction
+([`.cursor/rules/do-the-work.mdc`](../.cursor/rules/do-the-work.mdc)). The checks below are for the finished asset.
+
 Render a PNG and read it. Run the asset and scene review checklist in
 [art-direction.md](art-direction.md) against the Blender frame and a matching
 `./x shots` frame. The script's own "success" line has been wrong
@@ -443,28 +448,26 @@ on `alpine.json`, `desert.json`, and `farmland.json`. Previews:
 flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_deadwood.py"
 ```
 
-## Multi-part rigid animated glTFs (`pp_animals`, `pp_fans`)
+## Skinned animals (`pp_animals`)
 
-[`tools/models/pp_animals.py`](../tools/models/pp_animals.py) exports pasture
-quadrupeds (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`) as
-multi-part rigid glTFs rather than single merged meshes. Each file contains 7
-named mesh nodes (`Body`, `Head`, `Tail`, `LegFL`, `LegFR`, `LegBL`, `LegBR`)
-facing glTF `-Z` with hooves at `Y = 0.0` and each part's local origin at its
-anatomical joint pivot. Unlike static scatter props, node `translation`s are
-intentionally preserved on export so `Catalog::part_prop` in
-`crates/pp-godot/src/assets.rs` can extract each part's matte-tuned `Mesh` and
-`rest_offset` and `PastureHerd` (`crates/pp-godot/src/world/animals.rs`) can
-animate each joint directly from `pp_world::Herd`.
+Each kind of pasture animal has its own `tools/models/pp_animal_<kind>.py` on
+top of [`tools/models/pp_animals_base.py`](../tools/models/pp_animals_base.py),
+and [`pp_animals.py`](../tools/models/pp_animals.py) rebuilds them all. Each
+exports one skinned mesh on one armature with no clips, facing glTF `-Z` with
+hooves at `Y = 0.0`, upserts its row in `cast.json`, and writes its joints to
+`crates/pp-place/animal_rigs.json`. `Catalog::skinned_scene` loads the scene and
+`PastureHerd` (`crates/pp-godot/src/world/animals.rs`) turns the bones from
+`pp_world::Herd`. How to rebuild or add one: [animals.md](animals.md).
 
-[`tools/models/pp_fans_base.py`](../tools/models/pp_fans_base.py) and
-[`tools/models/pp_fans.py`](../tools/models/pp_fans.py) use the same multi-part
-rigid pipeline to export cheering roadside spectators (`pp_fan_alpine`,
-`pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`,
-`pp_fan_photographer`, `pp_fan_villager`, `pp_fan_kid`,
-`pp_fan_cyclist_offbike`, `pp_fan_tourist`), each with 5
-named joint-pivoted mesh nodes (`Legs`, `Torso`, `Head`, `ArmL`, `ArmR`) facing
-glTF `-Z` with soles at `Y = 0.0`, animated by `CrowdGroup`
-(`crates/pp-godot/src/world/crowds.rs`) from `pp_world::Crowd`.
+## Skinned people (`pp_fan_*`)
+
+Each roadside spectator has its own `tools/models/pp_fan_<name>.py` on top of
+[`tools/models/pp_people_base.py`](../tools/models/pp_people_base.py). It exports
+one skinned mesh on one armature with `Idle`, `Wave`, and `Cheer` clips, facing
+glTF `-Z` with soles at `Y = 0.0`, and upserts its row in `cast.json`.
+`Catalog::skinned_scene` loads the scene and `CrowdGroup`
+(`crates/pp-godot/src/world/crowds.rs`) plays the clip that `pp_world::Crowd`
+picks. Look and mesh contract: [people-style.md](people-style.md).
 
 ## Horizon peak (`pp_mount_penguin`)
 

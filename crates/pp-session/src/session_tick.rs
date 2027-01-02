@@ -71,6 +71,7 @@ impl Session {
             choice,
             custom_routes: Vec::new(),
             catalog: None,
+            generator_preview: generator_preview::GeneratorPreview::new(),
             trace: RideTrace::from_env(),
             last_grade_sent: None,
             road_feel_lap_distance_m: None,

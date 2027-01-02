@@ -2,13 +2,14 @@
 
 #![allow(clippy::too_many_arguments)]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use pp_ground::Field;
+use pp_world::street::ShippedPropFootprints;
 use pp_world::{
     KitOp, KitTile, KitWallOpenings, LandmarkKit, PlacedLandmark,
     landmark_layout::{
@@ -426,14 +427,12 @@ fn execute_gondola_probes(out: &mut Vec<OccupancyProbe>, field: &Field, site: &P
         1.0,
     );
     for (i, (lx, lz, _yaw)) in pylons.into_iter().enumerate() {
-        push_prop(
-            out,
-            &format!("GondolaPylon{i}"),
-            "pp_gondola_pylon",
-            lx,
-            lz,
-            1.0,
-        );
+        let pylon_id = if i == 1 {
+            "pp_gondola_pylon"
+        } else {
+            "pp_gondola_pylon_bare"
+        };
+        push_prop(out, &format!("GondolaPylon{i}"), pylon_id, lx, lz, 1.0);
     }
 }
 
@@ -689,10 +688,11 @@ pub(crate) fn landmark_occupancy_probes(
             }
             KitOp::WillowGrove => execute_willow_grove_probes(&mut out, field, site, kit),
             KitOp::OasisPalms => execute_oasis_palms_probes(&mut out, field, site, kit),
+            KitOp::Street(_) => {}
         }
     }
 
-    if out.is_empty() {
+    if out.is_empty() && kit.street_layout().is_none() {
         out.push(OccupancyProbe {
             prop_id: kit.id.clone(),
             label: kit.id.clone(),
@@ -703,6 +703,80 @@ pub(crate) fn landmark_occupancy_probes(
         });
     }
     out
+}
+
+/// Manifest footprints for [`crate::street_lint`], walking up from the cwd.
+pub(crate) struct StreetLintFootprints {
+    footprints: ShippedPropFootprints,
+    known_ids: HashSet<String>,
+}
+
+impl StreetLintFootprints {
+    /// Footprint table consumed by [`pp_world::street::plan_street`].
+    #[must_use]
+    pub fn footprints(&self) -> &ShippedPropFootprints {
+        &self.footprints
+    }
+
+    /// True when `prop_id` appears in a shipped manifest with footprint data.
+    #[must_use]
+    pub fn known_manifest_id(&self, prop_id: &str) -> bool {
+        self.known_ids.contains(prop_id)
+    }
+}
+
+/// Load shipped manifest footprints from [`discover_manifests_dir`].
+#[must_use]
+pub(crate) fn street_lint_footprints() -> StreetLintFootprints {
+    let mut footprints = ShippedPropFootprints::default();
+    let mut known_ids = HashSet::new();
+    let Some(dir) = discover_manifests_dir() else {
+        return StreetLintFootprints {
+            footprints,
+            known_ids,
+        };
+    };
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return StreetLintFootprints {
+            footprints,
+            known_ids,
+        };
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|ext| ext == "json")
+            && let Ok(text) = fs::read_to_string(&path)
+        {
+            footprints.merge_manifest_text(&text);
+            collect_manifest_prop_ids(&text, &mut known_ids);
+        }
+    }
+    StreetLintFootprints {
+        footprints,
+        known_ids,
+    }
+}
+
+fn collect_manifest_prop_ids(text: &str, out: &mut HashSet<String>) {
+    let Ok(file) = serde_json::from_str::<serde_json::Value>(text) else {
+        return;
+    };
+    let Some(assets) = file.get("assets").and_then(|value| value.as_array()) else {
+        return;
+    };
+    for asset in assets {
+        let Some(id) = asset.get("id").and_then(|value| value.as_str()) else {
+            continue;
+        };
+        let has_aabb = asset.get("aabb_min_m").is_some() && asset.get("aabb_size_m").is_some();
+        let has_radius = asset
+            .get("footprint_radius_m")
+            .and_then(|value| value.as_f64())
+            .is_some_and(|radius| radius > 0.0);
+        if has_aabb || has_radius {
+            out.insert(id.to_owned());
+        }
+    }
 }
 
 fn manifest_footprints() -> &'static HashMap<String, f32> {

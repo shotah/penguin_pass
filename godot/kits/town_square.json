@@ -1,6 +1,7 @@
 {
   "id": "town_square",
   "clearance_m": 3.8,
+  "pad_radius_m": 22.0,
   "props": [
     { "name": "TownHall", "id": "pp_town_hall", "x": 0.0, "y": 0.12, "z": 4.5, "yaw": 3.1415927, "scale": 1.0 },
     { "name": "Fountain", "id": "pp_fountain", "x": 0.0, "y": 0.12, "z": -2.5, "yaw": 0.25, "scale": 1.0 },

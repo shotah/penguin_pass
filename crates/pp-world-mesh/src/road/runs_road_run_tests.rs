@@ -8,7 +8,7 @@ use crate::gallery::gallery_mounds_for_course;
 use crate::road::center_points_from_samples;
 use crate::road::ribbon::{ROAD_CROSS_SECTION, build_road_ribbon_data, smoothed_road_bank_rad};
 use crate::terrain::{crossing_travel_spans, sample_centerline};
-use crate::types::MeshData;
+use crate::types::{MeshData, PreparedRoadRun};
 
 fn synthetic_samples(step_m: f64, to_m: f64) -> Vec<CenterPoint> {
     let mut points = Vec::new();
@@ -245,7 +245,7 @@ fn plan_road_runs_splits_road_surfaces_with_shared_boundaries() {
     assert_eq!(course.surface_at(110.0), Some(RoadSurface::OffRoad));
     // Spacing must stay below `SAMPLE_GAP_M` so successive samples are not treated as gaps.
     let samples = synthetic_samples(2.0, 6.0 * seg);
-    let runs = plan_road_runs(&course, &samples, &[]);
+    let runs = plan_road_runs(&course, &samples, &[], &Default::default());
     let kinds: Vec<_> = runs.iter().map(|run| run.kind).collect();
     assert_eq!(
         kinds,
@@ -406,7 +406,7 @@ fn plan_road_runs_seals_penguin_pass_crossings_with_under_deck_tuck() {
     uniform_samples.push(center_point_at(&course, course.length_m(), 0.0));
 
     for samples in [exact_samples, uniform_samples] {
-        let runs = plan_road_runs(&course, &samples, &spans);
+        let runs = plan_road_runs(&course, &samples, &spans, &Default::default());
         for &(start, end) in &spans {
             let expected_entry_flush = center_point_at(&course, start, 0.0).position;
             let expected_entry_tuck =
@@ -441,4 +441,74 @@ fn plan_road_runs_seals_penguin_pass_crossings_with_under_deck_tuck() {
             assert!(has_exit, "missing sealed post-crossing run at end={end:.2}");
         }
     }
+}
+
+fn main_road_runs(runs: &[PreparedRoadRun]) -> Vec<&PreparedRoadRun> {
+    runs.iter().filter(|run| !run.is_branch).collect()
+}
+
+#[test]
+fn road_run_travel_spans_match_centerline_samples() {
+    let course = Course::penguin_pass();
+    let samples = center_points_from_samples(&sample_centerline(&course));
+    let spans = crossing_travel_spans(&course);
+    let runs = plan_road_runs(&course, &samples, &spans, &Default::default());
+    let main = main_road_runs(&runs);
+    assert!(!main.is_empty());
+    for run in &main {
+        assert!(
+            run.travel_start_m < run.travel_end_m + 1.0e-6,
+            "run {} span should be forward",
+            run.index
+        );
+    }
+    for pair in main.windows(2) {
+        assert!(
+            pair[0].travel_end_m <= pair[1].travel_start_m + 0.5,
+            "runs should be ordered along the course"
+        );
+    }
+    assert!((main[0].travel_start_m - samples[0].distance_m).abs() < 1.0e-3);
+    let last_sample = samples.last().expect("samples").distance_m;
+    assert!((main.last().expect("main").travel_end_m - last_sample).abs() < 2.0);
+}
+
+#[test]
+fn road_run_span_ends_at_crossing_start_when_split() {
+    let course = Course::penguin_pass();
+    let spans = crossing_travel_spans(&course);
+    let samples = center_points_from_samples(&sample_centerline(&course));
+    let runs = plan_road_runs(&course, &samples, &spans, &Default::default());
+    let main = main_road_runs(&runs);
+    const ENTRY_TUCK_M: f64 = 0.28;
+    for &(start, _end) in &spans {
+        assert!(
+            main.iter().any(|run| {
+                run.travel_end_m >= start - 0.05 && run.travel_end_m <= start + ENTRY_TUCK_M + 0.05
+            }),
+            "expected a run ending at crossing start {start:.2}"
+        );
+    }
+}
+
+#[test]
+fn road_run_before_lap_seam_keeps_short_travel_span() {
+    let course = circle_course(40.0);
+    let lap = course.length_m();
+    let crossing_start = lap - 30.0;
+    let crossing_end = lap - 8.0;
+    let spans = [(crossing_start, crossing_end)];
+    let samples = center_points_from_samples(&sample_centerline(&course));
+    let runs = plan_road_runs(&course, &samples, &spans, &Default::default());
+    let main = main_road_runs(&runs);
+    let seam_run = main.iter().find(|run| (run.travel_end_m - lap).abs() < 2.0);
+    let span = seam_run.map(|run| run.travel_end_m - run.travel_start_m);
+    assert!(
+        span.is_some_and(|s| s < 40.0),
+        "run ending at the lap seam should stay short, got {span:?} (lap={lap})"
+    );
+    assert!(
+        seam_run.is_some_and(|run| run.travel_start_m > crossing_end - 1.0),
+        "seam-ending run should start after the late-lap crossing"
+    );
 }

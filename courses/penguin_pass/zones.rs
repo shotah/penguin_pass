@@ -4,7 +4,9 @@
 //! natural grass, rocks, pines, and fans meet the road shoulder. Keeps `"town-lamps"` in the
 //! resort village, one brief single-sided `"wood-fence"` beside the Act 1 hay barn, one brief
 //! single-sided `"stone-wall"` at the chapel overlook, three brief single-sided `"parapet"`
-//! cliff balconies, three exposed outer `"guardrail"` drops, airy `"snow-poles"` strictly
+//! cliff balconies (spawn `pp_alpine_parapet`), brief `"pass-bollards"` on the two pass hairpins,
+//! brief `"timber-rail"` on the forest gorge ledge and the post-tunnel canyon drop, three exposed
+//! outer `"guardrail"` drops, airy `"snow-poles"` strictly
 //! inside full alpine snow (`elevation >= 589 m`, four summit/upper-pass zones), and one brief
 //! one-sided windward `"snow-fence"` drift cut on the snowy summit ridge (`glacier-ridge-west`).
 
@@ -20,6 +22,7 @@ struct ZoneStyle {
     scatter_density: f64,
     crowds: &'static str,
     furniture: &'static str,
+    music: &'static str,
 }
 
 fn zone_json(id: &str, start_m: f64, end_m: f64, style: &ZoneStyle) -> Value {
@@ -32,6 +35,7 @@ fn zone_json(id: &str, start_m: f64, end_m: f64, style: &ZoneStyle) -> Value {
         "scatter_density": style.scatter_density,
         "crowds": style.crowds,
         "furniture": style.furniture,
+        "music": style.music,
     })
 }
 
@@ -75,7 +79,8 @@ pub fn build_zones(
                     cut_side: &'static str,
                     scatter_density: f64,
                     crowds: &'static str,
-                    furniture: &'static str| {
+                    furniture: &'static str,
+                    music: &'static str| {
         let clamped = end_m.min(total);
         if clamped > cursor + 1.0 {
             let style = ZoneStyle {
@@ -84,6 +89,7 @@ pub fn build_zones(
                 scatter_density,
                 crowds,
                 furniture,
+                music,
             };
             zones.push(zone_json(id, cursor, clamped, &style));
             cursor = clamped;
@@ -93,12 +99,13 @@ pub fn build_zones(
     // --- Act 1: Bilateral Swiss Alpine Resort Village & Meadow Creek ---
     push(
         "resort-village-launch",
-        310.0,
+        360.0,
         "village-lane",
         "none",
         0.30,
         "high",
         "town-lamps",
+        "village",
     );
     push(
         "meadow-creek-bends",
@@ -108,6 +115,7 @@ pub fn build_zones(
         0.80,
         "low",
         "none",
+        "bright",
     );
     push(
         "meadow-pasture-approach",
@@ -117,6 +125,7 @@ pub fn build_zones(
         0.90,
         "low",
         "wood-fence",
+        "bright",
     );
 
     // --- Act 2: Pine Forest Gorge & Mid-Climb Stone Viaduct 1 ---
@@ -129,6 +138,7 @@ pub fn build_zones(
         1.25,
         "normal",
         "none",
+        "cruise",
     );
     push(
         "pine-gorge-clearing",
@@ -138,6 +148,7 @@ pub fn build_zones(
         0.85,
         "normal",
         "none",
+        "cruise",
     );
     push(
         "gorge-granite-cut",
@@ -147,6 +158,7 @@ pub fn build_zones(
         1.15,
         "normal",
         "none",
+        "cruise",
     );
 
     let g_span = s_b0 - s_p1;
@@ -166,7 +178,7 @@ pub fn build_zones(
             "right",
             0.65,
             "high",
-            "guardrail",
+            "timber-rail",
         ),
         (
             "rock-chimney-climb",
@@ -202,7 +214,7 @@ pub fn build_zones(
         } else {
             format!("{base_id}-{}", i + 1)
         };
-        push(&id, end, enc, cut, dens, crowds, furn);
+        push(&id, end, enc, cut, dens, crowds, furn, "cruise");
     }
 
     // Mid-climb Viaduct 1 Balcony Breather
@@ -214,6 +226,7 @@ pub fn build_zones(
         0.55,
         "high",
         "none",
+        "bright,cruise",
     );
     push(
         "viaduct1-terrace",
@@ -223,6 +236,7 @@ pub fn build_zones(
         0.55,
         "high",
         "parapet",
+        "bright,cruise",
     );
 
     // --- Act 3: Stacked Pass Climb, Hairpins, Chapel, Gondola, Snowline & Avalanche Gallery ---
@@ -262,10 +276,10 @@ pub fn build_zones(
         } else {
             format!("{base_id}-{}", i + 1)
         };
-        push(&id, end, enc, cut, dens, crowds, furn);
+        push(&id, end, enc, cut, dens, crowds, furn, "drive");
     }
 
-    // Hairpin 1 (+126 deg right turn): uphill cut on right, open valley view on left.
+    // Hairpin 1 (+126 deg right turn): uphill cut on right, open valley view on left lined with Swiss pass bollards.
     push(
         "hairpin1-terrace",
         s_h1_1,
@@ -273,7 +287,8 @@ pub fn build_zones(
         "right",
         0.50,
         "high",
-        "parapet",
+        "pass-bollards",
+        "drive",
     );
 
     // Traverse past Cliffside Chapel & Gondola Terminal to Hairpin 2
@@ -334,7 +349,7 @@ pub fn build_zones(
         } else {
             format!("{base_id}-{}", i + 1)
         };
-        push(&id, end, enc, cut, dens, crowds, furn);
+        push(&id, end, enc, cut, dens, crowds, furn, "drive");
     }
 
     // Hairpin 2 (-140 deg left turn): subalpine rock ledge (~405..422 m, well below 589 m snowline).
@@ -345,7 +360,8 @@ pub fn build_zones(
         "left",
         0.45,
         "high",
-        "none",
+        "pass-bollards",
+        "drive",
     );
 
     // Subalpine timberline climb up to the upper pass shelf (~422..502 m, below 544 m snow start).
@@ -398,7 +414,7 @@ pub fn build_zones(
         } else {
             format!("{base_id}-{}", i + 1)
         };
-        push(&id, end, enc, cut, dens, crowds, furn);
+        push(&id, end, enc, cut, dens, crowds, furn, "heroic");
     }
     let av_mid = 0.5 * (s_av0 + s_av1);
     push(
@@ -409,6 +425,7 @@ pub fn build_zones(
         0.45,
         "high",
         "none",
+        "heroic",
     );
     push(
         "upper-pass-granite-cut",
@@ -418,6 +435,7 @@ pub fn build_zones(
         0.45,
         "high",
         "none",
+        "heroic",
     );
     let av_to_v2 = s_v2_0 - s_av1;
     push(
@@ -428,6 +446,7 @@ pub fn build_zones(
         0.45,
         "high",
         "none",
+        "heroic",
     );
     push(
         "viaduct2-snowline-approach",
@@ -437,6 +456,7 @@ pub fn build_zones(
         0.40,
         "high",
         "none",
+        "heroic",
     );
 
     // High Stone Viaduct 2 Gorge Balcony (~572..582 m, entering snowline)
@@ -448,6 +468,7 @@ pub fn build_zones(
         0.45,
         "high",
         "parapet",
+        "heroic",
     );
 
     // Steep Summit Kick up to Col du Pingouin Saddle (~582..641.5 m).
@@ -464,6 +485,7 @@ pub fn build_zones(
         0.45,
         "high",
         "none",
+        "heroic",
     );
     push(
         "avalanche-gallery-shelf",
@@ -473,6 +495,7 @@ pub fn build_zones(
         0.40,
         "high",
         "none",
+        "heroic",
     );
     push(
         "summit-kick-balcony",
@@ -482,6 +505,7 @@ pub fn build_zones(
         0.40,
         "high",
         "snow-poles",
+        "heroic",
     );
     push(
         "summit-crest-gate",
@@ -491,6 +515,7 @@ pub fn build_zones(
         0.40,
         "high",
         "none",
+        "heroic",
     );
 
     // --- Act 4: Snowy "Col du Pingouin" High-Alpine Summit Ridge ---
@@ -503,6 +528,7 @@ pub fn build_zones(
         0.40,
         "high",
         "snow-poles",
+        "still",
     );
     let ridge_span = s_descent - saddle_end;
     push(
@@ -513,6 +539,7 @@ pub fn build_zones(
         0.45,
         "normal",
         "snow-fence",
+        "still",
     );
     push(
         "refuge-ridge-balcony",
@@ -522,6 +549,7 @@ pub fn build_zones(
         0.45,
         "high",
         "snow-poles",
+        "still",
     );
     push(
         "high-pass-overlook",
@@ -531,6 +559,7 @@ pub fn build_zones(
         0.45,
         "normal",
         "none",
+        "still",
     );
 
     // --- Act 5: Fast Carving Canyon Descent, Rock Tunnel & Gorge Viaduct 3 ---
@@ -545,6 +574,7 @@ pub fn build_zones(
         0.55,
         "low",
         "snow-poles",
+        "chase",
     );
     push(
         "upper-canyon-chute",
@@ -554,6 +584,7 @@ pub fn build_zones(
         0.65,
         "low",
         "none",
+        "chase",
     );
     push(
         "rock-tunnel-gorge",
@@ -563,6 +594,18 @@ pub fn build_zones(
         0.85,
         "low",
         "none",
+        "chase",
+    );
+    let canyon_timber_end = (s_tun1 + 280.0).min(s_e0);
+    push(
+        "canyon-plunge-rail",
+        canyon_timber_end,
+        "open-left",
+        "right",
+        0.75,
+        "low",
+        "timber-rail",
+        "chase",
     );
     push(
         "canyon-plunge-shelf",
@@ -571,7 +614,8 @@ pub fn build_zones(
         "right",
         0.75,
         "low",
-        "guardrail",
+        "none",
+        "chase",
     );
     push(
         "canyon-horseshoe-overlook",
@@ -581,6 +625,7 @@ pub fn build_zones(
         0.65,
         "normal",
         "guardrail",
+        "chase",
     );
     push(
         "viaduct3-canyon",
@@ -590,6 +635,7 @@ pub fn build_zones(
         0.85,
         "low",
         "none",
+        "chase",
     );
     push(
         "lower-canyon-sweepers",
@@ -599,6 +645,7 @@ pub fn build_zones(
         0.95,
         "low",
         "none",
+        "chase",
     );
 
     // --- Act 6: Valley Meadow Sweep & Bilateral Resort Village Finish ---
@@ -611,6 +658,7 @@ pub fn build_zones(
         0.80,
         "normal",
         "none",
+        "bright",
     );
     push(
         "resort-village-finish",
@@ -620,6 +668,7 @@ pub fn build_zones(
         0.30,
         "high",
         "town-lamps",
+        "village",
     );
 
     if let Some(last) = zones.last_mut() {

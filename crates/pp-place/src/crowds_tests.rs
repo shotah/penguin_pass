@@ -1,6 +1,6 @@
 use super::*;
 
-fn sample_fan(variant: FanVariant, style: CheerStyle, x: f32, phase_offset: f32) -> FanPlacement {
+fn sample_fan(variant: FanVariant, x: f32, phase_offset: f32) -> FanPlacement {
     FanPlacement {
         x,
         y: 0.0,
@@ -8,7 +8,6 @@ fn sample_fan(variant: FanVariant, style: CheerStyle, x: f32, phase_offset: f32)
         base_yaw_rad: 0.0,
         variant,
         scale: 1.0,
-        style,
         phase_offset,
     }
 }
@@ -19,11 +18,11 @@ fn shipped_theme(name: &str) -> Theme {
 
 fn demo_members() -> Vec<FanPlacement> {
     vec![
-        sample_fan(FanVariant::Alpine, CheerStyle::WaveRightProp, -3.0, 0.2),
-        sample_fan(FanVariant::Jersey, CheerStyle::WaveRightProp, -1.0, 1.4),
-        sample_fan(FanVariant::Hiker, CheerStyle::WaveBoth, 1.0, 2.7),
-        sample_fan(FanVariant::Winter, CheerStyle::FistPump, 3.0, 4.1),
-        sample_fan(FanVariant::Casual, CheerStyle::Clap, 5.0, 5.2),
+        sample_fan(FanVariant::Alpine, -3.0, 0.2),
+        sample_fan(FanVariant::Jersey, -1.0, 1.4),
+        sample_fan(FanVariant::Hiker, 1.0, 2.7),
+        sample_fan(FanVariant::Winter, 3.0, 4.1),
+        sample_fan(FanVariant::Casual, 5.0, 5.2),
     ]
 }
 
@@ -34,111 +33,49 @@ fn assert_pose_finite(p: &FanPose) {
         p.y,
         p.z,
         p.yaw_rad,
-        p.hop_y_m,
-        p.legs_pitch_rad,
-        p.torso_pitch_rad,
-        p.torso_yaw_rad,
-        p.torso_roll_rad,
-        p.head_pitch_rad,
         p.head_yaw_rad,
-        p.head_roll_rad,
-        p.arm_l_pitch_rad,
-        p.arm_l_roll_rad,
-        p.arm_l_yaw_rad,
-        p.forearm_l_pitch_rad,
-        p.forearm_l_yaw_rad,
-        p.arm_r_pitch_rad,
-        p.arm_r_roll_rad,
-        p.arm_r_yaw_rad,
-        p.forearm_r_pitch_rad,
-        p.forearm_r_yaw_rad,
+        p.torso_yaw_rad,
+        p.tempo,
+        p.phase,
     ];
     assert!(vals.iter().all(|v| v.is_finite()), "non-finite pose: {p:?}");
-    assert!(p.hop_y_m >= 0.0, "negative hop_y_m: {}", p.hop_y_m);
     assert!(
-        p.forearm_l_pitch_rad >= 0.10 && p.forearm_l_pitch_rad <= 2.2,
-        "forearm_l_pitch_rad out of bent range: {}",
-        p.forearm_l_pitch_rad
-    );
-    assert!(
-        p.forearm_r_pitch_rad >= 0.10 && p.forearm_r_pitch_rad <= 2.2,
-        "forearm_r_pitch_rad out of bent range: {}",
-        p.forearm_r_pitch_rad
+        (0.0..1.0).contains(&p.phase) || p.phase == 0.0,
+        "phase should be normalized 0..1, got {}",
+        p.phase
     );
 }
 
 #[test]
-fn variant_metadata_and_default_styles() {
-    assert_eq!(FanVariant::ALL.len(), 14);
-    for (i, variant) in FanVariant::ALL.iter().enumerate() {
-        assert_eq!(*variant, FanVariant::ALL[i]);
-    }
-
-    assert_eq!(FanVariant::Alpine.manifest_id(), "pp_fan_alpine");
-    assert_eq!(FanVariant::Jersey.manifest_id(), "pp_fan_jersey");
-    assert_eq!(FanVariant::Hiker.manifest_id(), "pp_fan_hiker");
-    assert_eq!(FanVariant::Winter.manifest_id(), "pp_fan_winter");
-    assert_eq!(FanVariant::Casual.manifest_id(), "pp_fan_casual");
-    assert_eq!(
-        FanVariant::Photographer.manifest_id(),
-        "pp_fan_photographer"
-    );
-    assert_eq!(FanVariant::Villager.manifest_id(), "pp_fan_villager");
-    assert_eq!(FanVariant::Kid.manifest_id(), "pp_fan_kid");
-    assert_eq!(
-        FanVariant::CyclistOffbike.manifest_id(),
-        "pp_fan_cyclist_offbike"
-    );
-    assert_eq!(FanVariant::Tourist.manifest_id(), "pp_fan_tourist");
-    assert_eq!(FanVariant::Nordic.manifest_id(), "pp_fan_nordic");
-    assert_eq!(FanVariant::DesertLocal.manifest_id(), "pp_fan_desert_local");
-    assert_eq!(FanVariant::SummerDress.manifest_id(), "pp_fan_summer_dress");
-    assert_eq!(
-        FanVariant::SummerRunner.manifest_id(),
-        "pp_fan_summer_runner"
-    );
-
-    let prop_variants = [
-        FanVariant::Alpine,
-        FanVariant::Jersey,
-        FanVariant::Winter,
-        FanVariant::Kid,
-        FanVariant::CyclistOffbike,
-        FanVariant::Tourist,
-        FanVariant::Nordic,
-        FanVariant::DesertLocal,
-        FanVariant::SummerRunner,
-    ];
-    let empty_variants = [
-        FanVariant::Hiker,
-        FanVariant::Casual,
-        FanVariant::Photographer,
-        FanVariant::Villager,
-        FanVariant::SummerDress,
-    ];
-
-    for variant in prop_variants {
-        assert!(variant.has_right_prop(), "{variant:?} should hold a prop");
-        for r in 0..10 {
-            assert_eq!(variant.default_style(r), CheerStyle::WaveRightProp);
-        }
-    }
-
-    for variant in empty_variants {
+fn variant_metadata_and_manifest_ids() {
+    assert_eq!(FanVariant::ALL.len(), 15);
+    let mut ids = std::collections::HashSet::new();
+    for variant in FanVariant::ALL {
         assert!(
-            !variant.has_right_prop(),
-            "{variant:?} should be empty-handed"
+            ids.insert(variant.manifest_id()),
+            "duplicate id {}",
+            variant.manifest_id()
         );
-        if variant == FanVariant::Photographer {
-            for r in 0..12 {
-                assert_eq!(variant.default_style(r), CheerStyle::TakePhoto);
-            }
-        } else {
-            let empty_styles: Vec<CheerStyle> = (0..6).map(|r| variant.default_style(r)).collect();
-            assert!(empty_styles.contains(&CheerStyle::WaveBoth));
-            assert!(empty_styles.contains(&CheerStyle::Clap));
-            assert!(empty_styles.contains(&CheerStyle::FistPump));
-        }
+    }
+    assert_eq!(FanVariant::Alpine.manifest_id(), "pp_fan_alpine");
+    assert_eq!(FanVariant::CheerA.manifest_id(), "pp_fan_cheer_a");
+    assert_eq!(FanClip::Idle.clip_name(), "Idle");
+    assert_eq!(FanClip::Wave.clip_name(), "Wave");
+    assert_eq!(FanClip::Cheer.clip_name(), "Cheer");
+}
+
+#[test]
+fn fan_manifest_ids_present_in_cast_json() {
+    const CAST_JSON: &str = include_str!("../../../godot/assets/manifests/cast.json");
+    let data: serde_json::Value = serde_json::from_str(CAST_JSON).expect("cast.json");
+    let rows = data["assets"].as_array().expect("cast assets array");
+    let ids: std::collections::HashSet<&str> = rows
+        .iter()
+        .filter_map(|row| row.get("id").and_then(|v| v.as_str()))
+        .collect();
+    for variant in FanVariant::ALL {
+        let id = variant.manifest_id();
+        assert!(ids.contains(id), "cast.json missing fan id {id}");
     }
 }
 
@@ -223,6 +160,10 @@ fn crowd_climate_and_variant_pools() {
     for want in [FanVariant::Alpine, FanVariant::Winter, FanVariant::Nordic] {
         assert!(cold.contains(&want), "Cold pool missing {want:?}");
     }
+
+    let temperate = FanVariant::for_climate(CrowdClimate::Temperate);
+    assert!(temperate.contains(&FanVariant::CheerA));
+    assert!(hot.contains(&FanVariant::CheerA));
 }
 
 #[test]
@@ -244,67 +185,60 @@ fn determinism_same_seed_and_placements_match() {
 }
 
 #[test]
-fn excitement_ramp_increases_arm_energy_and_triggers_hops() {
-    let member = vec![sample_fan(
-        FanVariant::Hiker,
-        CheerStyle::WaveBoth,
-        0.0,
-        0.5,
-    )];
-    let mut calm = Crowd::new(7, member.clone());
-    let mut hyped_max_hop = 0.0_f32;
-    let mut hyped_max_pitch = 0.0_f32;
-    let mut calm_max_hop = 0.0_f32;
-    let mut calm_max_pitch = 0.0_f32;
-
-    let mut hyped_seed = None;
-    for seed in 0..256u64 {
-        let mut hyped = Crowd::new(seed, member.clone());
-        let mut local_hop = 0.0_f32;
-        for _ in 0..80 {
-            hyped.tick(0.05, Some((0.0, -8.0)));
-            local_hop = local_hop.max(hyped.poses()[0].hop_y_m);
-        }
-        if local_hop > 0.04 {
-            hyped_seed = Some(seed);
-            hyped_max_hop = local_hop;
-            for _ in 0..80 {
-                hyped.tick(0.05, Some((0.0, -8.0)));
-                hyped_max_pitch = hyped_max_pitch.max(hyped.poses()[0].arm_l_pitch_rad);
-            }
-            break;
-        }
-    }
+fn clip_progression_idle_wave_cheer_and_hysteresis() {
+    let member = vec![sample_fan(FanVariant::Hiker, 0.0, 0.0)];
+    let mut crowd = Crowd::new(1, member);
+    assert_eq!(crowd.poses()[0].clip, FanClip::Idle);
 
     for _ in 0..80 {
-        calm.tick(0.05, None);
-        let cp = calm.poses()[0];
-        calm_max_hop = calm_max_hop.max(cp.hop_y_m);
-        calm_max_pitch = calm_max_pitch.max(cp.arm_l_pitch_rad);
+        crowd.tick(0.05, Some((0.0, -33.0)));
     }
+    assert_eq!(
+        crowd.poses()[0].clip,
+        FanClip::Wave,
+        "approaching rider should reach Wave before Cheer"
+    );
 
-    assert!(
-        hyped_seed.is_some(),
-        "expected some seed to produce visible hops with hop_enthusiasm >= 0.7"
+    for _ in 0..80 {
+        crowd.tick(0.05, Some((0.0, -6.0)));
+    }
+    assert_eq!(
+        crowd.poses()[0].clip,
+        FanClip::Cheer,
+        "near rider should reach Cheer"
     );
-    assert_eq!(calm_max_hop, 0.0, "ambient fan should not hop");
-    assert!(
-        hyped_max_hop > 0.04,
-        "nearby rider should trigger visible hops, got {hyped_max_hop}"
+
+    for _ in 0..120 {
+        crowd.tick(0.05, None);
+    }
+    assert_eq!(
+        crowd.poses()[0].clip,
+        FanClip::Idle,
+        "rider gone should return to Idle"
     );
+
+    // Hover in the Wave band: once Wave is latched, excitement dipping toward the
+    // threshold must not flicker back to Idle before 0.18.
+    let mut hover = Crowd::new(2, vec![sample_fan(FanVariant::Casual, 0.0, 0.0)]);
+    for _ in 0..80 {
+        hover.tick(0.05, Some((0.0, -33.0)));
+    }
+    assert_eq!(hover.poses()[0].clip, FanClip::Wave);
+    let mut clips = Vec::new();
+    for _ in 0..60 {
+        hover.tick(0.05, Some((0.0, -36.0)));
+        clips.push(hover.poses()[0].clip);
+    }
     assert!(
-        hyped_max_pitch > calm_max_pitch + 0.35,
-        "nearby rider should raise arm energy: calm={calm_max_pitch}, hyped={hyped_max_pitch}"
-    );
-    assert!(
-        calm_max_pitch < 0.5,
-        "calm arms stay relaxed: {calm_max_pitch}"
+        clips.iter().all(|&c| c == FanClip::Wave),
+        "clip flickered at wave threshold: {:?}",
+        clips
     );
 }
 
 #[test]
 fn rider_head_and_torso_tracking_sign_and_clamping() {
-    let member = vec![sample_fan(FanVariant::Casual, CheerStyle::Clap, 0.0, 0.0)];
+    let member = vec![sample_fan(FanVariant::Casual, 0.0, 0.0)];
 
     // Facing -Z: rider at (-10, -2) is to the fan's left -> positive head_yaw_rad.
     let mut left_crowd = Crowd::new(1, member.clone());
@@ -359,102 +293,6 @@ fn rider_head_and_torso_tracking_sign_and_clamping() {
 }
 
 #[test]
-fn all_cheer_styles_produce_distinct_bounded_poses() {
-    let styles = [
-        (FanVariant::Hiker, CheerStyle::WaveBoth),
-        (FanVariant::Alpine, CheerStyle::WaveRightProp),
-        (FanVariant::Casual, CheerStyle::Clap),
-        (FanVariant::Winter, CheerStyle::FistPump),
-        (FanVariant::Photographer, CheerStyle::TakePhoto),
-    ];
-
-    for (variant, style) in styles {
-        let mut crowd = Crowd::new(42, vec![sample_fan(variant, style, 0.0, 0.3)]);
-        assert_pose_finite(&crowd.poses()[0]);
-
-        let mut min_l = f32::INFINITY;
-        let mut max_l = f32::NEG_INFINITY;
-        let mut min_r = f32::INFINITY;
-        let mut max_r = f32::NEG_INFINITY;
-
-        for tick in 0..80 {
-            crowd.tick(0.05, Some((0.0, -10.0)));
-            let p = crowd.poses()[0];
-            assert_pose_finite(&p);
-            if tick < 35 {
-                continue;
-            }
-            min_l = min_l.min(p.arm_l_pitch_rad);
-            max_l = max_l.max(p.arm_l_pitch_rad);
-            min_r = min_r.min(p.arm_r_pitch_rad);
-            max_r = max_r.max(p.arm_r_pitch_rad);
-
-            if style == CheerStyle::Clap && tick >= 35 {
-                assert!(
-                    (p.arm_l_yaw_rad + p.arm_r_yaw_rad).abs() < 1e-4,
-                    "Clap upper-arm yaw must be mirrored: L={}, R={}",
-                    p.arm_l_yaw_rad,
-                    p.arm_r_yaw_rad
-                );
-                assert!(
-                    (p.forearm_l_yaw_rad + p.forearm_r_yaw_rad).abs() < 1e-4,
-                    "Clap forearm yaw must be mirrored: L={}, R={}",
-                    p.forearm_l_yaw_rad,
-                    p.forearm_r_yaw_rad
-                );
-            }
-        }
-
-        assert!(
-            max_l.is_finite() && max_r.is_finite(),
-            "style {:?} should reach hyped poses after warmup",
-            style
-        );
-
-        match style {
-            CheerStyle::WaveBoth => {
-                assert!(
-                    max_l > 1.9 && max_r > 1.9,
-                    "WaveBoth must raise arms overhead when hyped (max_l={max_l}, max_r={max_r})"
-                );
-                assert!(max_l < 2.6 && max_r < 2.6);
-                assert!(
-                    min_l > 1.75 && min_r > 1.75,
-                    "WaveBoth wave should stay mostly overhead (min_l={min_l}, min_r={min_r})"
-                );
-            }
-            CheerStyle::WaveRightProp => {
-                assert!(min_r > 1.85, "WaveRightProp must raise right prop arm");
-                assert!(max_l < 1.25, "WaveRightProp left arm stays at chest height");
-            }
-            CheerStyle::Clap => {
-                assert!(
-                    min_l > 0.48 && max_l < 0.85 && min_r > 0.48 && max_r < 0.85,
-                    "Clap upper arms stay pitched forward modestly"
-                );
-            }
-            CheerStyle::FistPump => {
-                assert!(
-                    max_l - min_l > 0.9 && max_r - min_r > 0.9,
-                    "FistPump arms should visibly surge up and down"
-                );
-                assert!(max_l > 2.0 && max_r > 2.0);
-            }
-            CheerStyle::TakePhoto => {
-                assert!(
-                    min_l > 0.75 && max_l < 1.05,
-                    "TakePhoto keeps arms forward to frame camera"
-                );
-                assert!(
-                    min_r > 0.75 && max_r < 1.05,
-                    "TakePhoto keeps arms forward to frame camera"
-                );
-            }
-        }
-    }
-}
-
-#[test]
 fn edge_cases_empty_and_invalid_inputs_never_nan() {
     let mut empty = Crowd::new(0, Vec::new());
     assert!(empty.is_empty());
@@ -469,7 +307,6 @@ fn edge_cases_empty_and_invalid_inputs_never_nan() {
         base_yaw_rad: f32::NAN,
         variant: FanVariant::Alpine,
         scale: -3.0,
-        style: CheerStyle::WaveRightProp,
         phase_offset: f32::NAN,
     }];
     let mut crowd = Crowd::new(99, weird);
@@ -516,9 +353,6 @@ fn roadside_crowd_pocket_skips_river_and_water_table_spots_but_keeps_dry_bank() 
     }
     let mut field = Field::new(&samples, 1);
 
-    // Authored river running parallel to the launch straight (heading +X along z = 0)
-    // on rider-left (-Z): centre at z = -17.0, width = 20.0 => water ribbon spans
-    // z in [-27.0, -7.0], so the 1.5 m bank margin reaches z = -5.5 (lateral >= 5.5 on left).
     field.set_rivers(vec![CourseRiver {
         id: "karst_river".to_owned(),
         width_m: 20.0,
@@ -541,7 +375,6 @@ fn roadside_crowd_pocket_skips_river_and_water_table_spots_but_keeps_dry_bank() 
     let pocket_dists = [24.0_f64, 32.0, 40.0, 48.0];
     let mut dry_right_kept = 0usize;
     for &dist in &pocket_dists {
-        // Left-side fans whose lateral offset lands on or within 1.5 m of the river ribbon.
         for &wet_lateral in &[5.8_f32, 7.5_f32] {
             let wet = roadside_fan_spot(
                 &course,
@@ -559,7 +392,6 @@ fn roadside_crowd_pocket_skips_river_and_water_table_spots_but_keeps_dry_bank() 
             );
         }
 
-        // Dry opposite-bank fans remain intact.
         let dry_right = roadside_fan_spot(&course, &field, dist, 1.0, 5.5, 4.0, 0.58, |wx, wz| {
             field.height(wx, wz)
         });
@@ -571,7 +403,6 @@ fn roadside_crowd_pocket_skips_river_and_water_table_spots_but_keeps_dry_bank() 
     }
     assert_eq!(dry_right_kept, pocket_dists.len());
 
-    // Water-table guard: reject fans at or below water_table_y + 0.35 m, keep dry ground above.
     let dry_spot = roadside_fan_spot(&course, &field, 36.0, 1.0, 5.5, 4.0, 0.58, |wx, wz| {
         field.height(wx, wz)
     })
@@ -609,4 +440,47 @@ fn roadside_crowd_pocket_skips_river_and_water_table_spots_but_keeps_dry_bank() 
         roadside_fan_spot(&course, &field, 36.0, 1.0, 5.5, 4.0, 0.58, |_, _| ground_y).is_some(),
         "roadside fan above water_table_y + 0.35 m should be kept"
     );
+}
+
+#[test]
+fn seat_on_paving_raises_only_slab_fans() {
+    use crate::paving::{PavingSlab, PavingSurfaces};
+    use std::f32::consts::FRAC_PI_2;
+
+    let mut paving = PavingSurfaces::default();
+    paving.record_site(
+        0,
+        vec![PavingSlab::from_manifest("pp_plaza_slab", [40.0, 2.0, 40.0], 0.0, 1.0).unwrap()],
+    );
+
+    let mut crowd = Crowd::new(
+        7,
+        vec![
+            sample_fan(FanVariant::Jersey, 0.0, 0.0),
+            FanPlacement {
+                y: -0.03,
+                x: 40.0,
+                z: 40.0,
+                ..sample_fan(FanVariant::Alpine, 0.0, 0.0)
+            },
+        ],
+    );
+    assert!(crowd.seat_on_paving(&paving, [0.0, 0.0, 0.0], 0.0));
+    assert_eq!(crowd.poses()[0].y, 0.0);
+    assert!((crowd.poses()[1].y - 2.14).abs() < 1.0e-4);
+
+    assert!(!crowd.seat_on_paving(&paving, [0.0, 0.0, 0.0], 0.0));
+
+    let mut rotated = Crowd::new(
+        8,
+        vec![FanPlacement {
+            y: -0.03,
+            x: 0.0,
+            z: 0.0,
+            ..sample_fan(FanVariant::Kid, 0.0, 0.0)
+        }],
+    );
+    assert!(rotated.seat_on_paving(&paving, [40.0, 0.0, 40.0], FRAC_PI_2));
+    rotated.tick(0.1, None);
+    assert!((rotated.poses()[0].y - 2.14).abs() < 1.0e-4);
 }

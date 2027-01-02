@@ -373,6 +373,42 @@
       "normal_space": "opengl",
       "tile_m": 14.0,
       "notes": "Stylized columnar volcanic basalt cliff albedo + OpenGL normal map for triplanar terrain cliffs. tools/models/pp_cliff_textures.py."
+    },
+    {
+      "id": "paving_flagstone",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/plaza_flagstone.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        512,
+        512
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/plaza_flagstone.png",
+        "normal": "",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 3.0
+    },
+    {
+      "id": "paving_granite",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/plaza_granite.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        512,
+        512
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/plaza_granite.png",
+        "normal": "",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 3.0
     }
   ]
 }

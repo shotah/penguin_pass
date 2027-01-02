@@ -37,10 +37,18 @@ the game. A later change that touches discovery should follow them.
    response.
 3. Connect while discovery is running. Resolve from the live table. Do not
    call `stop_scan` before connect.
-4. Discovery stays on while any needed device is still missing. If a connect
-   fails because the adapter cannot scan and connect at once, finish the
-   connect, then start discovery again immediately. Record that fallback here
-   if it is required on a given machine.
+4. Discovery stays on while any needed device is still missing. On Linux
+   (Steam Deck / BlueZ), a cold GATT cache can fail with
+   `le-connection-abort-by-local`, `Service discovery timed out`, or
+   `In Progress` when active discovery runs during `connect` and
+   `discover_services`. The first connect attempt still runs while discovery is
+   active. Only an immediate retry after one of those scan-collision errors
+   calls [`pause_discovery_for_connect`](../crates/pp-trainer/src/ble_scan.rs),
+   which pauses discovery only across `connect` and `discover_services`, leaves
+   the advertisement table intact, and resumes discovery as soon as that window
+   ends so random-address straps and Zwift controllers stay reachable.
+   `connection timed out` is not a scan collision (sleeping Zwift Play units
+   must not pause discovery).
 5. GATT connections stay separate. A strap drop does not touch the
    trainer. A controller drop does not touch the trainer or the strap.
    **Try again** on the Heart rate page does not drop the trainer.

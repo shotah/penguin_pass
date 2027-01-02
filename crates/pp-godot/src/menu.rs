@@ -18,6 +18,7 @@ use godot::classes::{
 };
 use godot::global::HorizontalAlignment;
 
+use crate::stepper_click;
 use crate::ui_rows::{self, settings_row};
 use crate::ui_style::{self, Role, Surface};
 use godot::obj::Gd;
@@ -240,6 +241,22 @@ impl RideMenu {
     /// caller must not Accept.
     pub fn click_main_display(&mut self, display_index: usize) -> bool {
         self.state.click_main_display(display_index)
+    }
+
+    /// Stepper `◀` / `▶` on the value column, when the click hit an arrow.
+    pub fn stepper_command_at_click(
+        &self,
+        index: usize,
+        panel_local_click: Vector2,
+    ) -> Option<Command> {
+        let panel = self.row_panels.get(index)?;
+        let value = self.values.get(index)?;
+        stepper_click::stepper_command_for_row_click(
+            panel,
+            value,
+            panel_local_click,
+            settings_row::ROW_HEIGHT,
+        )
     }
 
     /// Tell each row to report hover and a left click.

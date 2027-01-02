@@ -615,6 +615,254 @@ fn generator_steppers_use_value_gap_rows() {
     assert_eq!(row.detail, "◀ Alpine ▶");
 }
 
+fn generator_card_catalog() -> Vec<CourseCard> {
+    vec![CourseCard {
+        name: "Random closed loop".to_owned(),
+        length_m: 10_000.0,
+        ascent_m: 200.0,
+        max_grade_pct: 6.0,
+        profile: vec![],
+        rerollable: true,
+        endless: false,
+        generator: true,
+    }]
+}
+
+fn open_generator_shell(catalog_index: usize) -> Shell {
+    let mut shell = Shell::new(false);
+    shell.screen = Screen::Course;
+    let choice = pp_session::CourseChoice::catalog_generator();
+    shell.open_generator_editor(catalog_index, choice);
+    shell
+}
+
+#[test]
+fn generator_field_steps_emit_none_and_keep_preview_on_theme() {
+    let mut shell = open_generator_shell(0);
+    assert!(shell.generator_preview_current());
+    let before = shell.generator_draft().unwrap().clone();
+    shell.course_index = 1;
+    assert!(matches!(
+        shell.handle(Command::Right, true, &snap(), &generator_card_catalog()),
+        ShellEffect::None
+    ));
+    assert!(shell.generator_preview_current());
+    assert_ne!(
+        shell.generator_draft().unwrap().theme_name(),
+        before.theme_name()
+    );
+    assert!(!matches!(
+        shell.handle(Command::Right, false, &snap(), &generator_card_catalog()),
+        ShellEffect::RefreshGenerator(_)
+    ));
+}
+
+#[test]
+fn generator_distance_and_seed_accept_held_repeats() {
+    let mut shell = open_generator_shell(0);
+    shell.course_index = 2;
+    let km = match shell.generator_draft().unwrap() {
+        pp_session::CourseChoice::Generated { distance_km, .. } => *distance_km,
+        _ => panic!("generated"),
+    };
+    shell.handle(Command::Right, false, &snap(), &generator_card_catalog());
+    let after = match shell.generator_draft().unwrap() {
+        pp_session::CourseChoice::Generated { distance_km, .. } => *distance_km,
+        _ => panic!("generated"),
+    };
+    assert_ne!(km, after);
+
+    shell.course_index = 3;
+    shell.handle(Command::Right, false, &snap(), &generator_card_catalog());
+    assert!(matches!(
+        shell.handle(Command::Right, false, &snap(), &generator_card_catalog()),
+        ShellEffect::None
+    ));
+}
+
+#[test]
+fn generator_terrain_requires_fresh_press() {
+    let mut shell = open_generator_shell(0);
+    let before = shell.generator_draft().unwrap().clone();
+    shell.handle(Command::Right, false, &snap(), &generator_card_catalog());
+    assert_eq!(shell.generator_draft().unwrap(), &before);
+}
+
+#[test]
+fn generator_preview_row_requests_refresh_when_stale() {
+    let mut shell = open_generator_shell(0);
+    shell.course_index = 3;
+    shell.handle(Command::Right, true, &snap(), &generator_card_catalog());
+    assert!(!shell.generator_preview_current());
+    shell.course_index = 4;
+    let effect = shell.handle(Command::Accept, true, &snap(), &generator_card_catalog());
+    let ShellEffect::RefreshGenerator(choice) = effect else {
+        panic!("expected refresh, got {effect:?}");
+    };
+    assert_eq!(choice, *shell.generator_draft().unwrap());
+    assert!(shell.screen() == Screen::Course && shell.generator_draft().is_some());
+}
+
+#[test]
+fn generator_preview_skips_when_current_or_building() {
+    let mut shell = open_generator_shell(0);
+    shell.course_index = 4;
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &generator_card_catalog()),
+        ShellEffect::None
+    ));
+    shell.course_index = 3;
+    shell.handle(Command::Right, true, &snap(), &generator_card_catalog());
+    shell.course_index = 4;
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &generator_card_catalog()),
+        ShellEffect::RefreshGenerator(_)
+    ));
+    shell.course_index = 4;
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &generator_card_catalog()),
+        ShellEffect::None
+    ));
+}
+
+#[test]
+fn generator_build_commits_and_cancel_returns_to_catalog_card() {
+    let mut shell = open_generator_shell(2);
+    shell.course_index = 5;
+    let draft = shell.generator_draft().unwrap().clone();
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &generator_card_catalog()),
+        ShellEffect::CommitGenerator { index: 2, choice } if choice == draft
+    ));
+    assert_eq!(shell.screen(), Screen::Title);
+
+    let mut shell = open_generator_shell(2);
+    shell.course_index = 6;
+    shell.handle(Command::Accept, true, &snap(), &generator_card_catalog());
+    assert!(shell.generator_draft().is_none());
+    assert_eq!(shell.screen(), Screen::Course);
+    assert_eq!(shell.course_index, 3);
+
+    let mut shell = open_generator_shell(2);
+    shell.handle(Command::Back, true, &snap(), &generator_card_catalog());
+    assert_eq!(shell.course_index, 3);
+}
+
+#[test]
+fn generator_editor_rows_and_footer_strings() {
+    let shell = open_generator_shell(0);
+    let view = shell.view("", "", "", &[], "", "");
+    assert_eq!(
+        view.rows
+            .iter()
+            .map(|r| r.label.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "Terrain",
+            "Theme",
+            "Distance",
+            "Seed",
+            "Preview route",
+            "Build route",
+            "Cancel"
+        ]
+    );
+    assert_eq!(view.rows[4].detail, "Up to date");
+
+    let mut shell = open_generator_shell(0);
+    shell.course_index = 3;
+    shell.handle(Command::Right, true, &snap(), &generator_card_catalog());
+    assert_eq!(
+        shell.view("", "", "", &[], "", "").detail,
+        "Left and right adjust the row. Nothing is built until you preview or build."
+    );
+    shell.course_index = 4;
+    assert_eq!(
+        shell.view("", "", "", &[], "", "").detail,
+        "Accept shows the map, climbing, and grades for these settings."
+    );
+    shell.course_index = 5;
+    assert_eq!(
+        shell.view("", "", "", &[], "", "").detail,
+        "Accept builds this closed loop and returns to the title."
+    );
+    shell.course_index = 6;
+    assert_eq!(
+        shell.view("", "", "", &[], "", "").detail,
+        "Accept discards your changes and returns to the course list."
+    );
+}
+
+#[test]
+fn generator_catalog_card_does_not_reroll_endless_still_does() {
+    let cards = generator_card_catalog();
+    let mut shell = Shell::new(false);
+    shell.screen = Screen::Course;
+    shell.course_index = 1;
+    assert!(matches!(
+        shell.handle(Command::Left, true, &snap(), &cards),
+        ShellEffect::None
+    ));
+
+    let mut endless = course_cards(1);
+    endless[0].endless = true;
+    endless[0].rerollable = true;
+    let mut shell = Shell::new(false);
+    shell.screen = Screen::Course;
+    shell.course_index = 1;
+    assert!(matches!(
+        shell.handle(Command::Right, true, &snap(), &endless),
+        ShellEffect::Reroll(0)
+    ));
+}
+
+#[test]
+fn generator_pane_and_finish_preview() {
+    let shell = open_generator_shell(0);
+    let pane = shell.generator_pane().expect("pane");
+    assert_eq!(pane.heading, "Rolling 10 km");
+    assert!(!pane.description.is_empty());
+    assert!(pane.pending_meta.is_none());
+    assert!(shell.generator_preview_current());
+
+    let mut shell = open_generator_shell(0);
+    shell.course_index = 3;
+    shell.handle(Command::Right, true, &snap(), &generator_card_catalog());
+    let stale = shell.generator_pane().expect("pane");
+    assert!(
+        stale
+            .pending_meta
+            .as_ref()
+            .unwrap()
+            .contains("Not previewed")
+    );
+    assert!(stale.description.contains("Preview route shows the map"));
+
+    shell.course_index = 4;
+    shell.handle(Command::Accept, true, &snap(), &generator_card_catalog());
+    let building = shell.generator_pane().expect("pane");
+    assert!(
+        building
+            .pending_meta
+            .as_ref()
+            .unwrap()
+            .contains("Building preview")
+    );
+
+    shell.finish_generator_preview(None);
+    assert!(shell.generator_draft().is_some());
+    let draft = shell.generator_draft().unwrap().clone();
+    shell.finish_generator_preview(Some(draft));
+    assert!(shell.generator_preview_current());
+    let after_building = shell.generator_pane().expect("pane");
+    assert!(after_building.pending_meta.is_none());
+
+    let mut shell = open_generator_shell(0);
+    shell.open_course_picker(1, false);
+    assert!(shell.generator_draft().is_none());
+    assert!(shell.generator_pane().is_none());
+}
+
 #[test]
 fn course_picker_lists_longest_builtin_name_without_trimming_the_label() {
     let inner = course_picker_inner_width_at_design();

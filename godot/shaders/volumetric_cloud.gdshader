@@ -45,6 +45,11 @@ float noise3(vec3 p) {
 		u.z);
 }
 
+float fbm2(vec3 p) {
+	float v = 0.5 * noise3(p) + 0.25 * noise3(p * 2.03);
+	return v / 0.75;
+}
+
 float fbm3(vec3 p) {
 	float v = 0.0;
 	float a = 0.5;
@@ -56,30 +61,29 @@ float fbm3(vec3 p) {
 	return v / 0.875;
 }
 
-float fbm4(vec3 p) {
-	float v = 0.0;
-	float a = 0.5;
-	for (int i = 0; i < 4; i++) {
-		v += a * noise3(p);
-		p *= 2.03;
-		a *= 0.5;
-	}
-	return v / 0.9375;
-}
-
 float cloud_density(vec3 p, float h) {
 	vec3 q = vec3(p.x + wind_offset.x, h * 900.0, p.z + wind_offset.y) * 0.00056
 		+ vec3(cloud_seed * 17.3, morph_time * 0.008, cloud_seed * 29.7);
-	vec2 warp = vec2(
-		noise3(q * 0.7) - 0.5,
-		noise3(q * 0.7 + vec3(11.4, 3.2, 7.8)) - 0.5) * 0.35;
-	float macro = fbm4(q + vec3(warp.x, 0.0, warp.y));
-	float billow = fbm3(q * 2.85 + vec3(
+	float macro = fbm3(q);
+	float billow = fbm2(q * 2.85 + vec3(
 		morph_time * 0.015, -h * 0.65, morph_time * 0.011));
 	float bottom = smoothstep(0.0, 0.14, h);
 	float top = 1.0 - smoothstep(mix(0.32, 0.64, density_scale), 1.0, h);
 	float height_taper = mix(1.0, 0.76, smoothstep(0.25, 0.95, h));
 	float shape = macro * height_taper - (1.0 - billow) * mix(0.24, 0.13, coverage);
+	float threshold = mix(0.55, 0.17, coverage);
+	float edge = mix(0.11, 0.075, coverage);
+	return smoothstep(threshold, threshold + edge, shape) * bottom * top;
+}
+
+float cloud_light_density(vec3 p, float h) {
+	vec3 q = vec3(p.x + wind_offset.x, h * 900.0, p.z + wind_offset.y) * 0.00056
+		+ vec3(cloud_seed * 17.3, morph_time * 0.008, cloud_seed * 29.7);
+	float macro = fbm2(q);
+	float bottom = smoothstep(0.0, 0.14, h);
+	float top = 1.0 - smoothstep(mix(0.32, 0.64, density_scale), 1.0, h);
+	float height_taper = mix(1.0, 0.76, smoothstep(0.25, 0.95, h));
+	float shape = macro * height_taper - 0.5 * mix(0.24, 0.13, coverage);
 	float threshold = mix(0.55, 0.17, coverage);
 	float edge = mix(0.11, 0.075, coverage);
 	return smoothstep(threshold, threshold + edge, shape) * bottom * top;
@@ -112,7 +116,7 @@ void fragment() {
 	}
 
 	float jitter = interleaved_gradient_noise(FRAGCOORD.xy);
-	float dt = (t_max - t_min) / 16.0;
+	float dt = (t_max - t_min) / 10.0;
 	float t = t_min + jitter * dt;
 
 	vec3 accum_col = vec3(0.0);
@@ -120,21 +124,18 @@ void fragment() {
 	vec3 sun_d = normalize(sun_dir);
 	vec3 base_shadow = max(shadow_color, horizon_color * 0.68);
 
-	for (int i = 0; i < 16; i++) {
+	for (int i = 0; i < 10; i++) {
 		vec3 p = rd * t;
 		float h = clamp((length(p + vec3(0.0, R_E, 0.0)) - R_E - H_MIN) / (H_MAX - H_MIN), 0.0, 1.0);
 		float d = cloud_density(p, h);
 		if (d > 0.004) {
-			vec3 p_l1 = p + sun_d * 140.0;
-			float h_l1 = clamp(h + sun_d.y * 0.12, 0.0, 1.0);
-			float d_l1 = cloud_density(p_l1, h_l1);
-			vec3 p_l2 = p + sun_d * 380.0;
-			float h_l2 = clamp(h + sun_d.y * 0.32, 0.0, 1.0);
-			float d_l2 = cloud_density(p_l2, h_l2);
-			vec3 p_l3 = p + sun_d * 820.0;
-			float h_l3 = clamp(h + sun_d.y * 0.68, 0.0, 1.0);
-			float d_l3 = cloud_density(p_l3, h_l3);
-			float shadow_od = (d_l1 * 0.45 + d_l2 * 0.65 + d_l3 * 0.85)
+			vec3 p_l1 = p + sun_d * 180.0;
+			float h_l1 = clamp(h + sun_d.y * 0.15, 0.0, 1.0);
+			float d_l1 = cloud_light_density(p_l1, h_l1);
+			vec3 p_l2 = p + sun_d * 560.0;
+			float h_l2 = clamp(h + sun_d.y * 0.46, 0.0, 1.0);
+			float d_l2 = cloud_light_density(p_l2, h_l2);
+			float shadow_od = (d_l1 * 0.72 + d_l2 * 1.15)
 				* (1.35 + density_scale * 1.55);
 			float beer = exp(-shadow_od * 1.75);
 			float powder = 1.0 - 0.65 * exp(-d * 3.2);

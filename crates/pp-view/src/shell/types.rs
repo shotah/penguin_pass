@@ -113,7 +113,9 @@ pub enum ShellEffect {
     Reroll(usize),
     /// Open the generator-card stepper for this catalog row.
     OpenGeneratorEditor(usize),
-    /// Refresh the generator-card preview while editing.
+    /// Build or refresh the route preview for these generator settings while the
+    /// editor stays open. Godot applies the result through
+    /// [`crate::shell::Shell::finish_generator_preview`].
     RefreshGenerator(CourseChoice),
     /// Install the draft and load this catalog row.
     CommitGenerator {
@@ -317,6 +319,17 @@ pub struct ShellNet {
     pub in_group: bool,
     /// Steam invites are available on this build.
     pub steam_invites: bool,
+}
+
+/// Right-hand preview column while the Random closed loop editor is open.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GeneratorPane {
+    /// Draft route title, for example `Rolling 10 km`.
+    pub heading: String,
+    /// Blurb for the draft terrain and distance.
+    pub description: String,
+    /// Theme, distance, and preview status when the map is stale or building.
+    pub pending_meta: Option<String>,
 }
 
 /// Course row the picker can show.

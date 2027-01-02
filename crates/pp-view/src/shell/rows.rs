@@ -69,9 +69,13 @@ fn terrain_preset_label(terrain: TerrainPreset) -> &'static str {
 
 pub(crate) const COURSE_PICKER_DIRECTION_ROW: usize = 0;
 
+pub(crate) const GENERATOR_PREVIEW_ROW: usize = GENERATOR_FIELDS.len();
+pub(crate) const GENERATOR_BUILD_ROW: usize = GENERATOR_FIELDS.len() + 1;
+pub(crate) const GENERATOR_CANCEL_ROW: usize = GENERATOR_FIELDS.len() + 2;
+
 pub(crate) fn course_picker_row_count(courses: &[CourseCard], generator_editing: bool) -> usize {
     if generator_editing {
-        GENERATOR_FIELDS.len() + 1
+        GENERATOR_CANCEL_ROW + 1
     } else {
         courses.len() + 1
     }

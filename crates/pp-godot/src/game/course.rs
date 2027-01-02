@@ -37,6 +37,7 @@ impl super::Game {
         };
         let catalog = self.catalog.as_ref().expect("catalog");
         stream.tick(distance, view_distance_m, &self.active_theme, catalog);
+        self.seat_banner_crowds_on_paving_if_needed();
     }
 
     pub(crate) fn flush_closed_world(&mut self, distance: f64) {
@@ -46,34 +47,140 @@ impl super::Game {
         };
         let catalog = self.catalog.as_ref().expect("catalog");
         stream.flush_window(distance, view_distance_m, &self.active_theme, catalog);
+        self.seat_banner_crowds_on_paving_if_needed();
     }
+
+    fn seat_banner_crowds_on_paving_if_needed(&mut self) {
+        let seat = {
+            let Some(world) = self.closed_world.as_mut() else {
+                return;
+            };
+            if self.crowd_seat_world_revision != world.world_revision() {
+                self.crowd_seat_world_revision = world.world_revision();
+                self.banner_crowd_seat_pending = true;
+            }
+            let world_pending = world.take_crowd_seat_pending();
+            world_pending || self.banner_crowd_seat_pending
+        };
+        if !seat {
+            return;
+        }
+        self.banner_crowd_seat_pending = false;
+        let paving = self.closed_world.as_ref().expect("closed world").paving();
+        let Some(mut banners) = self.base().try_get_node_as::<Node3D>("Banners") else {
+            return;
+        };
+        let ancestor = banners.clone();
+        crate::world::crowds::seat_crowd_groups_under(&mut banners, paving, &ancestor);
+    }
+    fn course_option_meta(option: &pp_session::CourseOption) -> String {
+        let theme_label = theme_display_label(option.theme.as_str());
+        let mood_label = CourseMood::parse(option.mood.as_str())
+            .unwrap_or_default()
+            .label();
+        let bots = if !option.bots { " · No bots" } else { "" };
+        format!(
+            "{theme_label} · {mood_label}{bots} · +{:.0} m · {:.1}% to {:.1}%",
+            option.ascent_m, option.min_grade_pct, option.max_grade_pct,
+        )
+    }
+
+    fn generator_editor_preview(
+        &self,
+        draft: &CourseChoice,
+        pane: &pp_view::shell::GeneratorPane,
+        fallback: &pp_session::CourseOption,
+        preview_row: Option<&pp_session::CourseOption>,
+        reversed: bool,
+    ) -> crate::screens::CoursePreview {
+        let theme = draft.theme_name();
+        let heading = Some(pane.heading.clone());
+        if pane.pending_meta.is_none() {
+            let option = preview_row
+                .map(|preview| preview.with_generator_choice(draft))
+                .unwrap_or_else(|| fallback.with_generator_choice(draft));
+            crate::screens::CoursePreview {
+                map_points: option.map_points.clone(),
+                description: pane.description.clone(),
+                meta: Self::course_option_meta(&option),
+                theme: theme.to_owned(),
+                reversed,
+                editor_heading: heading,
+            }
+        } else {
+            crate::screens::CoursePreview {
+                map_points: Vec::new(),
+                description: pane.description.clone(),
+                meta: pane.pending_meta.clone().unwrap_or_default(),
+                theme: theme.to_owned(),
+                reversed,
+                editor_heading: heading,
+            }
+        }
+    }
+
     pub(crate) fn course_previews(&mut self) -> Vec<crate::screens::CoursePreview> {
         if self.shell.screen() != Screen::Course {
             return Vec::new();
         }
         let reversed = self.shell.course_reversed();
-        self.session_mut()
+        let editing = self.shell.generator_draft().cloned();
+        let pane = self.shell.generator_pane();
+        let gen_index = self.session().generator_catalog_index();
+        let preview_row = self.session().generator_preview().cloned();
+        let fallback =
+            gen_index.and_then(|gen_i| self.session_mut().course_catalog().get(gen_i).cloned());
+        let mut previews: Vec<crate::screens::CoursePreview> = self
+            .session_mut()
             .course_catalog()
             .iter()
-            .map(|option| {
-                let theme_label = theme_display_label(option.theme.as_str());
-                let mood_label = CourseMood::parse(option.mood.as_str())
-                    .unwrap_or_default()
-                    .label();
-                let bots = if !option.bots { " · No bots" } else { "" };
-                let meta = format!(
-                    "{theme_label} · {mood_label}{bots} · +{:.0} m · {:.1}% to {:.1}%",
-                    option.ascent_m, option.min_grade_pct, option.max_grade_pct,
-                );
-                crate::screens::CoursePreview {
-                    map_points: option.map_points.clone(),
-                    description: option.description.clone(),
-                    meta,
-                    theme: option.theme.to_owned(),
-                    reversed,
-                }
+            .map(|option| crate::screens::CoursePreview {
+                map_points: option.map_points.clone(),
+                description: option.description.clone(),
+                meta: Self::course_option_meta(option),
+                theme: option.theme.to_owned(),
+                reversed,
+                editor_heading: None,
             })
-            .collect()
+            .collect();
+        if let (Some(draft), Some(pane), Some(gen_i), Some(fallback)) = (
+            editing.as_ref(),
+            pane.as_ref(),
+            gen_index,
+            fallback.as_ref(),
+        ) {
+            previews[gen_i] = self.generator_editor_preview(
+                draft,
+                pane,
+                fallback,
+                preview_row.as_ref(),
+                reversed,
+            );
+        }
+        previews
+    }
+
+    fn course_card_from_option(option: &pp_session::CourseOption, reversed: bool) -> CourseCard {
+        let profile = if reversed {
+            mirrored_profile(&option.profile)
+        } else {
+            option.profile.clone()
+        };
+        let max_grade_pct = if reversed {
+            (-option.min_grade_pct).max(0.0)
+        } else {
+            option.max_grade_pct
+        };
+        CourseCard {
+            name: option.name.clone(),
+            length_m: option.length_m,
+            ascent_m: option.ascent_m as f32,
+            max_grade_pct,
+            profile,
+            rerollable: option.choice.is_rerollable(),
+            endless: matches!(option.choice, CourseChoice::Endless { .. }),
+            generator: option.generator_card,
+        }
     }
 
     pub(crate) fn course_cards(&mut self) -> Vec<CourseCard> {
@@ -81,32 +188,40 @@ impl super::Game {
             return Vec::new();
         }
         let reversed = self.shell.course_reversed();
-        self.session_mut()
+        let draft = self.shell.generator_draft().cloned();
+        let preview_current = self.shell.generator_preview_current();
+        let gen_index = self.session().generator_catalog_index();
+        let preview_row = self.session().generator_preview().cloned();
+        let generator_row =
+            gen_index.and_then(|gen_i| self.session_mut().course_catalog().get(gen_i).cloned());
+        let mut cards: Vec<CourseCard> = self
+            .session_mut()
             .course_catalog()
             .iter()
-            .map(|option| {
-                let profile = if reversed {
-                    mirrored_profile(&option.profile)
-                } else {
-                    option.profile.clone()
+            .map(|option| Self::course_card_from_option(option, reversed))
+            .collect();
+        if let (Some(draft), Some(gen_i), Some(option)) =
+            (draft.as_ref(), gen_index, generator_row.as_ref())
+        {
+            cards[gen_i] = if preview_current {
+                let preview = preview_row
+                    .as_ref()
+                    .map(|row| row.with_generator_choice(draft))
+                    .unwrap_or_else(|| option.with_generator_choice(draft));
+                Self::course_card_from_option(&preview, reversed)
+            } else {
+                let length_m = match draft {
+                    CourseChoice::Generated { distance_km, .. } => f64::from(*distance_km) * 1000.0,
+                    _ => option.length_m,
                 };
-                let max_grade_pct = if reversed {
-                    (-option.min_grade_pct).max(0.0)
-                } else {
-                    option.max_grade_pct
-                };
-                CourseCard {
-                    name: option.name.clone(),
-                    length_m: option.length_m,
-                    ascent_m: option.ascent_m as f32,
-                    max_grade_pct,
-                    profile,
-                    rerollable: option.choice.is_rerollable(),
-                    endless: matches!(option.choice, CourseChoice::Endless { .. }),
-                    generator: option.generator_card,
-                }
-            })
-            .collect()
+                let mut card = Self::course_card_from_option(option, reversed);
+                card.name = draft.label();
+                card.length_m = length_m;
+                card.profile.clear();
+                card
+            };
+        }
+        cards
     }
 
     pub(crate) fn active_course_index(&mut self) -> usize {
@@ -127,6 +242,10 @@ impl super::Game {
         else {
             return;
         };
+        self.pick_course_choice(choice);
+    }
+
+    pub(crate) fn pick_course_choice(&mut self, choice: CourseChoice) {
         let reversed = if matches!(choice, CourseChoice::Endless { .. }) {
             false
         } else {
@@ -176,6 +295,51 @@ impl super::Game {
             self.session().settings().view_distance_m,
         ));
         self.paint_course_loading_banner(CourseLoadStage::Route, 0);
+    }
+
+    fn close_generator_preview_if_editor_closed(&mut self) -> bool {
+        if self.shell.generator_draft().is_none() || self.shell.screen() != Screen::Course {
+            if self.session().generator_preview().is_some() {
+                self.session_mut().close_generator_preview();
+            }
+            return true;
+        }
+        false
+    }
+
+    fn finish_generator_preview_poll(&mut self, result: Result<CourseChoice, String>) {
+        match result {
+            Ok(choice) => self.shell.finish_generator_preview(Some(choice)),
+            Err(err) => {
+                godot_error!("Penguin Pass: {err}");
+                if let Some(screens) = self.screens.as_mut() {
+                    screens.toast(&err, 5.0);
+                }
+                self.shell.finish_generator_preview(None);
+            }
+        }
+        let together = self.session().together();
+        self.refresh_screens(&together);
+    }
+
+    pub(crate) fn advance_generator_preview(&mut self) {
+        if self.close_generator_preview_if_editor_closed() {
+            return;
+        }
+        let Some(result) = self.session_mut().poll_generator_preview() else {
+            return;
+        };
+        self.finish_generator_preview_poll(result);
+    }
+
+    pub(crate) fn drain_generator_preview_sync(&mut self) {
+        if self.close_generator_preview_if_editor_closed() {
+            return;
+        }
+        let Some(result) = self.session_mut().wait_generator_preview() else {
+            return;
+        };
+        self.finish_generator_preview_poll(result);
     }
 
     pub(crate) fn theme_stem_for_choice(&self, choice: &CourseChoice) -> String {
@@ -290,24 +454,29 @@ impl super::Game {
             catalog.begin_upload_step_unlimited();
         }
         if let world::loader::CourseLoadSource::LocalPick { choice, reversed } = &completed.source {
-            if let Some(road) = completed.prepared_road.take()
-                && let Err(err) =
+            if let Some(road) = completed.prepared_road.take() {
+                let store = matches!(choice, CourseChoice::Generated { .. }).then(|| road.clone());
+                if let Err(err) =
                     self.session_mut()
                         .install_prepared_road(choice.clone(), *reversed, road)
-            {
-                world::loader::free_load_nodes(
-                    completed.staging_world,
-                    completed.parked_world_environment,
-                );
-                if let Some(screens) = self.screens.as_mut() {
-                    screens.toast(&err, 5.0);
+                {
+                    world::loader::free_load_nodes(
+                        completed.staging_world,
+                        completed.parked_world_environment,
+                    );
+                    if let Some(screens) = self.screens.as_mut() {
+                        screens.toast(&err, 5.0);
+                    }
+                    self.course_load = None;
+                    if let Some(screens) = self.screens.as_mut() {
+                        screens.clear_loading_banner();
+                    }
+                    self.clear_pending_ride_start();
+                    return;
                 }
-                self.course_load = None;
-                if let Some(screens) = self.screens.as_mut() {
-                    screens.clear_loading_banner();
+                if let Some(stored) = store {
+                    self.session_mut().store_generator_road(choice, &stored);
                 }
-                self.clear_pending_ride_start();
-                return;
             }
             self.shell
                 .show_course_reversed(self.session().course_reversed());
@@ -384,6 +553,10 @@ impl super::Game {
         self.atmosphere = staging.try_get_node_as::<crate::world::Atmosphere>("Atmosphere");
         self.clear_pr_celebration();
         self.sync_music_mood();
+        self.reset_music_zones();
+        if self.music_scene == MusicScene::Ride {
+            self.sync_music_zone(0.0);
+        }
         self.course_load = None;
         if let Some(screens) = self.screens.as_mut() {
             screens.clear_loading_banner();
@@ -494,6 +667,10 @@ impl super::Game {
         self.base_mut().add_child(&world_root);
         self.clear_pr_celebration();
         self.sync_music_mood();
+        self.reset_music_zones();
+        if self.music_scene == MusicScene::Ride {
+            self.sync_music_zone(0.0);
+        }
     }
 
     pub(crate) fn rebuild_world_for_room(&mut self) {

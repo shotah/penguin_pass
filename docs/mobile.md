@@ -248,7 +248,7 @@ reuse that frame. Phone cannot without a separate layout pass.
 Keyboard power is development-only. Mobile still needs a real trainer, or
 an on-screen stand-in that does not save FIT.
 
-UI look, layout, and type changes wait for `gemini-4-neon-high`
+UI look, layout, and type changes wait for `grok-5-beta-high`
 (project visual rule). Mechanical wiring reusing existing strings and
 layout numbers can land on a coding agent after the ride works.
 
@@ -351,7 +351,7 @@ saved FIT, stable HUD, and no stuck grade.
 
 - Touch targets for pairing flow, pause, and essential ride controls.
 - Safe-area insets if notches matter on chosen hardware.
-- Schedule visual pass with `gemini-4-neon-high` after mechanics work;
+- Schedule visual pass with `grok-5-beta-high` after mechanics work;
   do not block phase 4 on HUD restyle.
 
 **Done when:** A rider can pair and finish a workout without keyboard or

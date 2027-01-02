@@ -15,9 +15,7 @@ impl super::Game {
         if let Some(mut hud_node) = hud_node {
             hud_node.set_visible(show);
             let mut hud = hud_node.bind_mut();
-            hud.apply_telemetry(telemetry);
-            hud.set_status(&status);
-            hud.present(self.session(), dt);
+            hud.present_telemetry(telemetry, &status, self.session(), dt);
             if let Some((name, detail)) = self.trainer_preview.clone() {
                 hud.debug_trainer_text(&name, &detail);
             }
@@ -91,9 +89,11 @@ impl super::Game {
                     .closed_world
                     .as_ref()
                     .map(|world| (world.terrain_field(), &world.prepared.ground_plan));
-                banners.sync(&play.segments, course, terrain);
-                self.voice_hairpin_distances_m =
-                    Self::hairpin_distances_for_voice(course, &play.segments);
+                if banners.sync(&play.segments, course, terrain) {
+                    self.banner_crowd_seat_pending = true;
+                    self.voice_hairpin_distances_m =
+                        Self::hairpin_distances_for_voice(course, &play.segments);
+                }
             }
             place_ghost(
                 &mut self.ghost_rider,

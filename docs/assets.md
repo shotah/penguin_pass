@@ -36,12 +36,13 @@ into the file that owns its id:
 | `cast.json` | Bikes, riders, fans, animals, fish |
 | `alpine.json` | Alpine village, pass landmarks, fences, hut, snow/road furniture |
 | `millbrook.json` | Millbrook shops, quay, paving, street furniture |
+| `oldtown.json` | Millbrook Old Town gatehouses, abutting terraces, arcades, Market Square fountain |
 | `lonely_road.json` | `pp_abandoned_*` |
 | `redrock.json` | Redrock adobe and town props |
 | `jungle.json` | Jungle architecture landmarks (`pp_jungle_stilt_house`, ruin set, palapa, canopy tower) |
 | `vineyard.json` | Wine-country village houses, campanile church, hillside chapel, winery estate, and square fountain |
 
-`tools/models/pp_fans.py` and `tools/models/pp_animals.py` upsert
+`tools/models/pp_fan_<name>.py` and `tools/models/pp_animal_<kind>.py` upsert
 `godot/assets/manifests/cast.json`. Other Blender scripts print a JSON row for
 a human to paste into the matching family file.
 
@@ -84,6 +85,7 @@ credits and the Steam page.
 | Penguin Pass triplanar cliff textures (`cliff_granite`, `cliff_sandstone`, `cliff_karst`, `cliff_basalt`) | Penguin Pass | CC0 1.0 | `tools/models/pp_cliff_textures.py` | 1024×1024 seamless stylized rock cliff albedo + OpenGL normal map pairs registered in `ground.json` for triplanar terrain cliff shading across all biomes |
 | Penguin Pass Tidewater Coast & Harbour kit (`pp_lighthouse`, `pp_beach_hut_a`, `pp_beach_hut_b`, `pp_seawall`, `pp_coast_quay_deck`, `pp_boat_fishing`, `pp_boat_skiff`, `pp_harbour_warehouse`, `pp_dune_grass_a`–`c`, `pp_marram_clump`, `pp_marram_clump_b`, `pp_coast_pine_a`–`d`, `pp_coast_shade_1`–`3`, `pp_cliff_coast_a`, `pp_cliff_coast_b`, `pp_headland_rock_a`, `pp_headland_rock_b`, `pp_sea_stack_a`, `pp_massif_coast_headland`, `pp_distant_isle`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Coastal headland lighthouse, twin beach-hut colourways, modular 6.4 m seawall, 10 m coastal timber-and-granite boardwalk quay deck, working fishing trawler & open tide skiff, harbour brick warehouse, wind-combed marram dune grass & drift clumps, wind-flagged coastal pine & broadleaf shade tree variants (all aligned leeward `+X`), headland boulders/cliffs/sea stack, and distant sea-horizon headlands & isles with buried skirts/keels (`origin_at_base: false`, `lift_m: 0.0`), registered across `coast.json`, `harbour.json`, `undergrowth.json`, `trees.json`, and `rocks.json` |
 | Penguin Pass Fjord Shelf kit (`pp_spruce_1`–`3`, `pp_forest_clump_spruce_a`, `pp_cliff_fjord_a`, `pp_cliff_fjord_b`, `pp_fjord_stack_a`, `pp_fjord_stack_b`, `pp_massif_fjord_wall`, `pp_fjord_hero_wall`, `pp_boathouse`, `pp_turf_house_a`, `pp_turf_house_b`, `pp_turf_bothy`, `pp_ferry_pier`, `pp_ferry_boat`, `pp_harbour_light`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Wind-flagged dark coastal spruces & distant spruce grove (aligned leeward `+X`), wet-slate glacial cliffs & sea stacks, towering far-shore & start-cone fjord hero walls, tar-timber quay boathouse, Nordic turf-roof cottages & crest bothy with buried plinths & descending doorway sub-stairs, heavy timber ferry pier, working coastal fjord ferry, and whitewashed harbour beacon lighthouse (`origin_at_base: false`, `lift_m: 0.0`), registered across `trees.json`, `rocks.json`, and `fjord.json` |
+| Penguin Pass Norwegian fjord kit (`pp_fjord_*`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fjord_kit.py` with `pp_fjord_houses.py`, `pp_fjord_harbour.py`, `pp_fjord_nature.py`, `pp_fjord_props.py` | Painted timber houses, barns, turf-roofed cabins, a stave church, a hotel, and a mill; waterfront rorbuer, piers, a ferry, and boats; spruce, birch, pine, undergrowth, wildflowers, and glacial boulders; farm, harbour, and trail props. Registered in `fjord.json`; see [courses/fjord-kit.md](courses/fjord-kit.md) |
 | Penguin Pass Vineyard Terraces kit (`pp_vine_row`, `pp_vine_clump_a`, `pp_cypress_1`, `pp_cypress_2`, `pp_vineyard_house_a`, `pp_vineyard_house_b`, `pp_vineyard_church`, `pp_vineyard_chapel`, `pp_vineyard_winery`, `pp_vineyard_fountain`, `pp_massif_vineyard_hills`, `pp_ridge_hero_peak`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Trellised roadside grapevine rows, 5-row midground vineyard clumps, paired Italian cypress verticals, Tuscan wine-village houses, 19.5 m campanile parish church, descent-bend hillside chapel with open bell-cote, wine-cellar cantina with oak barrels & opaque vine pergola, terrace-stone square fountain, rolling Tuscan horizon hills, and sculpted snow-free limestone escarpment horizon hero massif (`pp_ridge_hero_peak`, +292 m crown, -100 m flared piedmont apron, shared by `vineyard` and `gorge` themes over `rock_coast_headland.png`), all with buried plinths/roots/skirts (`origin_at_base: false`, `lift_m: 0.0`), registered across `undergrowth.json`, `trees.json`, `rocks.json`, and `vineyard.json` |
 | Penguin Pass Salt Basin kit (`pp_salt_crust`, `pp_playa_cairn`, `pp_salt_works`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Low luminous polygonal salt-pan crust fields (`<= 0.074 m` above ground, `-0.18 m` closed skirt, authoring `stone_salt_crust.png`), stacked sandstone & salt-dusted playa survey cairns (`+1.65 m`, `-0.80 m` buried rubble collar), and weathered timber salt-harvest shed with sliding barn door, loading lip, harvested salt heap, battered sandstone plinth, and closed exterior sub-stairs (`+5.40 m`, `-1.40 m` footing; `origin_at_base: false`, `lift_m: 0.0`), registered across `rocks.json` and `redrock.json` |
 | Penguin Pass Harbour Crit kit (`pp_harbour_warehouse`, `pp_harbour_crane`, `pp_fish_market`, `pp_harbour_beacon`, `pp_cargo_bollard`, `pp_harbour_lime_1`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Working port warehouse (`+13.40 m`, `-1.80 m` plinth/sub-stairs), East Mole lattice cargo crane (`+28.50 m`, `-2.00 m` pad), open-bay covered fish market hall (`+9.81 m`, `-1.60 m` plinth/sub-stairs), short utilitarian mole-head navigation beacon (`+9.60 m`, `-1.40 m` footing/sub-stairs), cast-iron mooring bollard (`+1.05 m`, `-0.80 m` footing), and temperate small-leaved harbour street/dock lime tree (`+12.80 m`, `-2.20 m` buried roots; authoring `bark_lime.png`, `foliage_lime.png`), registered across `harbour.json` and `trees.json` |
@@ -91,6 +93,7 @@ credits and the Steam page.
 | Penguin Pass deadwood (`pp_dead_tree_*`, `pp_dead_bush_*`) | Penguin Pass | CC0 1.0 | `tools/models/pp_deadwood.py` | Standing dead trees and dead woody shrubs (`1,138`–`1,804` tris, buried roots, zero alpha cards); `deadwood_alpine.png`, `deadwood_desert.png`; `alpine.json`, `desert.json`, `farmland.json` |
 | Penguin Pass Mount Penguin (`pp_mount_penguin`) | Penguin Pass | CC0 1.0 | `tools/models/pp_mount_penguin.py` | 19,740-triangle granite massif with a snow-covered overhang (+226 m crown, −100 m buried apron, footprint radius 364.5 m); `rock_snowline.png` (512×512) |
 | Penguin Pass Pass 2 alpine showcase kit (`pp_alpine_lodge`, `pp_pass_monument`, `pp_gondola_station`, `pp_gondola_pylon`, `pp_snow_fence`, `pp_alpine_chapel`, `pp_road_junction_sign`, `pp_road_barrier_gate`, `pp_ski_rack_bench`, `pp_hay_barn`, `pp_snow_pole_marker`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Pass 2 alpine resort, pass summit, gondola, meadow, and road-junction glTFs (448–5,788 tris): shared `mat_alpine_*.png`, `mat_forged_iron.png`, `road_props_paint.png`, and related textures listed in `SOURCE.md`; buried skirts (`origin_at_base: false`, `lift_m: 0.0`) |
+| Penguin Pass biome roadside signboards (`pp_sign_wood`, `pp_sign_bamboo`, `pp_sign_rock`, `pp_sign_coast`, `pp_sign_wayfinder`) | Penguin Pass | CC0 1.0 | `tools/models/pp_sign_*.py` | Blank wood, bamboo, stone stele, coastal pier, and arrow wayfinder signboard glTFs for runtime `Label3D` course copy; buried footings to −0.90 m (`origin_at_base: false`, `lift_m: 0.0`); design contract in [`docs/signs.md`](signs.md), manifest in `road.json` |
 | Penguin Pass distant forest clumps (`pp_forest_clump_pine_a`, `pp_forest_clump_pine_b`, `pp_forest_clump_broadleaf_a`) | Penguin Pass | CC0 1.0 | `tools/models/pp_forest_clumps.py` | Ultra-light merged stylized midground canopy clusters (148–168 tris, −4.5..−5.5 m buried hillside skirts) reusing `undergrowth_matte.png` + `COLOR_0` |
 | Penguin Pass alpine mountain massifs (`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, `pp_massif_cirque`) | Penguin Pass | CC0 1.0 | `tools/models/pp_massifs.py` | Smooth-shaded granite massifs (4,836 triangles each, +416..+456 m summits, −80 m buried skirts) sharing `rock_snowline.png` with Mount Penguin |
 | Penguin Pass jungle horizon massif (`pp_massif_jungle_ridge`) | Penguin Pass | CC0 1.0 | `tools/models/pp_massif_jungle.py` | Distant tropical cordillera skyline (+345 m crest, −80 m buried skirt); reuses `jungle_foliage.png` on one `Jungle_Ridge` surface |
@@ -98,10 +101,11 @@ credits and the Steam page.
 | Penguin Pass desert flora (`pp_saguaro_1`, `pp_saguaro_2`, `pp_desert_arch`) | Penguin Pass | CC0 1.0 | `tools/models/pp_desert_flora.py` | Desert cactus scatter and sandstone arch landmarks |
 | Penguin Pass Lonely Road abandoned kit (`pp_abandoned_barn`, `pp_abandoned_house`, `pp_abandoned_wooden_house`, `pp_abandoned_shed`, `pp_abandoned_fence*`, `pp_abandoned_wall*`, `pp_abandoned_well`) | Penguin Pass | CC0 1.0 | `tools/models/pp_abandoned_*.py` | Weathered homestead meshes and weighted drop-in modular fence/wall pools (`_intact`, `_sagging`, `_weathered`, 450–7,008 tris, buried skirts, `allow_flip_180: true`) plus a wishing well composed in `godot/kits/abandoned_*.json` |
 | Penguin Pass Millbrook Crossing kit (`pp_bridge_covered`, `pp_bridge_truss`, `pp_shop_bakery`, `pp_shop_bike`, `pp_town_hall`, `pp_watermill`, `pp_quay_wall`, `pp_dock_boat`, `pp_street_lamp`, `pp_market_stall`, `pp_bench_planter`, `pp_bunting_span`, `pp_willow_1`, `pp_willow_2`, `pp_reeds`, `pp_sidewalk_slab`, `pp_plaza_slab`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Riverside-town glTFs for Millbrook Crossing (728–6,408 tris): ridable bridges, buildings, props (including modular sidewalk and plaza slabs), willows, reed clumps; procedural 512×512 textures in `godot/assets/penguin-pass/textures/` (`sidewalk_granite.png`, `sidewalk_flagstone.png`, `sidewalk_cobble.png`, `plaza_granite.png`, `plaza_flagstone.png`, plus per-id textures listed in `SOURCE.md`) |
+| Penguin Pass Millbrook Old Town kit (`pp_oldtown_gate`, `pp_oldtown_terrace_a`, `pp_oldtown_terrace_b`, `pp_oldtown_arcade`, `pp_oldtown_fountain`) | Penguin Pass | CC0 1.0 | `tools/models/pp_oldtown_<id>.py` per mesh | Walled market-town glTFs (3,128–6,312 tris): road-spanning gatehouses, abutting half-timber and stucco terraces, ground-floor stone arcades, and Market Square fountain; reuses shared `mat_alpine_*.png`, `mat_forged_iron.png`, and `town_hall_copper.png` with buried footings (`origin_at_base: false`, `lift_m: 0.0`); raised-street paving textures `paving_flagstone` / `paving_granite` in `ground.json` |
 | Penguin Pass Redrock Caldera kit (`pp_adobe_house_1`, `pp_adobe_house_2`, `pp_adobe_cantina`, `pp_mission_belltower`, `pp_palm_oasis_1`, `pp_palm_oasis_2`, `pp_sandstone_arch`, `pp_desert_watertower`, `pp_windmill_pump`, `pp_lookout_tower`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Desert-town and badlands glTFs for Redrock Caldera (2,282–5,672 tris): adobe buildings, oasis palms, road-spanning sandstone arch prop, water tower, windmill pump, and El Mirador lookout; shared material-named textures (`mat_desert_*.png`, `mat_palm_*.png`, and per-id textures listed in `SOURCE.md`), buried skirts (`origin_at_base: false`, `lift_m: 0.0`) |
-| Penguin Pass wooden fences (`pp_fence`, `pp_fence_plain`, `pp_fence_rustic`, `pp_fence_post`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fence.py` | Modular alpine post-and-rail pasture fence weighted drop-in pool (`allow_flip_180: true`) and corner posts |
-| Penguin Pass pasture animals (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`) | Penguin Pass | CC0 1.0 | `tools/models/pp_animals.py` | Multi-part rigid animated quadrupeds (7 named joint-pivoted meshes each, hooves at `Y = 0`) for alpine meadows/herds and farmland pastures/barnyards |
-| Penguin Pass roadside fans (`pp_fan_*`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fans.py` | Multi-part rigid animated spectators (7 hierarchical joint-pivoted meshes each: `Legs`, `Torso`, `Head`, `UpperArmL`, `ForearmL`, `UpperArmR`, `ForearmR`, soles at `Y = 0`) grouped into Cold/Alpine, Temperate, and Hot/Desert climate wardrobes for start/finish crowds, segment finish arches, villages, and roadside cheer pockets |
+| Penguin Pass wooden fences (`pp_fence`, `pp_fence_plain`, `pp_fence_rustic`, `pp_fence_post`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fence.py` | Modular alpine post-and-rail pasture fence weighted drop-in pool with one shared post per joint (`allow_flip_180: false`) and corner posts |
+| Penguin Pass pasture animals (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`) | Penguin Pass | CC0 1.0 | `tools/models/pp_animal_<kind>.py` | Skinned quadrupeds posed live by the herd (hooves at `Y = 0`) for alpine meadows/herds and farmland pastures/barnyards |
+| Penguin Pass roadside fans (`pp_fan_*`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fan_<name>.py` | Skinned spectators (one mesh, one armature, `Idle` / `Wave` / `Cheer` clips, soles at `Y = 0`) grouped into Cold/Alpine, Temperate, and Hot/Desert climate wardrobes for start/finish crowds, segment finish arches, villages, and roadside cheer pockets |
 | Penguin Pass shrubs (`pp_bush_forest`, `pp_bush_desert`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bush.py` | One sage mesh. Forest is a darker green, desert is pale gray-green |
 | Penguin Pass wheat (`pp_wheat`) | Penguin Pass | CC0 1.0 | `tools/models/pp_wheat.py` | Six gold stalks and one ear each, for a field of copies |
 | Penguin Pass bridge (`pp_bridge`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bridge.py` | Ridable alpine stone-arch bridge (radial voussoirs, entrance piers, flush timber deck & wheel-guard curbs). Penguin Pass at 80 m for 11.6 m |
@@ -208,7 +212,9 @@ understory ids in `godot/assets/manifests/jungle.json` and `undergrowth.json`,
 `pp_cliff_sandstone_a` outcrops (`pp_rocks.py`) sit on sparse cliff scatter
 layers. Course-authored alpine faces also mix `pp_cliff_granite_c`. `pp_viaduct`, `pp_mount_penguin` (smooth-shaded summit and five flanking
 ridges, `origin_at_base: false`), `pp_fish`/`pp_fish_gold`, road props
-(`pp_milestone`, `pp_delineator`, `pp_segment_arch`, `pp_finish_arch`), and the
+(`pp_milestone`, `pp_delineator`, `pp_segment_arch`, `pp_finish_arch`,
+`pp_sign_wood`, `pp_sign_bamboo`, `pp_sign_rock`, `pp_sign_coast`,
+`pp_sign_wayfinder`), and the
 alpine village kit (`pp_start_arch`, `pp_house_1`/`pp_house_2`, `pp_church`,
 `pp_farmhouse`, `pp_winery`, `pp_stone_wall`, `pp_fountain`) are registered in
 the matching family files under `godot/assets/manifests/` and documented in
@@ -229,6 +235,16 @@ exports with self-contained procedural 512×512 textures (`bridge_covered_*.png`
 `plaza_flagstone.png`, and the rest listed in
 `godot/assets/penguin-pass/SOURCE.md`), buried skirts where needed, and manifest
 `origin_at_base: false` / `lift_m: 0.0`.
+
+The **Millbrook Old Town** street kit (`old_town_*` under `godot/kits/`, generated by
+`tools/old_town_kits.py`) stitches abutting `pp_oldtown_terrace_a` /
+`pp_oldtown_terrace_b` townhouses and `pp_oldtown_arcade` *Lauben* shopfronts along the
+curve-following Millbrook precinct, bookends West and East thresholds with road-spanning
+`pp_oldtown_gate` gatehouses, and centres Market Square on `pp_oldtown_fountain`. Each
+mesh is one script under `tools/models/pp_oldtown_*.py`, registered in
+`godot/assets/manifests/oldtown.json`, with raised footways using manifest textures
+`paving_flagstone` and `paving_granite` (`plaza_flagstone.png`, `plaza_granite.png`).
+See [`docs/courses/millbrook-old-town.md`](courses/millbrook-old-town.md).
 
 The ten-mesh **Redrock Caldera** desert and oasis kit (`pp_adobe_house_1`,
 `pp_adobe_house_2`, `pp_adobe_cantina`, `pp_mission_belltower`, `pp_palm_oasis_1`,
@@ -284,20 +300,15 @@ a granite embankment so the water can vanish into a roadside bank without
 flattening a meadow basin. Penguin Pass places `pp_creek_tunnel → pp_creek → pp_creek_tunnel` at the 80 m
 bridge crossing so the stream emerges from an uphill stone culvert, runs under
 the bridge, and vanishes into a matching culvert on the meadow side.
-Multi-part rigid pasture animals (`pp_cow_holstein`, `pp_cow_brown`,
-`pp_sheep`, `pp_pig` from `tools/models/pp_animals.py`) export 7 named
-joint-pivoted meshes (`Body`, `Head`, `Tail`, `LegFL`, `LegFR`, `LegBL`,
-`LegBR`, hooves at `Y = 0`, facing `-Z`) loaded via `Catalog::part_prop` and
-animated in-game by `pp_world::Herd` and `PastureHerd`.
-Multi-part rigid roadside fans (`pp_fan_alpine`, `pp_fan_jersey`,
-`pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`, `pp_fan_photographer`,
-`pp_fan_villager`, `pp_fan_kid`, `pp_fan_cyclist_offbike`, `pp_fan_tourist`,
-`pp_fan_nordic`, `pp_fan_desert_local`, `pp_fan_summer_dress`, and
-`pp_fan_summer_runner` from `tools/models/pp_fans.py`)
-export 7 named joint-pivoted meshes (`Legs`, `Torso`, `Head`, `UpperArmL`,
-`ForearmL`, `UpperArmR`, `ForearmR`, soles at `Y = 0`, facing `-Z`) loaded via
-`Catalog::part_prop` and animated in-game by `pp_world::Crowd` and
-`CrowdGroup`.
+Skinned pasture animals (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`,
+`pp_pig`, one `tools/models/pp_animal_<kind>.py` per kind) export one mesh on
+one armature (hooves at `Y = 0`, facing `-Z`) loaded via
+`Catalog::skinned_scene` and animated in-game by `pp_world::Herd` and
+`PastureHerd`. See [animals.md](animals.md).
+Skinned roadside people (`pp_fan_*`, one `tools/models/pp_fan_<name>.py` each)
+export one mesh on one armature with `Idle`, `Wave`, and `Cheer` clips (soles at
+`Y = 0`, facing `-Z`), loaded via `Catalog::skinned_scene` and animated in-game
+by `pp_world::Crowd` and `CrowdGroup`.
 Cosmetic bike meshes (`pp_bike_all_rounder`, `pp_bike_aero`, `pp_bike_gravel`,
 `pp_bike_classic_steel`, `pp_bike_tt` from `tools/models/pp_bikes.py`) and
 rider presets (`pp_rider_*` from `tools/models/pp_riders.py`) export as nine-
@@ -605,8 +616,8 @@ may use `ResourceLoader.load_threaded_request`. Instantiating the
 `PackedScene` stays on the main thread, inside the existing cold-mesh
 upload budget. `tune_prop_materials` still runs after the mesh is taken
 from the imported scene, and that extract keeps the imported mesh LOD
-surfaces. Named rider, animal, and fan parts still resolve from that
-scene.
+surfaces. Named rider parts, and whole skinned fans and animals, still
+resolve from that scene.
 
 `scene_import_ready` and the texture equivalent treat `importer="keep"`
 as not ready. A missing sidecar, keep-import, or a failed import falls
@@ -713,7 +724,7 @@ Bark still arrived with `vertex_color_use_as_albedo` false, so
 `tune_prop_materials` still has to run. Default scene import keeps
 `meshes/generate_lods=true`. Default texture import keeps
 `mipmaps/generate=false`. Those defaults can change scatter look and
-are a later Gemini shot-match, not a reason to switch the library now.
+are a later Grok 5 shot-match, not a reason to switch the library now.
 
 The importer is faster on these two files, and a threaded request
 returns immediately so course pick can stay live. Instantiating the

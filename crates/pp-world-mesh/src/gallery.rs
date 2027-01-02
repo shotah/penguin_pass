@@ -52,6 +52,7 @@ fn push_gallery_bay(
         scale_y: 1.0,
         scale_z,
         distance_m: centre_m,
+        is_cliff: false,
     });
 }
 
@@ -77,6 +78,7 @@ fn push_tunnel_portal(
         scale_y: 1.0,
         scale_z: 1.0,
         distance_m,
+        is_cliff: false,
     });
 }
 
@@ -266,6 +268,7 @@ fn push_cliff_crease(
         scale_y,
         scale_z: 0.76 + u_scale * 0.72,
         distance_m: along,
+        is_cliff: true,
     });
 }
 
@@ -634,6 +637,16 @@ mod gallery_tests {
         assert!(
             creases.len() >= 3,
             "Penguin Pass cliff should place crease meshes"
+        );
+        assert!(
+            creases.iter().all(|piece| piece.is_cliff),
+            "cliff crease pieces should be marked is_cliff"
+        );
+        assert!(
+            plan_gallery_placements(&penguin)
+                .iter()
+                .all(|piece| !piece.is_cliff),
+            "tunnel and gallery pieces should stay is_cliff false"
         );
         let cliff = &penguin.cliffs()[0];
         let end_m = cliff.start_m + cliff.length_m;

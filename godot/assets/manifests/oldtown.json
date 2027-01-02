@@ -1,0 +1,396 @@
+{
+  "assets": [
+    {
+      "id": "pp_oldtown_gate",
+      "pack": "penguin-pass",
+      "license": "CC0-1.0",
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "path": "res://assets/penguin-pass/models/pp_oldtown_gate.gltf",
+      "triangles": 6312,
+      "height_m": 18.2,
+      "footprint_radius_m": 8.357,
+      "aabb_min_m": [
+        -7.8,
+        -2.4,
+        -3.2
+      ],
+      "aabb_size_m": [
+        15.6,
+        18.2,
+        6.4
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "surfaces": [
+        {
+          "material": "AshlarStone",
+          "triangles": 1908,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WarmPlaster",
+          "triangles": 604,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "DarkTimber",
+          "triangles": 2120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SlateRoof",
+          "triangles": 148,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ForgedIron",
+          "triangles": 1072,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CopperBrass",
+          "triangles": 460,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Road-spanning fortified stone gatehouse with 8.2 m clear opening, battered piers, portcullis crown, and watch-gallery; footings to Y = \u22122.4 m. tools/models/pp_oldtown_gate.py.",
+      "kind": "arch"
+    },
+    {
+      "id": "pp_oldtown_terrace_a",
+      "pack": "penguin-pass",
+      "license": "CC0-1.0",
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "path": "res://assets/penguin-pass/models/pp_oldtown_terrace_a.gltf",
+      "triangles": 3128,
+      "height_m": 13.4,
+      "footprint_radius_m": 5.21,
+      "aabb_min_m": [
+        -3.0,
+        -1.6,
+        -4.28
+      ],
+      "aabb_size_m": [
+        6.0,
+        13.4,
+        8.58
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "surfaces": [
+        {
+          "material": "AshlarStone",
+          "triangles": 672,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ParchmentPlaster",
+          "triangles": 80,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AgedTimber",
+          "triangles": 1696,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SlateRoof",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WarmGlass",
+          "triangles": 272,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ShutterGreen",
+          "triangles": 336,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Narrow gable-front half-timbered abutting townhouse with jettied upper storey and weathered slate roof; plinth to Y = \u22121.6 m. tools/models/pp_oldtown_terrace_a.py.",
+      "kind": "building"
+    },
+    {
+      "id": "pp_oldtown_terrace_b",
+      "pack": "penguin-pass",
+      "license": "CC0-1.0",
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "path": "res://assets/penguin-pass/models/pp_oldtown_terrace_b.gltf",
+      "triangles": 3604,
+      "height_m": 12.2,
+      "footprint_radius_m": 5.36,
+      "aabb_min_m": [
+        -3.2,
+        -1.6,
+        -4.3
+      ],
+      "aabb_size_m": [
+        6.4,
+        12.2,
+        8.6
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "surfaces": [
+        {
+          "material": "AshlarStone",
+          "triangles": 1020,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "OchreRosePlaster",
+          "triangles": 288,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AgedTimber",
+          "triangles": 1260,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ClayTileRoof",
+          "triangles": 164,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WarmGlass",
+          "triangles": 152,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "IronShutter",
+          "triangles": 720,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Narrow eaves-front dormer townhouse in ochre-rose limewash with clay-tile roof; plinth to Y = \u22121.6 m. tools/models/pp_oldtown_terrace_b.py.",
+      "kind": "building"
+    },
+    {
+      "id": "pp_oldtown_arcade",
+      "pack": "penguin-pass",
+      "license": "CC0-1.0",
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "path": "res://assets/penguin-pass/models/pp_oldtown_arcade.gltf",
+      "triangles": 4088,
+      "height_m": 14.2,
+      "footprint_radius_m": 6.017,
+      "aabb_min_m": [
+        -4.0,
+        -1.6,
+        -4.495
+      ],
+      "aabb_size_m": [
+        8.0,
+        14.2,
+        8.99
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "surfaces": [
+        {
+          "material": "AshlarStone",
+          "triangles": 1644,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SageCreamPlaster",
+          "triangles": 52,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AgedTimber",
+          "triangles": 1668,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SlateRoof",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WarmGlass",
+          "triangles": 228,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "IronCopper",
+          "triangles": 436,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Arcaded Laubenhaus merchant house with stone loggia and oriel bay; plinth to Y = \u22121.6 m. tools/models/pp_oldtown_arcade.py.",
+      "kind": "building"
+    },
+    {
+      "id": "pp_oldtown_fountain",
+      "pack": "penguin-pass",
+      "license": "CC0-1.0",
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "path": "res://assets/penguin-pass/models/pp_oldtown_fountain.gltf",
+      "triangles": 3148,
+      "height_m": 6.6,
+      "footprint_radius_m": 2.793,
+      "aabb_min_m": [
+        -2.58,
+        -1.2,
+        -2.58
+      ],
+      "aabb_size_m": [
+        5.16,
+        6.6,
+        5.16
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "surfaces": [
+        {
+          "material": "CarvedGranite",
+          "triangles": 1128,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "DarkStoneSteps",
+          "triangles": 96,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "FountainWater",
+          "triangles": 768,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ForgedIron",
+          "triangles": 568,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AgedBronze",
+          "triangles": 588,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Octagonal Market Square Marktbrunnen with granite basin, turquoise water plane, and bronze spouts; footing to Y = \u22121.2 m. tools/models/pp_oldtown_fountain.py.",
+      "kind": "prop"
+    }
+  ]
+}

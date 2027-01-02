@@ -1,5 +1,8 @@
 # Road bike and rider model
 
+In-repo rider and human figure look work is authored and judged by
+`grok-5-beta-high` (see [art-direction.md](art-direction.md)).
+
 `crates/pp-rider` owns the cyclist and bike the player watches: the pose
 solver, IK rig, and procedural mesh builders. Cast expansion, cosmetic frames,
 and what is still planned live in [rider-direction.md](rider-direction.md).

@@ -9,7 +9,7 @@ fn town_zone(id: &str, start_m: f64, end_m: f64) -> Value {
         "end_m": end_m,
         "enclosure": "village-lane",
         "cut_side": "none",
-        "furniture": "town-lamps",
+        "furniture": "paved-street",
         "crowds": "high",
     })
 }
@@ -40,6 +40,53 @@ fn landmark(
     })
 }
 
+/// Old Town street kits, gate spans, and bunting (`docs/courses/millbrook-old-town.md`).
+/// Columns: id, distance_m, side, road_m, footprint_m, parallel_to_road.
+const OLD_TOWN_LANDMARKS: &[(&str, f64, &str, f64, f64, bool)] = &[
+    ("old_town_west_gate_l", 5637.0, "left", 10.0, 14.0, false),
+    ("old_town_guild_l", 5717.0, "left", 10.0, 14.0, false),
+    ("old_town_bend_outer_l", 5810.0, "left", 10.0, 14.0, false),
+    ("old_town_finish_l", 5906.0, "left", 10.0, 14.0, false),
+    ("old_town_start_plaza_l", 5998.0, "left", 10.0, 14.0, false),
+    ("old_town_high_street_l", 82.0, "left", 10.0, 14.0, false),
+    ("old_town_bakers_alley_l", 162.0, "left", 10.0, 14.0, false),
+    (
+        "old_town_cobble_crescent_l",
+        250.0,
+        "left",
+        10.0,
+        14.0,
+        false,
+    ),
+    ("old_town_market_square_l", 342.0, "left", 10.0, 14.0, false),
+    ("old_town_church_close_l", 415.0, "left", 10.0, 14.0, false),
+    ("old_town_east_gate_l", 463.0, "left", 10.0, 14.0, false),
+    ("old_town_west_gate_r", 5637.0, "right", 10.0, 14.0, false),
+    ("old_town_guild_r", 5714.0, "right", 10.0, 14.0, false),
+    ("old_town_courtyard_r", 5806.0, "right", 10.0, 14.0, false),
+    ("old_town_finish_r", 5905.0, "right", 10.0, 14.0, false),
+    ("old_town_start_plaza_r", 5998.0, "right", 10.0, 14.0, false),
+    ("old_town_high_street_r", 82.0, "right", 10.0, 14.0, false),
+    ("old_town_bend_inner_r", 159.0, "right", 10.0, 14.0, false),
+    ("old_town_tanners_nook_r", 228.0, "right", 10.0, 14.0, false),
+    (
+        "old_town_market_approach_r",
+        284.0,
+        "right",
+        10.0,
+        14.0,
+        false,
+    ),
+    ("old_town_market_row_r", 347.0, "right", 10.0, 14.0, false),
+    ("old_town_millers_row_r", 415.0, "right", 10.0, 14.0, false),
+    ("old_town_east_gate_r", 463.0, "right", 10.0, 14.0, false),
+    ("old_town_gate", 5616.0, "span", 0.0, 16.0, true),
+    ("old_town_gate", 466.0, "span", 0.0, 16.0, true),
+    ("bunting", 5720.0, "span", 0.0, 14.0, true),
+    ("bunting", 5845.0, "span", 0.0, 14.0, true),
+    ("bunting", 160.0, "span", 0.0, 14.0, true),
+];
+
 pub fn build(layout: &CourseLayout) -> ZoneContribution {
     let zones = vec![
         town_zone("old-town-launch", 0.0, 260.0),
@@ -48,33 +95,23 @@ pub fn build(layout: &CourseLayout) -> ZoneContribution {
     ];
 
     let surfaces = vec![
-        surface_span(0.0, 310.0, "cobblestones-hard"),
-        surface_span(310.0, layout.b1.start_m, "brick-road"),
-        surface_span(layout.s_finish_town_start, layout.lap_m, "smooth"),
+        surface_span(0.0, 305.0, "cobblestones-soft"),
+        surface_span(305.0, layout.b1.start_m, "brick-road"),
+        surface_span(layout.s_finish_town_start, layout.lap_m, "brick-road"),
     ];
 
-    let mut landmarks = Vec::new();
-
-    // Act 1 Old Town (0 .. layout.s_town_end): bilateral shop rows, Market Square,
-    // Old Town Church, and overhead festive bunting.
-    for d in [65.0, 135.0, 205.0, 275.0] {
-        landmarks.push(landmark("shop_row", d, "left", 10.5, 14.0, false));
-        landmarks.push(landmark("shop_row", d, "right", 10.5, 14.0, false));
+    let mut landmarks = Vec::with_capacity(OLD_TOWN_LANDMARKS.len() + 1);
+    for &(id, distance_m, side, road_m, footprint_m, parallel_to_road) in OLD_TOWN_LANDMARKS {
+        landmarks.push(landmark(
+            id,
+            distance_m,
+            side,
+            road_m,
+            footprint_m,
+            parallel_to_road,
+        ));
     }
 
-    // Market Square at d = 345.0 m.
-    landmarks.push(landmark("town_square", 345.0, "left", 13.0, 18.0, false));
-    landmarks.push(landmark("shop_row", 345.0, "right", 10.5, 14.0, false));
-
-    // Old Town Church at d = 425.0 m.
-    landmarks.push(landmark("town_church", 425.0, "left", 13.0, 18.0, false));
-    landmarks.push(landmark("shop_row", 425.0, "right", 10.5, 14.0, false));
-
-    for d in [165.0, 310.0, 455.0] {
-        landmarks.push(landmark("bunting", d, "span", 0.0, 14.0, true));
-    }
-
-    // Riverside Church Spire past Bridge #3 (dry hillside right side).
     landmarks.push(landmark(
         "town_church",
         layout.b3.mid_m + 85.0,
@@ -83,22 +120,6 @@ pub fn build(layout: &CourseLayout) -> ZoneContribution {
         18.0,
         false,
     ));
-
-    // Finish Town Corridor (layout.s_finish_town_start .. layout.lap_m):
-    // bilateral shop rows kept clear of the start arch at 0 m, plus overhead bunting.
-    let arch_clearance_m = layout.lap_m - 50.0;
-    for d in [5635.0, 5705.0, 5775.0, 5845.0, 5915.0] {
-        if d < arch_clearance_m {
-            landmarks.push(landmark("shop_row", d, "left", 10.5, 14.0, false));
-            landmarks.push(landmark("shop_row", d, "right", 10.5, 14.0, false));
-        }
-    }
-
-    for d in [5670.0, 5810.0, 5945.0] {
-        if d < layout.lap_m - 25.0 {
-            landmarks.push(landmark("bunting", d, "span", 0.0, 14.0, true));
-        }
-    }
 
     ZoneContribution {
         zones,

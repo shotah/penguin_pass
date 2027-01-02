@@ -16,7 +16,9 @@ use godot::classes::{
     MultiMeshInstance3D, Node3D, ParticleProcessMaterial, ProceduralSkyMaterial, QuadMesh,
     ShaderMaterial, Sky, SphereMesh, SpotLight3D, WorldEnvironment,
 };
-use godot::obj::{Base, Gd, WithBaseField};
+use std::cell::RefCell;
+
+use godot::obj::{Base, Gd, InstanceId, WithBaseField};
 use godot::prelude::*;
 use pp_atmosphere::{
     AtmosphereState, PrecipKind, TimeOfDay, Weather, atmosphere_at_theme, hour_at,
@@ -25,6 +27,161 @@ use pp_atmosphere::{
 use pp_course::Course;
 
 use super::terrain::load_world_shader;
+
+#[derive(Clone)]
+struct RoadHazeLive {
+    haze: Color,
+    horizon: Color,
+    ridge_start: f32,
+    ridge_strength: f32,
+}
+
+#[derive(Default)]
+struct WeatherMaterialRegistry {
+    snapshot_wet: f32,
+    snapshot_snow: f32,
+    applied_wet: f32,
+    applied_snow: f32,
+    materials: Vec<(InstanceId, bool, bool)>,
+    latest_road_haze: Option<RoadHazeLive>,
+}
+
+impl WeatherMaterialRegistry {
+    fn record_snapshot(&mut self, wet: f32, snow: f32) {
+        self.snapshot_wet = wet;
+        self.snapshot_snow = snow;
+    }
+
+    fn weather_unchanged(&self, wet: f32, snow: f32) -> bool {
+        (wet - self.applied_wet).abs() < 0.001 && (snow - self.applied_snow).abs() < 0.001
+    }
+
+    fn prune_entries(&mut self) {
+        self.materials
+            .retain(|(id, _, _)| Gd::<ShaderMaterial>::try_from_instance_id(*id).is_ok());
+    }
+
+    fn apply_new_material(
+        &self,
+        material: &mut Gd<ShaderMaterial>,
+        takes_wetness: bool,
+        takes_haze: bool,
+    ) {
+        if takes_wetness {
+            material.set_shader_parameter("wetness", &self.snapshot_wet.to_variant());
+        }
+        material.set_shader_parameter("snow_cover", &self.snapshot_snow.to_variant());
+        if takes_haze && let Some(live) = self.latest_road_haze.as_ref() {
+            apply_road_haze_to_material(material, live);
+        }
+    }
+
+    fn push_all(&mut self, wet: f32, snow: f32) {
+        let wet_v = wet.to_variant();
+        let snow_v = snow.to_variant();
+        self.materials.retain_mut(|(id, takes_wetness, _)| {
+            let Ok(mut material) = Gd::<ShaderMaterial>::try_from_instance_id(*id) else {
+                return false;
+            };
+            if *takes_wetness {
+                material.set_shader_parameter("wetness", &wet_v);
+            }
+            material.set_shader_parameter("snow_cover", &snow_v);
+            true
+        });
+        self.applied_wet = wet;
+        self.applied_snow = snow;
+    }
+
+    fn push_road_haze(&mut self) {
+        let Some(live) = self.latest_road_haze.clone() else {
+            return;
+        };
+        self.materials.retain_mut(|(id, _, takes_haze)| {
+            let Ok(mut material) = Gd::<ShaderMaterial>::try_from_instance_id(*id) else {
+                return false;
+            };
+            if *takes_haze {
+                apply_road_haze_to_material(&mut material, &live);
+            }
+            true
+        });
+    }
+}
+
+fn apply_road_haze_to_material(material: &mut Gd<ShaderMaterial>, live: &RoadHazeLive) {
+    material.set_shader_parameter("haze_color", &live.haze.to_variant());
+    material.set_shader_parameter("horizon_color", &live.horizon.to_variant());
+    material.set_shader_parameter("ridge_haze_start", &live.ridge_start.to_variant());
+    material.set_shader_parameter("ridge_haze_strength", &live.ridge_strength.to_variant());
+}
+
+thread_local! {
+    static WEATHER_MATERIAL_REGISTRY: RefCell<WeatherMaterialRegistry> =
+        RefCell::new(WeatherMaterialRegistry::default());
+}
+
+/// Remember a road or street paving material for live wetness and snow updates.
+pub(crate) fn register_weather_material(material: &Gd<ShaderMaterial>, takes_wetness: bool) {
+    WEATHER_MATERIAL_REGISTRY.with(|registry| {
+        let mut registry = registry.borrow_mut();
+        registry.prune_entries();
+        let id = material.instance_id();
+        if registry
+            .materials
+            .iter()
+            .any(|(existing, _, _)| *existing == id)
+        {
+            return;
+        }
+        let mut mat = material.clone();
+        registry.apply_new_material(&mut mat, takes_wetness, false);
+        registry.materials.push((id, takes_wetness, false));
+    });
+}
+
+/// Opt a [`RoadMaterials`] entry into live haze colours from terrain atmosphere.
+pub(crate) fn register_road_haze_material(material: &Gd<ShaderMaterial>) {
+    WEATHER_MATERIAL_REGISTRY.with(|registry| {
+        let mut registry = registry.borrow_mut();
+        registry.prune_entries();
+        let id = material.instance_id();
+        if let Some((_, _, takes_haze)) = registry
+            .materials
+            .iter_mut()
+            .find(|(existing, _, _)| *existing == id)
+        {
+            *takes_haze = true;
+        } else {
+            let mut mat = material.clone();
+            registry.apply_new_material(&mut mat, false, true);
+            registry.materials.push((id, false, true));
+            return;
+        }
+        if let Some(live) = registry.latest_road_haze.clone() {
+            let mut mat = material.clone();
+            apply_road_haze_to_material(&mut mat, &live);
+        }
+    });
+}
+
+pub(crate) fn apply_road_haze_colors(
+    haze: Color,
+    horizon: Color,
+    ridge_start: f32,
+    ridge_strength: f32,
+) {
+    WEATHER_MATERIAL_REGISTRY.with(|registry| {
+        let mut registry = registry.borrow_mut();
+        registry.latest_road_haze = Some(RoadHazeLive {
+            haze,
+            horizon,
+            ridge_start,
+            ridge_strength,
+        });
+        registry.push_road_haze();
+    });
+}
 
 const PRECIP_COUNT: u32 = 640;
 const VOL_X: f32 = 22.0;
@@ -103,6 +260,63 @@ struct LastTerrainHaze {
     terrain_children: i32,
 }
 
+#[derive(Clone, Copy)]
+struct LastCloudStatic {
+    sun_dir: Vector3,
+    cloud_lit: [f32; 3],
+    cloud_shadow: [f32; 3],
+    sky_horizon: [f32; 3],
+    sun_tint: [f32; 3],
+    sun_scatter: f32,
+    coverage: f32,
+    density: f32,
+    opacity: f32,
+    show: bool,
+    cloud_seed: f32,
+}
+
+#[derive(Clone, Copy)]
+struct LastSunVisual {
+    sun_elevation_deg: f32,
+    sun_azimuth_deg: f32,
+    sun_color: [f32; 3],
+    fog_density: f32,
+    precip_intensity: f32,
+}
+
+#[derive(Clone, Copy)]
+struct LastMoonVisual {
+    moon_elevation_deg: f32,
+    moon_azimuth_deg: f32,
+    moon_illumination: f32,
+    sun_elevation_deg: f32,
+    sun_azimuth_deg: f32,
+    stars: f32,
+    fog_density: f32,
+    precip_intensity: f32,
+    sky_zenith: [f32; 3],
+}
+
+#[derive(Clone, Copy)]
+struct LastSkyState {
+    fog_color: [f32; 3],
+    fog_energy: f32,
+    fog_density: f32,
+    fog_aerial: f32,
+    fog_height: f32,
+    fog_height_density: f32,
+    ambient_color: [f32; 3],
+    ambient_energy: f32,
+    tonemap_exposure: f32,
+    sky_zenith: [f32; 3],
+    sky_horizon: [f32; 3],
+    sky_ground: [f32; 3],
+    ground_bottom: [f32; 3],
+    sky_curve: f32,
+    sky_energy: f32,
+    clear_day: bool,
+}
+
 /// Sky, sun, headlight, clouds, rainbow, and precipitation for one course.
 #[derive(GodotClass)]
 #[class(base = Node3D)]
@@ -110,7 +324,7 @@ pub struct Atmosphere {
     base: Base<Node3D>,
     procedural: Option<Gd<ProceduralSkyMaterial>>,
     saved_sky: Option<Gd<Material>>,
-    patched_roads: Vec<godot::obj::InstanceId>,
+    last_sky: Option<LastSkyState>,
     shown_wet: f32,
     shown_snow_cover: f32,
     shown_precip: f32,
@@ -125,6 +339,10 @@ pub struct Atmosphere {
     cloud_wind_offset: Vector2,
     cloud_seed: f32,
     last_haze: Option<LastTerrainHaze>,
+    last_cloud_static: Option<LastCloudStatic>,
+    last_cloud_anim_time: f32,
+    last_sun_visual: Option<LastSunVisual>,
+    last_moon_visual: Option<LastMoonVisual>,
     effects_ready: bool,
     valley_wisp_deck_y: f32,
     valley_fog_ceiling_y: f32,
@@ -146,7 +364,7 @@ impl INode3D for Atmosphere {
             base,
             procedural: None,
             saved_sky: None,
-            patched_roads: Vec::new(),
+            last_sky: None,
             shown_wet: 0.0,
             shown_snow_cover: 0.0,
             shown_precip: 0.0,
@@ -161,6 +379,10 @@ impl INode3D for Atmosphere {
             cloud_wind_offset: Vector2::ZERO,
             cloud_seed,
             last_haze: None,
+            last_cloud_static: None,
+            last_cloud_anim_time: f32::NEG_INFINITY,
+            last_sun_visual: None,
+            last_moon_visual: None,
             effects_ready: false,
             valley_wisp_deck_y: 445.0,
             valley_fog_ceiling_y: pp_ground::BASE_MAP_DATUM_M,
@@ -256,6 +478,16 @@ impl Atmosphere {
         let (min_y, max_y) = Self::course_elevation_bounds_m(course);
         self.valley_wisp_deck_y = Self::valley_wisp_deck_world_y(max_y.max(0.0));
         self.valley_fog_ceiling_y = Self::valley_fog_ceiling_world_y(min_y, max_y);
+        self.invalidate_mesh_shader_caches();
+    }
+
+    fn invalidate_mesh_shader_caches(&mut self) {
+        self.last_haze = None;
+        self.last_sky = None;
+        self.last_cloud_static = None;
+        self.last_cloud_anim_time = f32::NEG_INFINITY;
+        self.last_sun_visual = None;
+        self.last_moon_visual = None;
     }
 
     /// Push `state` onto the sun, sky, fog, wet road, headlight, and precipitation.
@@ -435,7 +667,18 @@ impl Atmosphere {
         }
     }
 
-    fn update_sun_visual(&self, state: &AtmosphereState) {
+    fn update_sun_visual(&mut self, state: &AtmosphereState) {
+        if let Some(prev) = self.last_sun_visual {
+            let floats_close = |a: f32, b: f32| (a - b).abs() < 1e-4;
+            if floats_close(prev.sun_elevation_deg, state.sun_elevation_deg)
+                && floats_close(prev.sun_azimuth_deg, state.sun_azimuth_deg)
+                && floats_close(prev.fog_density, state.fog_density)
+                && floats_close(prev.precip_intensity, state.precip_intensity)
+                && colors_close(prev.sun_color, state.sun_color)
+            {
+                return;
+            }
+        }
         let Some(mut disc) = self.base().try_get_node_as::<MeshInstance3D>("SunDisc") else {
             return;
         };
@@ -479,10 +722,17 @@ impl Atmosphere {
                 shader_mat.set_shader_parameter("halo_color", &halo_color.to_variant());
             }
         }
+        self.last_sun_visual = Some(LastSunVisual {
+            sun_elevation_deg: state.sun_elevation_deg,
+            sun_azimuth_deg: state.sun_azimuth_deg,
+            sun_color: state.sun_color,
+            fog_density: state.fog_density,
+            precip_intensity: state.precip_intensity,
+        });
     }
 
     fn update_sky(&mut self, state: &AtmosphereState, rider_y: f32) {
-        let Some(mut env_node) =
+        let Some(env_node) =
             child_as::<WorldEnvironment>(self.base().get_parent(), "WorldEnvironment")
         else {
             return;
@@ -490,6 +740,42 @@ impl Atmosphere {
         let Some(mut env) = env_node.get_environment() else {
             return;
         };
+        let fog_height = self
+            .valley_fog_ceiling_y
+            .min(rider_y - rider_height_fog_clearance_m(state));
+        let fog_height_density = height_fog_density(state);
+        let tonemap_exposure = 1.08 + 0.06 * state.headlight;
+        let clear_day = state.headlight < 0.02
+            && state.precip_intensity < 0.02
+            && state.wetness < 0.02
+            && state.stars < 0.02
+            && state.sun_elevation_deg > 28.0
+            && state.sun_energy > 1.0;
+        if let Some(prev) = self.last_sky {
+            let fog_height_close = (prev.fog_height - fog_height).abs() < 0.25;
+            let floats_close = |a: f32, b: f32| (a - b).abs() < 1e-4;
+            if fog_height_close
+                && floats_close(prev.fog_energy, state.fog_energy)
+                && floats_close(prev.fog_density, state.fog_density)
+                && floats_close(prev.fog_aerial, state.fog_aerial)
+                && floats_close(prev.fog_height_density, fog_height_density)
+                && floats_close(prev.ambient_energy, state.ambient_energy)
+                && floats_close(prev.tonemap_exposure, tonemap_exposure)
+                && floats_close(prev.sky_curve, state.sky_curve)
+                && floats_close(prev.sky_energy, state.sky_energy)
+                && prev.clear_day == clear_day
+                && colors_close(prev.fog_color, state.fog_color)
+                && colors_close(prev.ambient_color, state.ambient_color)
+                && colors_close(prev.sky_zenith, state.sky_zenith)
+                && colors_close(prev.sky_horizon, state.sky_horizon)
+                && colors_close(prev.sky_ground, state.sky_ground)
+                && colors_close(prev.ground_bottom, state.ground_bottom)
+            {
+                return;
+            }
+        }
+        let prev_clear_day = self.last_sky.map(|s| s.clear_day);
+        let clear_day_changed = self.last_sky.is_none() || prev_clear_day != Some(clear_day);
         env.set_fog_light_color(rgb(state.fog_color));
         env.set_fog_light_energy(state.fog_energy);
         env.set_fog_density(state.fog_density);
@@ -497,39 +783,57 @@ impl Atmosphere {
         let fog_sky = 0.02 + 0.20 * smoothstep(0.00018, 0.0020, state.fog_density);
         env.set_fog_sky_affect(fog_sky);
         env.set_fog_sun_scatter(0.14);
-        let fog_height = self
-            .valley_fog_ceiling_y
-            .min(rider_y - rider_height_fog_clearance_m(state));
         env.set_fog_height(fog_height);
-        env.set_fog_height_density(height_fog_density(state));
+        env.set_fog_height_density(fog_height_density);
         env.set_ambient_light_color(rgb(state.ambient_color));
         env.set_ambient_light_sky_contribution(0.62);
         env.set_ambient_light_energy(state.ambient_energy);
-        env.set_tonemap_exposure(1.08 + 0.06 * state.headlight);
+        env.set_tonemap_exposure(tonemap_exposure);
         let Some(mut sky) = env.get_sky() else {
             return;
         };
-        let clear_day = state.headlight < 0.02
-            && state.precip_intensity < 0.02
-            && state.wetness < 0.02
-            && state.stars < 0.02
-            && state.sun_elevation_deg > 28.0
-            && state.sun_energy > 1.0;
-        if clear_day {
-            if let Some(saved) = &self.saved_sky {
-                sky.set_material(saved);
+        if clear_day_changed {
+            if clear_day {
+                if let Some(saved) = &self.saved_sky {
+                    sky.set_material(saved);
+                }
+                if let Some(material) = sky.get_material()
+                    && let Ok(mut procedural) = material.try_cast::<ProceduralSkyMaterial>()
+                {
+                    paint_sky(&mut procedural, state);
+                }
+            } else {
+                let mut procedural = self.procedural_sky(&mut sky);
+                paint_sky(&mut procedural, state);
             }
+            env.set_sky(&sky);
+        } else if clear_day {
             if let Some(material) = sky.get_material()
                 && let Ok(mut procedural) = material.try_cast::<ProceduralSkyMaterial>()
             {
                 paint_sky(&mut procedural, state);
             }
-        } else {
-            let mut procedural = self.procedural_sky(&mut sky);
+        } else if let Some(mut procedural) = self.procedural.clone() {
             paint_sky(&mut procedural, state);
         }
-        env.set_sky(&sky);
-        env_node.set_environment(&env);
+        self.last_sky = Some(LastSkyState {
+            fog_color: state.fog_color,
+            fog_energy: state.fog_energy,
+            fog_density: state.fog_density,
+            fog_aerial: state.fog_aerial,
+            fog_height,
+            fog_height_density,
+            ambient_color: state.ambient_color,
+            ambient_energy: state.ambient_energy,
+            tonemap_exposure,
+            sky_zenith: state.sky_zenith,
+            sky_horizon: state.sky_horizon,
+            sky_ground: state.sky_ground,
+            ground_bottom: state.ground_bottom,
+            sky_curve: state.sky_curve,
+            sky_energy: state.sky_energy,
+            clear_day,
+        });
     }
 
     fn procedural_sky(&mut self, sky: &mut Gd<Sky>) -> Gd<ProceduralSkyMaterial> {
@@ -664,7 +968,22 @@ impl Atmosphere {
         }
     }
 
-    fn update_moon(&self, state: &AtmosphereState) {
+    fn update_moon(&mut self, state: &AtmosphereState) {
+        if let Some(prev) = self.last_moon_visual {
+            let floats_close = |a: f32, b: f32| (a - b).abs() < 1e-4;
+            if floats_close(prev.moon_elevation_deg, state.moon_elevation_deg)
+                && floats_close(prev.moon_azimuth_deg, state.moon_azimuth_deg)
+                && floats_close(prev.moon_illumination, state.moon_illumination)
+                && floats_close(prev.sun_elevation_deg, state.sun_elevation_deg)
+                && floats_close(prev.sun_azimuth_deg, state.sun_azimuth_deg)
+                && floats_close(prev.stars, state.stars)
+                && floats_close(prev.fog_density, state.fog_density)
+                && floats_close(prev.precip_intensity, state.precip_intensity)
+                && colors_close(prev.sky_zenith, state.sky_zenith)
+            {
+                return;
+            }
+        }
         let Some(mut moon) = self.base().try_get_node_as::<MeshInstance3D>("Moon") else {
             return;
         };
@@ -700,6 +1019,17 @@ impl Atmosphere {
             }
         }
         if !show {
+            self.last_moon_visual = Some(LastMoonVisual {
+                moon_elevation_deg: state.moon_elevation_deg,
+                moon_azimuth_deg: state.moon_azimuth_deg,
+                moon_illumination: state.moon_illumination,
+                sun_elevation_deg: state.sun_elevation_deg,
+                sun_azimuth_deg: state.sun_azimuth_deg,
+                stars: state.stars,
+                fog_density: state.fog_density,
+                precip_intensity: state.precip_intensity,
+                sky_zenith: state.sky_zenith,
+            });
             return;
         }
         let pos = moon_dir * MOON_DIST_M;
@@ -727,44 +1057,28 @@ impl Atmosphere {
             shader_mat.set_shader_parameter("sky_tint", &rgb(state.sky_zenith).to_variant());
             shader_mat.set_shader_parameter("sun_light_dir", &local_sun.to_variant());
         }
+        self.last_moon_visual = Some(LastMoonVisual {
+            moon_elevation_deg: state.moon_elevation_deg,
+            moon_azimuth_deg: state.moon_azimuth_deg,
+            moon_illumination: state.moon_illumination,
+            sun_elevation_deg: state.sun_elevation_deg,
+            sun_azimuth_deg: state.sun_azimuth_deg,
+            stars: state.stars,
+            fog_density: state.fog_density,
+            precip_intensity: state.precip_intensity,
+            sky_zenith: state.sky_zenith,
+        });
     }
 
     fn update_road(&mut self) {
-        let Some(parent) = self.base().get_parent() else {
-            return;
-        };
-        let wet = self.shown_wet.to_variant();
-        let snow = self.shown_snow_cover.to_variant();
-        let count = parent.get_child_count();
-        for index in 0..count {
-            let Some(child) = parent.get_child(index) else {
-                continue;
-            };
-            let name = child.get_name().to_string();
-            let is_road = name.starts_with("Road");
-            let is_trail = name.starts_with("Trail");
-            if !is_road && !is_trail {
-                continue;
+        WEATHER_MATERIAL_REGISTRY.with(|registry| {
+            let mut registry = registry.borrow_mut();
+            registry.record_snapshot(self.shown_wet, self.shown_snow_cover);
+            if registry.weather_unchanged(self.shown_wet, self.shown_snow_cover) {
+                return;
             }
-            let Ok(mesh) = child.try_cast::<MeshInstance3D>() else {
-                continue;
-            };
-            let Some(material) = mesh.get_surface_override_material(0) else {
-                continue;
-            };
-            let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>() else {
-                continue;
-            };
-            if is_road {
-                let id = shader_mat.instance_id();
-                if !self.patched_roads.contains(&id) {
-                    patch_wetness(&mut shader_mat);
-                    self.patched_roads.push(id);
-                }
-                shader_mat.set_shader_parameter("wetness", &wet);
-            }
-            shader_mat.set_shader_parameter("snow_cover", &snow);
-        }
+            registry.push_all(self.shown_wet, self.shown_snow_cover);
+        });
     }
 
     fn update_terrain_haze(&mut self, state: &AtmosphereState) {
@@ -790,21 +1104,37 @@ impl Atmosphere {
             ridge_strength: ridge_strength_f.to_variant(),
             horizon_strength: horizon_strength_f.to_variant(),
         };
-        let mut applied = false;
+        let mut applied = super::trough::update_light(&terrain, state, self.shown_snow_cover);
+        if !applied {
+            apply_road_haze_colors(
+                rgb(state.fog_color),
+                rgb(state.sky_horizon),
+                ridge_start_m,
+                ridge_strength_f,
+            );
+        }
         let mut seen = Vec::new();
-        for index in 0..count {
+        for index in 0..if applied { 0 } else { count } {
             let Some(child) = terrain.get_child(index) else {
                 continue;
             };
             if let Ok(mesh) = child.clone().try_cast::<MeshInstance3D>() {
                 applied |= apply_haze_to_mesh(&mesh, &params, &mut seen);
             } else if let Ok(group) = child.try_cast::<Node3D>() {
-                let nested = group.get_child_count();
-                for sub in 0..nested {
-                    if let Some(sub_node) = group.get_child(sub)
+                if group.get_name() == "CorridorProxies" {
+                    if let Some(sub_node) = group.get_child(0)
                         && let Ok(mesh) = sub_node.try_cast::<MeshInstance3D>()
                     {
                         applied |= apply_haze_to_mesh(&mesh, &params, &mut seen);
+                    }
+                } else {
+                    let nested = group.get_child_count();
+                    for sub in 0..nested {
+                        if let Some(sub_node) = group.get_child(sub)
+                            && let Ok(mesh) = sub_node.try_cast::<MeshInstance3D>()
+                        {
+                            applied |= apply_haze_to_mesh(&mesh, &params, &mut seen);
+                        }
                     }
                 }
             }
@@ -909,28 +1239,71 @@ impl Atmosphere {
 
         if let Some(mut clouds) = self.base().try_get_node_as::<MeshInstance3D>("Clouds") {
             let show = state.cloud_opacity > 0.02;
-            clouds.set_visible(show);
+            let sun_tint_rgb = [sun_tint.r, sun_tint.g, sun_tint.b];
+            let static_now = LastCloudStatic {
+                sun_dir,
+                cloud_lit: state.cloud_lit,
+                cloud_shadow: state.cloud_shadow,
+                sky_horizon: state.sky_horizon,
+                sun_tint: sun_tint_rgb,
+                sun_scatter: sun_scatter_strength,
+                coverage: self.shown_cloud_coverage,
+                density: self.shown_cloud_density,
+                opacity: state.cloud_opacity,
+                show,
+                cloud_seed: self.cloud_seed,
+            };
+            let floats_close = |a: f32, b: f32| (a - b).abs() < 1e-4;
+            let static_changed = self.last_cloud_static.is_none_or(|prev| {
+                !vec3_close(prev.sun_dir, sun_dir)
+                    || !colors_close(prev.cloud_lit, state.cloud_lit)
+                    || !colors_close(prev.cloud_shadow, state.cloud_shadow)
+                    || !colors_close(prev.sky_horizon, state.sky_horizon)
+                    || !colors_close(prev.sun_tint, sun_tint_rgb)
+                    || !floats_close(prev.sun_scatter, sun_scatter_strength)
+                    || !floats_close(prev.coverage, self.shown_cloud_coverage)
+                    || !floats_close(prev.density, self.shown_cloud_density)
+                    || !floats_close(prev.opacity, state.cloud_opacity)
+                    || prev.show != show
+                    || !floats_close(prev.cloud_seed, self.cloud_seed)
+            });
+            if static_changed {
+                clouds.set_visible(show);
+                if show
+                    && let Some(material) = clouds.get_surface_override_material(0)
+                    && let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>()
+                {
+                    shader_mat.set_shader_parameter("sun_dir", &sun_dir.to_variant());
+                    shader_mat.set_shader_parameter("lit_color", &lit);
+                    shader_mat.set_shader_parameter("shadow_color", &shadow);
+                    shader_mat.set_shader_parameter("horizon_color", &horizon);
+                    shader_mat.set_shader_parameter("sun_tint", &sun_tint.to_variant());
+                    shader_mat
+                        .set_shader_parameter("coverage", &self.shown_cloud_coverage.to_variant());
+                    shader_mat.set_shader_parameter(
+                        "density_scale",
+                        &self.shown_cloud_density.to_variant(),
+                    );
+                    shader_mat.set_shader_parameter("opacity", &state.cloud_opacity.to_variant());
+                    shader_mat.set_shader_parameter(
+                        "sun_scatter_strength",
+                        &sun_scatter_strength.to_variant(),
+                    );
+                    shader_mat.set_shader_parameter("cloud_seed", &self.cloud_seed.to_variant());
+                }
+                self.last_cloud_static = Some(static_now);
+            }
+            let anim_due = self.last_cloud_anim_time.is_infinite()
+                || static_changed
+                || (self.cloud_time - self.last_cloud_anim_time).abs() >= 0.033;
             if show
+                && anim_due
                 && let Some(material) = clouds.get_surface_override_material(0)
                 && let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>()
             {
-                shader_mat.set_shader_parameter("sun_dir", &sun_dir.to_variant());
-                shader_mat.set_shader_parameter("lit_color", &lit);
-                shader_mat.set_shader_parameter("shadow_color", &shadow);
-                shader_mat.set_shader_parameter("horizon_color", &horizon);
-                shader_mat.set_shader_parameter("sun_tint", &sun_tint.to_variant());
-                shader_mat
-                    .set_shader_parameter("coverage", &self.shown_cloud_coverage.to_variant());
-                shader_mat
-                    .set_shader_parameter("density_scale", &self.shown_cloud_density.to_variant());
-                shader_mat.set_shader_parameter("opacity", &state.cloud_opacity.to_variant());
-                shader_mat.set_shader_parameter(
-                    "sun_scatter_strength",
-                    &sun_scatter_strength.to_variant(),
-                );
                 shader_mat.set_shader_parameter("wind_offset", &effective_wind.to_variant());
                 shader_mat.set_shader_parameter("morph_time", &self.cloud_time.to_variant());
-                shader_mat.set_shader_parameter("cloud_seed", &self.cloud_seed.to_variant());
+                self.last_cloud_anim_time = self.cloud_time;
             }
         }
 
@@ -1346,6 +1719,11 @@ fn colors_close(a: [f32; 3], b: [f32; 3]) -> bool {
     (a[0] - b[0]).abs() < 0.002 && (a[1] - b[1]).abs() < 0.002 && (a[2] - b[2]).abs() < 0.002
 }
 
+fn vec3_close(a: Vector3, b: Vector3) -> bool {
+    let close = |x: f32, y: f32| (x - y).abs() < 1e-4;
+    close(a.x, b.x) && close(a.y, b.y) && close(a.z, b.z)
+}
+
 fn paint_sky(sky: &mut Gd<ProceduralSkyMaterial>, state: &AtmosphereState) {
     sky.set_sky_top_color(rgb(state.sky_zenith));
     sky.set_sky_horizon_color(rgb(state.sky_horizon));
@@ -1354,34 +1732,6 @@ fn paint_sky(sky: &mut Gd<ProceduralSkyMaterial>, state: &AtmosphereState) {
     sky.set_sky_curve(state.sky_curve);
     sky.set_energy_multiplier(state.sky_energy);
 }
-
-fn patch_wetness(material: &mut Gd<ShaderMaterial>) {
-    let Some(mut shader) = material.get_shader() else {
-        return;
-    };
-    let code = shader.get_code().to_string();
-    if code.contains("uniform float wetness") {
-        return;
-    }
-    let patched = code
-        .replacen(
-            "uniform float textured = 0.0;",
-            "uniform float textured = 0.0;\nuniform float wetness = 0.0;",
-            1,
-        )
-        .replacen(
-            "ALBEDO = mix(surface, paint, mark);",
-            "ALBEDO = mix(surface, paint, mark);\n    ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.55, 0.58, 0.62), wetness * (1.0 - verge));",
-            1,
-        )
-        .replacen(
-            "ROUGHNESS = mix(0.88, 0.96, shoulder);",
-            "ROUGHNESS = mix(mix(0.88, 0.96, shoulder), 0.32, wetness * (1.0 - shoulder));",
-            1,
-        );
-    shader.set_code(patched.as_str());
-}
-
 fn build_sun_disc() -> Gd<MeshInstance3D> {
     let mut disc = MeshInstance3D::new_alloc();
     disc.set_name("SunDisc");

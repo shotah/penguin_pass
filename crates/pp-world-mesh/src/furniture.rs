@@ -13,7 +13,9 @@ fn landmark_spans_road(id: &str) -> bool {
 pub(crate) fn furniture_lateral_sides(zone: &CourseZone) -> (bool, bool) {
     match zone.furniture {
         RoadFurniture::Guardrail | RoadFurniture::None => (false, false),
-        RoadFurniture::TownLamps | RoadFurniture::QuayWall => (true, true),
+        RoadFurniture::TownLamps | RoadFurniture::QuayWall | RoadFurniture::PavedStreet => {
+            (true, true)
+        }
         RoadFurniture::SnowPoles => match zone.enclosure {
             ZoneEnclosure::OpenLeft => (true, false),
             ZoneEnclosure::OpenRight => (false, true),
@@ -24,6 +26,14 @@ pub(crate) fn furniture_lateral_sides(zone: &CourseZone) -> (bool, bool) {
                 CutSide::Right => (true, false),
                 CutSide::Left | CutSide::None | CutSide::Both => (false, true),
             },
+        },
+        RoadFurniture::PassBollards | RoadFurniture::TimberRail => match zone.enclosure {
+            ZoneEnclosure::OpenLeft => (true, false),
+            ZoneEnclosure::OpenRight => (false, true),
+            ZoneEnclosure::Open => (true, true),
+            ZoneEnclosure::VillageLane | ZoneEnclosure::ForestTunnel | ZoneEnclosure::CanyonCut => {
+                (false, false)
+            }
         },
         RoadFurniture::SnowFence => match zone.cut_side {
             CutSide::Left => (true, false),
@@ -67,6 +77,9 @@ pub fn zone_has_barrier_on_side(course: &Course, distance_m: f64, side: Landmark
             | RoadFurniture::WoodFence
             | RoadFurniture::QuayWall
             | RoadFurniture::SnowFence
+            | RoadFurniture::PassBollards
+            | RoadFurniture::TimberRail
+            | RoadFurniture::PavedStreet
     ) {
         return false;
     }
@@ -85,9 +98,20 @@ struct FurnitureRun {
     scale: f32,
 }
 
+fn x_tiled_follows_road_grade(furniture: RoadFurniture) -> bool {
+    matches!(
+        furniture,
+        RoadFurniture::PassBollards
+            | RoadFurniture::TimberRail
+            | RoadFurniture::Parapet
+            | RoadFurniture::WoodFence
+            | RoadFurniture::StoneWall
+    )
+}
+
 fn furniture_run(furniture: RoadFurniture) -> Option<FurnitureRun> {
     match furniture {
-        RoadFurniture::None | RoadFurniture::Guardrail => None,
+        RoadFurniture::None | RoadFurniture::Guardrail | RoadFurniture::PavedStreet => None,
         RoadFurniture::StoneWall => Some(FurnitureRun {
             prop_id: "pp_stone_wall",
             step_m: 6.0,
@@ -101,8 +125,20 @@ fn furniture_run(furniture: RoadFurniture) -> Option<FurnitureRun> {
             scale: 1.0,
         }),
         RoadFurniture::Parapet => Some(FurnitureRun {
-            prop_id: "pp_stone_wall",
-            step_m: 6.0,
+            prop_id: "pp_alpine_parapet",
+            step_m: 4.0,
+            lateral_m: 4.7,
+            scale: 1.0,
+        }),
+        RoadFurniture::PassBollards => Some(FurnitureRun {
+            prop_id: "pp_pass_bollards",
+            step_m: 4.0,
+            lateral_m: 4.7,
+            scale: 1.0,
+        }),
+        RoadFurniture::TimberRail => Some(FurnitureRun {
+            prop_id: "pp_timber_guardrail",
+            step_m: 4.0,
             lateral_m: 4.7,
             scale: 1.0,
         }),
@@ -315,18 +351,78 @@ pub fn plan_zone_furniture(
                     }
                     _ => default_yaw,
                 };
-                let wy = field.height(wx, wz);
+                let (wy, roll) = if x_tiled_follows_road_grade(zone.furniture) {
+                    let half = (run.step_m * 0.5) as f32;
+                    let y_back = field.height(wx - tx * half, wz - tz * half);
+                    let y_fwd = field.height(wx + tx * half, wz + tz * half);
+                    let wy = 0.5 * (y_back + y_fwd);
+                    let roll = -(y_fwd - y_back).atan2(run.step_m as f32).clamp(-0.28, 0.28);
+                    (wy, roll)
+                } else {
+                    (field.height(wx, wz), 0.0)
+                };
                 out.push(PreparedFurniture {
                     prop_id: run.prop_id,
                     position: [wx, wy, wz],
                     yaw,
+                    roll,
                     scale: run.scale,
+                    distance_m: distance,
                 });
             }
             distance += run.step_m;
         }
     }
+    close_open_fence_ends(&mut out);
     out
+}
+
+/// World position `along_m` down a tile's local X axis, after its roll and yaw.
+fn furniture_point_along(piece: &PreparedFurniture, along_m: f32) -> [f32; 3] {
+    let (sin_roll, cos_roll) = piece.roll.sin_cos();
+    let (sin_yaw, cos_yaw) = piece.yaw.sin_cos();
+    let reach = along_m * cos_roll;
+    [
+        piece.position[0] + reach * cos_yaw,
+        piece.position[1] + along_m * sin_roll,
+        piece.position[2] - reach * sin_yaw,
+    ]
+}
+
+/// `pp_fence` carries one joint post on local -X and leaves local +X bare for
+/// the next tile. Cap every bare end that no neighbouring tile closes. Each cap
+/// sits beside its tile in `out` so both stream in together.
+fn close_open_fence_ends(out: &mut Vec<PreparedFurniture>) {
+    const HALF_TILE_M: f32 = 2.0;
+    // Wide enough for joints that drift apart on bends, under one tile step.
+    const JOIN_REACH_M: f32 = 1.5;
+    let joint_posts: Vec<[f32; 3]> = out
+        .iter()
+        .filter(|p| p.prop_id == "pp_fence")
+        .map(|tile| furniture_point_along(tile, -HALF_TILE_M))
+        .collect();
+    if joint_posts.is_empty() {
+        return;
+    }
+    for piece in std::mem::take(out) {
+        let cap = (piece.prop_id == "pp_fence")
+            .then(|| furniture_point_along(&piece, HALF_TILE_M))
+            .filter(|end| {
+                !joint_posts
+                    .iter()
+                    .any(|post| (post[0] - end[0]).hypot(post[2] - end[2]) < JOIN_REACH_M)
+            })
+            .map(|position| PreparedFurniture {
+                prop_id: "pp_fence_post",
+                position,
+                yaw: piece.yaw,
+                roll: piece.roll,
+                scale: piece.scale,
+                distance_m: piece.distance_m,
+            });
+        out.push(piece);
+        out.extend(cap);
+    }
 }
 
 /// Auto-stage a junction signpost (`pp_road_junction_sign`) and optional winter-closed
@@ -394,7 +490,9 @@ pub fn plan_branch_road_furniture(course: &Course, field: &Field) -> Vec<Prepare
                 prop_id: "pp_road_junction_sign",
                 position: [sx, sy, sz],
                 yaw,
+                roll: 0.0,
                 scale: 1.0,
+                distance_m: polyline.branch.at_m,
             });
         }
 
@@ -409,7 +507,9 @@ pub fn plan_branch_road_furniture(course: &Course, field: &Field) -> Vec<Prepare
                 prop_id: "pp_road_barrier_gate",
                 position: sample.position,
                 yaw,
+                roll: 0.0,
                 scale: 1.0,
+                distance_m: polyline.branch.at_m,
             });
         }
     }
@@ -421,7 +521,10 @@ pub fn plan_posts(course: &Course, field: &Field) -> Vec<PreparedPost> {
     let length = course.length_m();
     let mut distance = 20.0;
     while distance < length - 10.0 {
-        if in_gallery_road_corridor(course, distance, 4.0)
+        if course
+            .zone_at(distance)
+            .is_some_and(|zone| zone.furniture == RoadFurniture::PavedStreet)
+            || in_gallery_road_corridor(course, distance, 4.0)
             || !field.branch_road_clear_at_s(course, distance, LandmarkSide::Right)
         {
             distance += 24.0;
@@ -443,6 +546,7 @@ pub fn plan_posts(course: &Course, field: &Field) -> Vec<PreparedPost> {
                 at[2] + right_z * 4.6,
             ],
             kind: if marker { "marker" } else { "reflector" },
+            distance_m: distance,
         });
         distance += if marker { 480.0 } else { 24.0 };
     }

@@ -35,12 +35,12 @@ separate C5/C8 and W2 jobs).
 | One agent | One concern, one exclusive writable file set. |
 | No shared writers | Two agents never edit the same path in the same wave. Shared paths → sequential waves. |
 | Shipped JSON | Do not edit bytes of `godot/routes/penguin_pass/route.json`, `millbrook_crossing/route.json`, `redrock_caldera/route.json`, or `lonely_road/route.json`. |
-| Visual judgment | Grok does **not** inspect shot PNGs, author meshes, restyle UI, or edit `tools/models/`. Grok **may** run `./x shots`. After slices that can change pixels (terrain shader uniforms, horizon, dock trees, trail tint, etc.), the coordinator schedules **Gemini 4 Neon High** shot inspection separately. |
+| Visual judgment | Coding workers (`grok-4.7-xhigh`) do **not** inspect shot PNGs, author meshes, restyle UI, or edit `tools/models/`. Coding workers **may** run `./x shots`. After slices that can change pixels (terrain shader uniforms, horizon, dock trees, trail tint, etc.), the coordinator schedules **Grok 5** shot inspection separately. |
 | Theme ownership | G-C4 is the **only** world-track writer of `godot/themes/{alpine,desert,farmland,jungle}.json`. Later agents read those files, they do not rewrite biome manifests. |
 | Owner paths | If X5/X6 land before a world agent starts, use the new owner path from [world-building.md](world-building.md) §5 and do not also edit the superseded path. |
 | C10 | Post-isolation authoring checklist already lives in [course-isolation.md](course-isolation.md#authoring-checklist-after-c3). No agent unless that checklist is wrong. |
 
-**Grok must refuse:** judging `target/shots/verify/` PNGs; Blender or `tools/models/` work;
+**Coding workers must refuse:** judging `target/shots/verify/` PNGs; Blender or `tools/models/` work;
 HUD/menu restyle; editing any file not on the agent allow list; starting world agents
 before X1; running W1 and C4 as two jobs; running W2 and C5/C8 as parallel duplicate
 plans outside this doc.
@@ -68,7 +68,7 @@ plans outside this doc.
 | **W2** | G-C5-atmosphere, G-C5-crowds, G-C8-lint, G-C5-sound | **Yes** | W1 | `atmosphere.rs`, `crowds.rs`, `lint.rs`, `sound.rs` (see lock table) |
 | **W3** | G-C5-terrain-shader → G-C5-bake → G-C5-upload → G-C5-landmarks-load → G-C5-mod-game | **No** (sequential) | W2 | One Godot world file group per agent (see briefs) |
 | **W4** | G-C6 → G-C7-terrain → G-C7-bake → G-C7-landmarks → G-C7-mod | **No** (sequential) | W3 | See G-C6 and G-C7-* briefs; coordinator **skips** a G-C7-* agent when that file has no remaining fallback / `theme.name` call sites |
-| **W5** | G-C5-docs, Gemini G-W-shots | Yes (different worker class) | W4 | Docs only; Gemini inspects shots (not Grok) |
+| **W5** | G-C5-docs, Grok 5 G-W-shots | Yes (different worker class) | W4 | Docs only; Grok 5 inspects shots (not coding workers) |
 
 ### R4 file lock
 
@@ -172,7 +172,7 @@ into single agent sets.
 3. Paste one brief per Grok worker (self-contained). Do not ask workers to edit this file.
 4. On return, verify: allow list only, shipped built-in `route.json` bytes unchanged (unless G-R-proof dummy), tests/commands from brief ran clean.
 5. Record wave done in your tracker (not in git unless a status doc slice says so).
-6. For W3 Godot slices that touch shader/horizon/tint: Grok runs `./x shots`; launch **Gemini G-W-shots** (or per-slice Gemini) before declaring visual parity.
+6. For W3 Godot slices that touch shader/horizon/tint: coding workers run `./x shots`; launch **Grok 5 G-W-shots** (or per-slice Grok 5) before declaring visual parity.
 7. Launch **G-R-proof** only after **G-C3-catalog** (R5b) so built-in pack semantics
    (deduped catalog, `catalog.order` insert for new built-ins) are in place.
 8. After **R4**, grep for shipped built-in `CourseChoice` variants outside `course_sel.rs`.
@@ -590,9 +590,9 @@ migration is **G-C5-mod-game**.
 
 **Forbidden:** Removing `penguin_pass_*` fallbacks (G-C7).
 
-**Verify:** `./x typecheck`, `./x lint`, `./x shots` (Grok runs, does not judge PNGs).
+**Verify:** `./x typecheck`, `./x lint`, `./x shots` (coding worker runs, does not judge PNGs).
 
-**Coordinator:** Schedule Gemini shot inspection after this agent.
+**Coordinator:** Schedule Grok 5 shot inspection after this agent.
 
 **Return payload:** Files changed; shots command run.
 
@@ -774,13 +774,13 @@ the loaded `Theme` is available. Retire `theme_name` branches here, not in `pp-w
 
 ---
 
-### Gemini G-W-shots (wave W5, not Grok)
+### Grok 5 G-W-shots (wave W5, not coding workers)
 
-**Goal:** Visual parity sign-off for alpine, desert, farmland after last visual Grok slice.
+**Goal:** Visual parity sign-off for alpine, desert, farmland after last visual coding slice.
 
-**Depends on:** W4 complete; Grok `./x shots` already run for W3/W4 visual slices.
+**Depends on:** W4 complete; coding workers already ran `./x shots` for W3/W4 visual slices.
 
-**Worker:** Gemini 4 Neon High only.
+**Worker:** `grok-5-beta-high` only.
 
 **Allowed:** Inspect `target/shots/verify/`; optional `./x shots` rerun.
 
@@ -792,11 +792,11 @@ the loaded `Theme` is available. Retire `theme_name` branches here, not in `pp-w
 
 ## Summary
 
-| Track | Waves | Grok agent briefs | Non-Grok |
+| Track | Waves | Coding worker briefs | Grok 5 |
 | --- | --- | --- | --- |
 | Registration | R0–R6 + R5b (8) | 12 (adds **G-C3-catalog**) | — |
-| World | W1–W5 (5) | x count listed (G-C4, parallel W2, sequential W3 chain, G-C6, G-C7-*) — coordinator may **skip** G-C7-* with no call sites | Gemini G-W-shots |
-| **Total** | **13 waves** | **26 Grok briefs** (fewer launches if G-C7-* skipped) | 1 Gemini |
+| World | W1–W5 (5) | x count listed (G-C4, parallel W2, sequential W3 chain, G-C6, G-C7-*) — coordinator may **skip** G-C7-* with no call sites | Grok 5 G-W-shots |
+| **Total** | **13 waves** | **26 coding briefs** (fewer launches if G-C7-* skipped) | 1 Grok 5 |
 
 **Residual sequencing (intentional, not double-booking):** `course_sel.rs`, `session.rs`,
 `game.rs`, `lint.rs`, `terrain.rs`, `bake.rs`, `landmarks.rs`, `mod.rs` — see file lock table.

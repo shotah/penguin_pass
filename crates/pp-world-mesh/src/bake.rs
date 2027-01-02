@@ -6,6 +6,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::time::Instant;
 
 use pp_course::Course;
 use pp_routegen::EndlessRoute;
@@ -25,15 +26,67 @@ use crate::horizon::{
 use crate::rivers::plan_rivers;
 use crate::road::{
     RIBBON_WIDTH_M, build_road_ribbon_data, center_points_from_samples,
-    keep_scatter_clear_of_branch_roads, plan_branch_road_runs, plan_road_runs,
+    keep_scatter_clear_of_branch_roads, plan_branch_road_runs, plan_road_runs, slice_road_runs,
 };
 use crate::scenery::build_guard_rails_data;
-use crate::scenery::{self, CourseScatterRules, ScatterReport};
+use crate::scenery::{self, CourseScatterRules, ScatterReport, plan_course_crowds};
 use crate::terrain::{build_chunk_mesh, build_far_mesh, build_field_chunk_mesh};
 use crate::terrain::{
     closed_course_field, crossing_travel_spans, crossing_water_landmarks,
     field_from_samples_streaming, sample_centerline, sample_path_window,
 };
+fn gallery_route_groups(
+    pieces: &[crate::types::PreparedGalleryPiece],
+) -> Vec<crate::batching::RouteGroup> {
+    let mut cliff_items = Vec::new();
+    let mut cliff_src = Vec::new();
+    for (index, piece) in pieces.iter().enumerate() {
+        if piece.is_cliff {
+            cliff_items.push(crate::batching::RouteItem {
+                key: piece.prop_id,
+                distance_m: piece.distance_m,
+            });
+            cliff_src.push(index);
+        }
+    }
+    let cliff_groups = crate::batching::group_by_route(&cliff_items);
+    let mut cliff_group_of = vec![None; pieces.len()];
+    for (group_index, group) in cliff_groups.iter().enumerate() {
+        for &member in &group.members {
+            cliff_group_of[cliff_src[member]] = Some(group_index);
+        }
+    }
+    let mut emitted = vec![false; cliff_groups.len()];
+    let mut groups = Vec::new();
+    for (index, piece) in pieces.iter().enumerate() {
+        if !piece.is_cliff {
+            groups.push(crate::batching::RouteGroup {
+                members: vec![index],
+                start_m: piece.distance_m,
+                end_m: piece.distance_m,
+            });
+            continue;
+        }
+        let Some(group_index) = cliff_group_of[index] else {
+            continue;
+        };
+        if emitted[group_index] {
+            continue;
+        }
+        emitted[group_index] = true;
+        let group = &cliff_groups[group_index];
+        groups.push(crate::batching::RouteGroup {
+            members: group
+                .members
+                .iter()
+                .map(|&member| cliff_src[member])
+                .collect(),
+            start_m: group.start_m,
+            end_m: group.end_m,
+        });
+    }
+    groups
+}
 
 fn check_cancel(cancel: &AtomicBool) -> Result<(), LoadError> {
     if cancel.load(Ordering::Relaxed) {
@@ -41,11 +94,16 @@ fn check_cancel(cancel: &AtomicBool) -> Result<(), LoadError> {
     }
     Ok(())
 }
+
+fn stage_ms(started: Instant) -> u64 {
+    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
 struct ClosedScatterBake<'a> {
-    course: &'a Course,
     field: &'a Field,
     theme: &'a Theme,
-    placed: &'a [PlacedLandmark],
+    sites: &'a [ScatterSite],
+    rules: &'a CourseScatterRules,
 }
 
 impl ClosedScatterBake<'_> {
@@ -56,20 +114,15 @@ impl ClosedScatterBake<'_> {
         cx: i32,
         cz: i32,
     ) -> Option<PreparedScatterChunk> {
-        let sites: Vec<ScatterSite> = self
-            .placed
-            .iter()
-            .map(|site| ScatterSite {
-                x: site.x,
-                z: site.z,
-                footprint_m: site.footprint_m,
-                reveal_x: site.reveal_x,
-                reveal_z: site.reveal_z,
-            })
-            .collect();
-        let rules = CourseScatterRules::from_course(self.course);
-        let mut instances =
-            scenery::plan_chunk(self.field, self.theme, layer, cx, cz, &sites, Some(&rules));
+        let mut instances = scenery::plan_chunk(
+            self.field,
+            self.theme,
+            layer,
+            cx,
+            cz,
+            self.sites,
+            Some(self.rules),
+        );
         if !self.field.branch_roads().is_empty() {
             instances.retain(|inst| {
                 keep_scatter_clear_of_branch_roads(self.field, inst.position[0], inst.position[2])
@@ -165,7 +218,9 @@ impl PreparedClosedWorld {
     /// Terrain mesh for one chunk from the prepared closed `Field` and `ground_plan`.
     #[must_use]
     pub fn terrain_chunk_at(&self, theme: &Theme, coord: ChunkCoord) -> PreparedChunkMesh {
-        let (mesh, tris) = if let Some(chunk) = self
+        let (mesh, tris) = if self.trough.is_some() {
+            (MeshData::default(), 0)
+        } else if let Some(chunk) = self
             .ground_plan
             .chunks
             .iter()
@@ -187,10 +242,10 @@ impl PreparedClosedWorld {
     #[must_use]
     pub fn scatter_chunks_at(&self, theme: &Theme, coord: ChunkCoord) -> Vec<PreparedScatterChunk> {
         let bake = ClosedScatterBake {
-            course: &self.course,
             field: &self.field,
             theme,
-            placed: &self.placed,
+            sites: &self.scatter_sites,
+            rules: &self.scatter_rules,
         };
         bake.scatter_at_coord(coord.x, coord.z, &self.scatter_layers)
     }
@@ -219,11 +274,13 @@ pub fn plan_closed_scatter(
 ) -> Result<(Vec<ScatterLayer>, Vec<PreparedScatterChunk>, ScatterReport), LoadError> {
     check_cancel(cancel)?;
     let layers = scenery::scatter_layers(theme, trail);
+    let sites = scenery::scatter_sites(placed);
+    let rules = CourseScatterRules::from_course(course);
     let bake = ClosedScatterBake {
-        course,
         field,
         theme,
-        placed,
+        sites: &sites,
+        rules: &rules,
     };
     let mut chunks = Vec::new();
     let mut count = 0_i32;
@@ -271,6 +328,10 @@ pub struct ClosedPreparePrefix {
     pub placed: Vec<PlacedLandmark>,
     pub ground: GroundPlan,
     pub trail: bool,
+    /// Flush street gutter bands for cobble/brick road kerb masks.
+    pub road_gutters: crate::road::RoadGutterCoverage,
+    /// Wall time for [`prepare_closed_world_prefix`], carried into the mesh worker.
+    pub ground_ms: u64,
 }
 
 pub fn prepare_closed_world_prefix(
@@ -279,17 +340,24 @@ pub fn prepare_closed_world_prefix(
     textured: bool,
     prepare_landmarks: PrepareLandmarksFn,
 ) -> Result<ClosedPreparePrefix, LoadError> {
+    let ground_started = Instant::now();
     let samples_godot = sample_centerline(&course);
     let samples = center_points_from_samples(&samples_godot);
     let raw: Vec<[f32; 3]> = samples.iter().map(|s| s.position).collect();
     let mut field = closed_course_field(&course, &raw, &theme);
     field.set_branch_roads(&course);
-    let mut placed = prepare_landmarks(&course, &mut field, &theme);
-    placed.extend(crossing_water_landmarks(&course, &field));
+    let placed = if field.trough().is_some() {
+        Vec::new()
+    } else {
+        let mut placed = prepare_landmarks(&course, &mut field, &theme);
+        placed.extend(crossing_water_landmarks(&course, &field));
+        placed
+    };
     let pads: Vec<(f32, f32, f32, f32)> = placed.iter().filter_map(|site| site.pad).collect();
     field.set_pads(pads);
     let ground = plan(&field);
     let trail = course.is_trail();
+    let ground_ms = stage_ms(ground_started);
     Ok(ClosedPreparePrefix {
         course,
         theme,
@@ -299,6 +367,8 @@ pub fn prepare_closed_world_prefix(
         placed,
         ground,
         trail,
+        road_gutters: crate::road::RoadGutterCoverage::default(),
+        ground_ms,
     })
 }
 
@@ -318,65 +388,84 @@ pub fn prepare_closed_world_continue(
         placed,
         ground,
         trail,
+        road_gutters,
+        ground_ms,
     } = prefix;
     // Corridor terrain beyond [`closed_course_sync_ready_coords`] is built on demand.
+    let backdrop_started = Instant::now();
     let far = if ground.far.triangles.is_empty() {
         None
     } else {
         Some(build_far_mesh(&field, &theme, &ground.far, textured))
     };
-    let (horizon, mount_penguin, volcano_mesh, volcano_plume) = if theme.horizon.kind == "none" {
-        (None, None, None, None)
-    } else if theme.horizon.kind == "sea"
-        || (theme.horizon.kind == "ridge" && !theme.horizon.hero_id.is_empty())
-    {
-        check_cancel(cancel)?;
-        let mount_penguin = plan_horizon_catalog(&course, &field, &theme);
-        (None, mount_penguin, None, None)
-    } else {
-        check_cancel(cancel)?;
-        let horizon = Some(build_horizon_mesh(&course, &field, &theme));
-        let mount_penguin = plan_horizon_catalog(&course, &field, &theme);
-        if theme.horizon.has_volcano {
-            if let Some(ref mount) = mount_penguin
-                && !mount.hero_id.is_empty()
-            {
-                let origin = crate::horizon::volcano_plume_origin_for_hero(mount);
-                (
-                    horizon,
-                    mount_penguin,
-                    None,
-                    Some((build_volcano_plume_mesh(), origin)),
-                )
-            } else {
-                let (volcano, origin) = build_volcano_mesh(&course, &field);
-                (
-                    horizon,
-                    None,
-                    Some(volcano),
-                    Some((build_volcano_plume_mesh(), origin)),
-                )
-            }
+    let trough = crate::trough::prepare(&course, &field).map(Box::new);
+    check_cancel(cancel)?;
+    let (horizon, mount_penguin, volcano_mesh, volcano_plume) =
+        if theme.horizon.kind == "none" || trough.is_some() {
+            (None, None, None, None)
+        } else if theme.horizon.kind == "sea"
+            || (theme.horizon.kind == "ridge" && !theme.horizon.hero_id.is_empty())
+        {
+            check_cancel(cancel)?;
+            let mount_penguin = plan_horizon_catalog(&course, &field, &theme);
+            (None, mount_penguin, None, None)
         } else {
-            (horizon, mount_penguin, None, None)
-        }
-    };
+            check_cancel(cancel)?;
+            let horizon = Some(build_horizon_mesh(&course, &field, &theme));
+            let mount_penguin = plan_horizon_catalog(&course, &field, &theme);
+            if theme.horizon.has_volcano {
+                if let Some(ref mount) = mount_penguin
+                    && !mount.hero_id.is_empty()
+                {
+                    let origin = crate::horizon::volcano_plume_origin_for_hero(mount);
+                    (
+                        horizon,
+                        mount_penguin,
+                        None,
+                        Some((build_volcano_plume_mesh(), origin)),
+                    )
+                } else {
+                    let (volcano, origin) = build_volcano_mesh(&course, &field);
+                    (
+                        horizon,
+                        None,
+                        Some(volcano),
+                        Some((build_volcano_plume_mesh(), origin)),
+                    )
+                }
+            } else {
+                (horizon, mount_penguin, None, None)
+            }
+        };
+    let backdrop_ms = stage_ms(backdrop_started);
+    let road_started = Instant::now();
     let crossing_spans = crossing_travel_spans(&course);
-    let mut road_runs = plan_road_runs(&course, &samples, &crossing_spans);
+    let mut road_runs = if trough.is_some() {
+        plan_road_runs(&course, &samples, &crossing_spans, &road_gutters)
+    } else {
+        slice_road_runs(&course, &samples, &crossing_spans, &road_gutters)
+    };
     let next_road_index = road_runs.iter().map(|run| run.index).max().unwrap_or(0) + 1;
     road_runs.extend(plan_branch_road_runs(
         &field,
         Some(&course),
         next_road_index,
     ));
-    let rivers = plan_rivers(&course, &field);
+    let road_ms = stage_ms(road_started);
+    let scenery_started = Instant::now();
+    let rivers = if trough.is_some() {
+        Vec::new()
+    } else {
+        plan_rivers(&course, &field)
+    };
     let bridges = plan_bridges(&course, &field);
     let mut galleries = plan_gallery_placements(&course);
     galleries.extend(crate::gallery::plan_cliff_crease_placements(&course));
-    // Huts (both authored pinned huts and the Penguin Pass fallback) now spawn via `landmarks::spawn`.
-    let hut = None;
-    let guard_rails = if trail {
-        None
+    let gallery_groups = gallery_route_groups(&galleries);
+    // Trough courses bake their own roadside furniture.
+    let bare = trail || trough.is_some();
+    let guard_rails = if bare {
+        Vec::new()
     } else {
         build_guard_rails_data(&course, &field)
     };
@@ -385,41 +474,103 @@ pub fn prepare_closed_world_continue(
     } else {
         Some(plan_arch(&course))
     };
-    let posts = if trail {
+    let posts = if bare {
         Vec::new()
     } else {
         plan_posts(&course, &field)
     };
-    let mut furniture = if trail {
+    let mut furniture = if bare {
         Vec::new()
     } else {
         plan_zone_furniture(&course, &field, &crossing_spans, &placed)
     };
-    if !trail {
+    if !bare {
         furniture.extend(plan_branch_road_furniture(&course, &field));
     }
+    let post_groups = crate::batching::group_by_route(
+        &posts
+            .iter()
+            .map(|post| crate::batching::RouteItem {
+                key: post.kind,
+                distance_m: post.distance_m,
+            })
+            .collect::<Vec<_>>(),
+    );
+    let furniture_groups = crate::batching::group_by_route(
+        &furniture
+            .iter()
+            .map(|piece| crate::batching::RouteItem {
+                key: piece.prop_id,
+                distance_m: piece.distance_m,
+            })
+            .collect::<Vec<_>>(),
+    );
+    let crowds = plan_course_crowds(&course, &field, &ground, &theme);
+    let scenery_ms = stage_ms(scenery_started);
     check_cancel(cancel)?;
     progress.store(LoadStage::Scenery as u8, Ordering::Relaxed);
+    let scatter_started = Instant::now();
     let scatter_layers = scenery::scatter_layers(&theme, trail);
+    let scatter_sites = scenery::scatter_sites(&placed);
+    let scatter_rules = CourseScatterRules::from_course(&course);
     let window = closed_course_sync_ready_coords(&course, 0.0);
     let scatter_bake = ClosedScatterBake {
-        course: &course,
         field: &field,
         theme: &theme,
-        placed: &placed,
+        sites: &scatter_sites,
+        rules: &scatter_rules,
     };
     let mut scatter_chunks = Vec::new();
     for coord in &window {
         scatter_chunks.extend(scatter_bake.scatter_at_coord(coord.x, coord.z, &scatter_layers));
     }
-    let chunks = Vec::new();
-    let (count, checksum, violations) =
-        scenery::recompute_checksum(&course, &field, &theme, &placed, trail);
     let scatter_report = ScatterReport {
-        count,
-        checksum,
-        violations,
+        count: scatter_chunks
+            .iter()
+            .map(|c| c.instances.len() as i32)
+            .sum(),
+        checksum: 0,
+        violations: 0,
     };
+    let scatter_ms = stage_ms(scatter_started);
+    check_cancel(cancel)?;
+    let sightline_started = Instant::now();
+    let sightlines = if trough.is_some() {
+        pp_world::SightlineTable::default()
+    } else {
+        crate::sightline::bake_closed_sightlines(
+            &crate::sightline::ClosedSightlineBake {
+                course: course.as_ref(),
+                field: &field,
+                ground: &ground,
+                samples: &samples,
+                placed: &placed,
+                bridges: &bridges,
+                galleries: &galleries,
+                rivers: &rivers,
+                arch: arch.as_ref(),
+            },
+            cancel,
+        )?
+    };
+    let sightline_ms = stage_ms(sightline_started);
+    check_cancel(cancel)?;
+    let proxy_fit_started = Instant::now();
+    let proxy_fits = if trough.is_some() {
+        Vec::new()
+    } else {
+        crate::terrain::bake_proxy_fits(course.as_ref(), &field, &ground, trail, cancel)?
+    };
+    let proxy_fit_ms = stage_ms(proxy_fit_started);
+    let bake_timings = BakeTimings::from_stages(
+        ground_ms,
+        backdrop_ms,
+        road_ms,
+        scenery_ms,
+        scatter_ms,
+        sightline_ms,
+        proxy_fit_ms,
+    );
     Ok(PreparedClosedWorld {
         course,
         field,
@@ -428,8 +579,8 @@ pub fn prepare_closed_world_continue(
         placed,
         textured,
         trail,
-        chunks,
         far,
+        trough,
         horizon,
         mount_penguin,
         volcano_mesh,
@@ -438,14 +589,22 @@ pub fn prepare_closed_world_continue(
         rivers,
         bridges,
         galleries,
-        hut,
         guard_rails,
+        crowds,
         arch,
         posts,
         furniture,
+        gallery_groups,
+        post_groups,
+        furniture_groups,
         scatter_layers,
+        scatter_sites,
+        scatter_rules,
         scatter_chunks,
         scatter_report,
+        sightlines,
+        proxy_fits,
+        bake_timings,
     })
 }
 
@@ -527,8 +686,11 @@ pub fn prepare_endless_world(
         vec![PreparedRoadRun {
             kind: RoadRunKind::Asphalt,
             mesh: build_road_ribbon_data(&road_samples, RIBBON_WIDTH_M, None),
+            far_mesh: MeshData::default(),
             index: 1,
             is_branch: false,
+            travel_start_m: road_samples.first().expect("len >= 2").distance_m,
+            travel_end_m: road_samples.last().expect("len >= 2").distance_m,
         }]
     } else {
         Vec::new()
@@ -613,7 +775,7 @@ mod closed_window_tests {
     fn prepare_lonely() -> PreparedClosedWorld {
         let cancel = AtomicBool::new(false);
         let progress = AtomicU8::new(0);
-        let prepared = prepare_closed_world(
+        prepare_closed_world(
             Arc::new(Course::lonely_road()),
             Theme::builtin(),
             false,
@@ -621,12 +783,7 @@ mod closed_window_tests {
             &progress,
             noop_landmarks,
         )
-        .expect("prepare closed lonely road");
-        assert!(
-            prepared.chunks.is_empty(),
-            "streaming prepare defers corridor terrain meshes to terrain_chunk_at"
-        );
-        prepared
+        .expect("prepare closed lonely road")
     }
 
     #[test]

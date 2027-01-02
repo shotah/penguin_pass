@@ -184,10 +184,51 @@ fn organic_desert_loop_places_adobe_not_shop_row() {
 fn penguin_pass_does_not_gain_synthetic_shop_rows() {
     let course = Course::penguin_pass();
     assert!(!course.landmarks().is_empty());
-    let placed = place_landmarks(&course, 1, &[], &CourseFlat(&course));
+    let authored_shop_rows: Vec<f64> = course
+        .landmarks()
+        .iter()
+        .filter(|pin| pin.id == "shop_row")
+        .map(|pin| pin.distance_m)
+        .collect();
     assert!(
-        !placed.iter().any(|site| site.id == "shop_row"),
-        "penguin pass must not synthesize shop_row"
+        !authored_shop_rows.is_empty(),
+        "penguin pass authors shop_row on the launch and finish streets"
+    );
+    assert!(
+        synthetic_street_pins(&course, 1).is_empty(),
+        "authored pins must skip synthetic street synthesis"
+    );
+    let placed = place_landmarks(&course, 1, &[], &CourseFlat(&course));
+    let placed_shop_rows = shop_row_distances(&placed);
+    assert_eq!(
+        placed_shop_rows.len(),
+        authored_shop_rows.len(),
+        "penguin pass must keep only authored shop_row pins: placed {placed_shop_rows:?} authored {authored_shop_rows:?}"
+    );
+    for distance in &authored_shop_rows {
+        assert!(
+            placed_shop_rows
+                .iter()
+                .any(|placed_m| (placed_m - distance).abs() < 0.5),
+            "missing authored shop_row at {distance}"
+        );
+    }
+    let extra: Vec<_> = placed
+        .iter()
+        .filter(|site| {
+            !course
+                .landmarks()
+                .iter()
+                .any(|pin| pin.id == site.id && (pin.distance_m - site.distance_m).abs() < 0.5)
+        })
+        .collect();
+    assert!(
+        extra.is_empty(),
+        "unexpected extra landmarks: {:?}",
+        extra
+            .iter()
+            .map(|site| (&site.id, site.distance_m))
+            .collect::<Vec<_>>()
     );
 }
 

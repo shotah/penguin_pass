@@ -17,7 +17,10 @@ use pp_ftms::{HEART_RATE_MEASUREMENT_UUID, HEART_RATE_SERVICE_UUID};
 use tokio::sync::{Notify, mpsc::UnboundedReceiver};
 use uuid::Uuid;
 
-use crate::ble_scan::{Advertisement, BleScanner, ScannerAdapterWait, advertisement_matches_query};
+use crate::ble_scan::{
+    Advertisement, BleScanner, ScanPauseGuard, ScannerAdapterWait, advertisement_matches_query,
+    is_scan_collision_error,
+};
 use crate::heart::{Engine, InEvent, OutAction};
 use crate::{ConnectionState, DiscoveredSensor, HeartRateLink, lock, sample_is_fresh};
 
@@ -100,7 +103,7 @@ enum Cmd {
 enum Stop {
     Shutdown,
     Disconnected,
-    Lost,
+    Lost { scan_collision: bool },
     Switch(String),
 }
 
@@ -279,13 +282,14 @@ async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedRece
                         &notify,
                         &mut cmd_rx,
                         started,
+                        &scanner,
                     )
                     .await;
                     match stop {
                         Stop::Shutdown => break,
                         Stop::Switch(query) => pending_connect = Some(query),
                         Stop::Disconnected => pending_connect = None,
-                        Stop::Lost => {}
+                        Stop::Lost { .. } => {}
                     }
                     if matches!(engine.state(), ConnectionState::Connected) {
                         pending_connect = None;
@@ -324,6 +328,7 @@ async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedRece
     shared.set_state(ConnectionState::Disconnected);
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn maintain(
     mut peripheral: Peripheral,
     name: String,
@@ -332,18 +337,35 @@ async fn maintain(
     notify: &Notify,
     cmd_rx: &mut UnboundedReceiver<Cmd>,
     started: Instant,
+    scanner: &Arc<BleScanner>,
 ) -> Stop {
+    let mut pause_scan_next = false;
     loop {
         let _ = engine.handle(
             elapsed_ms(started),
             InEvent::Resolved { name: name.clone() },
         );
         publish(engine, shared, elapsed_ms(started));
-        match run_once(&mut peripheral, engine, shared, notify, cmd_rx, started).await {
+        let use_pause = pause_scan_next;
+        match run_once(
+            &mut peripheral,
+            engine,
+            shared,
+            notify,
+            cmd_rx,
+            started,
+            scanner,
+            use_pause,
+            &name,
+        )
+        .await
+        {
             Stop::Shutdown => return Stop::Shutdown,
             Stop::Disconnected => return Stop::Disconnected,
             Stop::Switch(query) => return Stop::Switch(query),
-            Stop::Lost => {}
+            Stop::Lost { scan_collision } => {
+                pause_scan_next = scan_collision && !use_pause;
+            }
         }
         loop {
             let now = elapsed_ms(started);
@@ -381,6 +403,7 @@ async fn maintain(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_once(
     peripheral: &mut Peripheral,
     engine: &mut Engine,
@@ -388,16 +411,22 @@ async fn run_once(
     notify: &Notify,
     cmd_rx: &mut UnboundedReceiver<Cmd>,
     started: Instant,
+    scanner: &Arc<BleScanner>,
+    use_pause: bool,
+    name: &str,
 ) -> Stop {
+    let pause_guard = if use_pause {
+        eprintln!("pp-trainer: pausing discovery for heart-rate connect retry \"{name}\"");
+        Some(scanner.pause_discovery_for_connect().await)
+    } else {
+        None
+    };
     if let Err(err) = peripheral.connect().await {
-        let _ = engine.handle(
-            elapsed_ms(started),
-            InEvent::ConnectFailed {
-                reason: err.to_string(),
-            },
-        );
+        let reason = err.to_string();
+        let scan_collision = is_scan_collision_error(&reason);
+        let _ = engine.handle(elapsed_ms(started), InEvent::ConnectFailed { reason });
         publish(engine, shared, elapsed_ms(started));
-        return Stop::Lost;
+        return Stop::Lost { scan_collision };
     }
     let notifications = match peripheral.notifications().await {
         Ok(stream) => stream,
@@ -410,7 +439,9 @@ async fn run_once(
                 },
             );
             publish(engine, shared, elapsed_ms(started));
-            return Stop::Lost;
+            return Stop::Lost {
+                scan_collision: false,
+            };
         }
     };
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
@@ -423,12 +454,23 @@ async fn run_once(
         }
     });
 
-    let stop = session_loop(peripheral, engine, shared, notify, cmd_rx, &mut rx, started).await;
+    let stop = session_loop(
+        peripheral,
+        engine,
+        shared,
+        notify,
+        cmd_rx,
+        &mut rx,
+        started,
+        pause_guard,
+    )
+    .await;
     forward.abort();
     let _ = peripheral.disconnect().await;
     stop
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn session_loop(
     peripheral: &mut Peripheral,
     engine: &mut Engine,
@@ -437,16 +479,16 @@ async fn session_loop(
     cmd_rx: &mut UnboundedReceiver<Cmd>,
     rx: &mut tokio::sync::mpsc::UnboundedReceiver<btleplug::api::ValueNotification>,
     started: Instant,
+    pause_guard: Option<ScanPauseGuard>,
 ) -> Stop {
-    if let Err(err) = peripheral.discover_services().await {
-        let _ = engine.handle(
-            elapsed_ms(started),
-            InEvent::ConnectFailed {
-                reason: err.to_string(),
-            },
-        );
+    let discover_res = peripheral.discover_services().await;
+    drop(pause_guard);
+    if let Err(err) = discover_res {
+        let reason = err.to_string();
+        let scan_collision = is_scan_collision_error(&reason);
+        let _ = engine.handle(elapsed_ms(started), InEvent::ConnectFailed { reason });
         publish(engine, shared, elapsed_ms(started));
-        return Stop::Lost;
+        return Stop::Lost { scan_collision };
     }
     let measurement = peripheral
         .characteristics()
@@ -456,14 +498,18 @@ async fn session_loop(
     if let Err(err) = perform(peripheral, &actions).await {
         let _ = engine.handle(elapsed_ms(started), InEvent::ConnectFailed { reason: err });
         publish(engine, shared, elapsed_ms(started));
-        return Stop::Lost;
+        return Stop::Lost {
+            scan_collision: false,
+        };
     }
     publish(engine, shared, elapsed_ms(started));
     if actions
         .iter()
         .any(|action| matches!(action, OutAction::Disconnect))
     {
-        return Stop::Lost;
+        return Stop::Lost {
+            scan_collision: false,
+        };
     }
 
     loop {
@@ -496,7 +542,9 @@ async fn session_loop(
                     None => {
                         let _ = engine.handle(elapsed_ms(started), InEvent::LinkLost);
                         publish(engine, shared, elapsed_ms(started));
-                        return Stop::Lost;
+                        return Stop::Lost {
+                            scan_collision: false,
+                        };
                     }
                 }
             }
@@ -505,7 +553,9 @@ async fn session_loop(
                 if peripheral.is_connected().await.ok() == Some(false) {
                     let _ = engine.handle(elapsed_ms(started), InEvent::LinkLost);
                     publish(engine, shared, elapsed_ms(started));
-                    return Stop::Lost;
+                    return Stop::Lost {
+                        scan_collision: false,
+                    };
                 }
                 publish(engine, shared, elapsed_ms(started));
             }

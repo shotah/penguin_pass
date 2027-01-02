@@ -412,6 +412,37 @@ impl CourseChoice {
         )
     }
 
+    /// True when both picks are [`Self::Generated`] with the same terrain, distance, seed, and geometry.
+    ///
+    /// Theme is ignored because the route generation spec does not use it.
+    #[must_use]
+    pub fn same_generator_shape(&self, other: &CourseChoice) -> bool {
+        match (self, other) {
+            (
+                Self::Generated {
+                    terrain: left_terrain,
+                    distance_km: left_km,
+                    seed: left_seed,
+                    geometry: left_geom,
+                    ..
+                },
+                Self::Generated {
+                    terrain: right_terrain,
+                    distance_km: right_km,
+                    seed: right_seed,
+                    geometry: right_geom,
+                    ..
+                },
+            ) => {
+                left_terrain == right_terrain
+                    && left_km == right_km
+                    && left_seed == right_seed
+                    && left_geom == right_geom
+            }
+            _ => false,
+        }
+    }
+
     /// One sentence for the course picker overview.
     ///
     /// A JSON route reads [`Course::description`] from the loaded pack.
@@ -667,6 +698,17 @@ pub struct CourseOption {
     pub map_points: Vec<(f32, f32)>,
 }
 
+impl CourseOption {
+    /// Clone this row with `choice` and `theme` replaced from `choice`.
+    #[must_use]
+    pub fn with_generator_choice(&self, choice: &CourseChoice) -> Self {
+        let mut option = self.clone();
+        option.choice = choice.clone();
+        option.theme = choice.theme_name();
+        option
+    }
+}
+
 /// Default endless picker row and saved-settings seed.
 const ENDLESS_SEED: u64 = 1;
 
@@ -856,6 +898,98 @@ fn remember_pack(id: String, course: Course) {
     cache.insert(id, Some(course));
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct OrganicGeomKey {
+    terrain: TerrainPreset,
+    distance_km: u16,
+    seed: u64,
+}
+
+struct OrganicGeomCache {
+    entries: Vec<(OrganicGeomKey, Course)>,
+}
+
+const ORGANIC_GEOM_CACHE_CAP: usize = 2;
+
+fn organic_geom_cache() -> &'static Mutex<OrganicGeomCache> {
+    static CACHE: OnceLock<Mutex<OrganicGeomCache>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        Mutex::new(OrganicGeomCache {
+            entries: Vec::new(),
+        })
+    })
+}
+
+fn organic_geom_key(choice: &CourseChoice) -> Option<OrganicGeomKey> {
+    match choice {
+        CourseChoice::Generated {
+            terrain,
+            distance_km,
+            seed,
+            geometry: GeneratedGeometry::Organic,
+            ..
+        } => Some(OrganicGeomKey {
+            terrain: *terrain,
+            distance_km: *distance_km,
+            seed: *seed,
+        }),
+        _ => None,
+    }
+}
+
+fn lookup_organic_geometry(key: OrganicGeomKey) -> Option<Course> {
+    let cache = organic_geom_cache()
+        .lock()
+        .unwrap_or_else(|err| err.into_inner());
+    cache
+        .entries
+        .iter()
+        .find(|(entry_key, _)| *entry_key == key)
+        .map(|(_, course)| course.clone())
+}
+
+fn remember_organic_geometry(key: OrganicGeomKey, course: Course) {
+    let mut cache = organic_geom_cache()
+        .lock()
+        .unwrap_or_else(|err| err.into_inner());
+    cache.entries.retain(|(entry_key, _)| *entry_key != key);
+    cache.entries.insert(0, (key, course));
+    cache.entries.truncate(ORGANIC_GEOM_CACHE_CAP);
+}
+
+#[cfg(test)]
+pub(crate) fn clear_organic_geometry_cache_for_tests() {
+    let mut cache = organic_geom_cache()
+        .lock()
+        .unwrap_or_else(|err| err.into_inner());
+    cache.entries.clear();
+}
+
+fn generate_raw_course(
+    choice: &CourseChoice,
+    geometry: GeneratedGeometry,
+) -> Result<Course, String> {
+    let spec = route_spec_for_choice(choice)?;
+    let built = match geometry {
+        GeneratedGeometry::V1 => generate(&spec),
+        GeneratedGeometry::Organic => generate_organic(&spec),
+    };
+    built
+        .map(|route| route.course().clone())
+        .map_err(|err| format!("could not build {}: {err}", choice.label()))
+}
+
+fn apply_generated_meta(choice: &CourseChoice, course: Course) -> Course {
+    let bots = !matches!(choice, CourseChoice::Trail { .. });
+    course.with_meta(CourseMeta {
+        theme: choice.theme_name(),
+        mood: choice.mood_name(),
+        description: choice.description(),
+        bots,
+        ..CourseMeta::default()
+    })
+}
+
 fn scan_route_packs() -> Vec<(String, Course)> {
     let Some(dir) = builtin_routes_dir() else {
         return Vec::new();
@@ -927,24 +1061,18 @@ pub(crate) fn build_course(choice: &CourseChoice, custom: &[RouteEntry]) -> Resu
             .or_else(|| load_pack(id))
             .ok_or_else(|| format!("unknown route '{id}'")),
         CourseChoice::Generated { geometry, .. } | CourseChoice::Trail { geometry, .. } => {
-            let spec = route_spec_for_choice(choice)?;
-            let built = match geometry {
-                GeneratedGeometry::V1 => generate(&spec),
-                GeneratedGeometry::Organic => generate_organic(&spec),
+            let raw = if let Some(key) = organic_geom_key(choice) {
+                if let Some(course) = lookup_organic_geometry(key) {
+                    course
+                } else {
+                    let generated = generate_raw_course(choice, GeneratedGeometry::Organic)?;
+                    remember_organic_geometry(key, generated.clone());
+                    generated
+                }
+            } else {
+                generate_raw_course(choice, *geometry)?
             };
-            built
-                .map(|route| route.course().clone())
-                .map_err(|err| format!("could not build {}: {err}", choice.label()))
-                .map(|course| {
-                    let bots = !matches!(choice, CourseChoice::Trail { .. });
-                    course.with_meta(CourseMeta {
-                        theme: choice.theme_name(),
-                        mood: choice.mood_name(),
-                        description: choice.description(),
-                        bots,
-                        ..CourseMeta::default()
-                    })
-                })
+            Ok(apply_generated_meta(choice, raw))
         }
         CourseChoice::Endless { .. } => Err("endless road is not a course".to_owned()),
     }

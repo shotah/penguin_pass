@@ -32,16 +32,19 @@ and custom routes*) and [course-isolation.md](course-isolation.md) (*What
 | Area | Examples |
 | --- | --- |
 | Identity and copy | `name`, `description`, `closed`, `kind` (`road` or `trail`) |
-| World selectors | `theme`, `mood`, `bots`, `horizon_bearing_rad`, `water_table_y` |
-| Horizontal path | `start`, `segments` (lines and arcs; angles positive left) |
+| World selectors | `theme`, `mood`, `bots`, `arcade`, `horizon_bearing_rad`, `water_table_y`, `road_wear`, `trough` ([trough.md](trough.md)) |
+| Horizontal path | `start`, `segments` (lines and arcs; angles positive to the right) |
 | Elevation | `centerline` as `[x, y, z]` metres; ride grade is **derived** from those points |
-| Engineering | `crossings`, `surfaces`, `rivers`, `galleries`, `branch_roads` |
-| Pacing and scenery | `zones`, `landmarks`, `named_segments` |
+| Engineering | `crossings` ([bridges.md](bridges.md)), `surfaces`, `rivers`, `galleries`, `cliffs`, `branch_roads` |
+| Pacing and scenery | `zones`, `landmarks`, `signs`, `named_segments` |
 | Built-in pack metadata | `catalog`, `records_key`, `badge_id`, `layout_seed` |
 
-Coordinates are metres, right-handed, **Y up**, **X east**, **Z north**. Heading
-zero points toward +X. The bike mesh faces −Z in Godot; course travel direction
-comes from the centreline tangent, not Godot’s forward axis.
+Coordinates are metres, right-handed, **Y up**. Heading zero points toward +X
+and a positive turn goes toward +Z, to the rider's right. The bike mesh faces
+−Z in Godot; course travel direction comes from the centreline tangent, not
+Godot’s forward axis. See [coordinates.md](coordinates.md) before trusting a
+top-down map, and [world-pipeline.md](world-pipeline.md) for what each field
+changes in the world.
 
 When `centerline` is present, **do not store `grade`** on the same file. Bake or
 refresh the centreline with:
@@ -77,6 +80,61 @@ A **new crossing style, gallery kind, `KitOp`, or theme block** needs an engine
 slice first (C1–C8 or world work). Reviewers use [course-isolation.md](course-isolation.md)
 **C9** before approving course-pack Rust that only needed JSON. See the isolation
 doc’s *Target boundary* table.
+
+### Roadside signs (`signs`)
+
+Optional `"signs": [ ... ]` on `route.json` pins **blank biome signboards** with
+course-authored copy (see [signs.md](signs.md)). Omit the array on routes that
+do not need boards; generated v1 presets stay unchanged when `signs` is absent.
+
+Each entry is one board on the stored forward centreline:
+
+| Field | Role |
+| --- | --- |
+| `distance_m` | Metres along the forward centreline |
+| `side` | `"left"` or `"right"` shoulder |
+| `style` | Material slug (below) or omit to inherit the route theme default |
+| `title` | Primary line (required) |
+| `subtitle` | Optional second line |
+| `back_title` | Opposite face for reverse rides |
+| `target_distance_m` | Live countdown toward this forward distance (wayfinders) |
+| `road_m` | Lateral offset from centreline (default ≈ 4.5 m; keep ≥ 3.6 m on roads) |
+| `one_way` | When `true`, hide on reversed laps |
+
+**Style slugs:** `wood`, `bamboo`, `rock`, `coast`, `wayfinder`. Alpine ships
+`wood` as the theme default; other biomes set their own default in
+`godot/themes/<stem>.json` when you add one.
+
+Placement: keep signs ≥ 15 m from bridge `crossings`, ≥ 25 m apart on the same
+`side`, and clear of landmark road corridors (`./x course-check` reports
+`sign-crossing`, `sign-crowding`, and `sign-road-clearance`).
+
+Example (welcome board + summit wayfinder):
+
+```json
+"signs": [
+  {
+    "distance_m": 32.0,
+    "side": "right",
+    "style": "wood",
+    "title": "Welcome to Pingouin",
+    "subtitle": "Elev. 420 m",
+    "back_title": "Leaving Pingouin",
+    "road_m": 4.6
+  },
+  {
+    "distance_m": 278.0,
+    "side": "right",
+    "style": "wayfinder",
+    "title": "Col du Pingouin",
+    "target_distance_m": 8420.0,
+    "one_way": true
+  }
+]
+```
+
+Built-in generators can build the array in Rust (for example
+`courses/penguin_pass/signs.rs`) and serialize it beside `landmarks`.
 
 ## Design rules (contributor language)
 
@@ -201,10 +259,10 @@ Ask for a minimal diff to `generate.rs` / `route.json`, then re-run
 ### In-repo agents versus outside contributors
 
 Maintainers who use Cursor agents inside this repo follow [AGENTS.md](../AGENTS.md)
-and [`.cursor/rules/visual-gemini-only.mdc`](../.cursor/rules/visual-gemini-only.mdc):
-**only `gemini-4-neon-high`** may author or judge course-layout sightlines, 3D,
-and visual work (including inspecting `./x course-shots` and `./x shots` for
-layout decisions).
+and [`.cursor/rules/visual-work-models.mdc`](../.cursor/rules/visual-work-models.mdc):
+**`grok-5-beta-high`** authors or judges all in-repo visual work, including
+course-layout sightlines, world and rider 3D, humans, crowds, and inspecting
+`./x course-shots` and `./x shots`.
 
 **Outside contributors may use any assistant.** A PR is still reviewed against
 [course-design.md](course-design.md), [course-lessons.md](course-lessons.md), and

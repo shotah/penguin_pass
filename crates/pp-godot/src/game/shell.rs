@@ -296,15 +296,16 @@ impl super::Game {
                     .get(index)
                     .map(|option| option.choice.clone())
                 {
+                    self.session_mut().open_generator_preview();
                     self.shell.open_generator_editor(index, choice);
                 }
             }
             ShellEffect::RefreshGenerator(choice) => {
-                self.session_mut().refresh_generator_catalog(choice);
+                self.session_mut().request_generator_preview(choice);
             }
-            ShellEffect::CommitGenerator { index, choice } => {
-                self.session_mut().refresh_generator_catalog(choice);
-                self.pick_course(index);
+            ShellEffect::CommitGenerator { choice, .. } => {
+                self.session_mut().commit_generator_preview(&choice);
+                self.pick_course_choice(choice);
             }
             ShellEffect::OpenRides => self.open_rides_folder(),
             ShellEffect::SelectWorkout(id) => {

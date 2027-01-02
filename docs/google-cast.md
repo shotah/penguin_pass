@@ -171,7 +171,7 @@ default output on Deck so rides stay smooth.
 **Capture.** After the sub-viewport renders, `pp-godot` requests an async
 readback from the viewport texture via `RenderingDevice::texture_get_data_async`,
 mirroring `save_segment_screenshot` in
-[`crates/pp-godot/src/game.rs`](../crates/pp-godot/src/game.rs). Completed
+[`crates/pp-godot/src/game/`](../crates/pp-godot/src/game/). Completed
 buffers replace the pending frame in `pp-cast`. Mirroring skips stale
 frames and frames over the receiver's in-flight budget before encoding.
 If an encoded frame is lost, dependent frames wait for a new key frame.

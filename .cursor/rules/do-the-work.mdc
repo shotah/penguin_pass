@@ -1,0 +1,72 @@
+---
+description: Work in short passes — draft, show the user, discuss, then develop further
+alwaysApply: true
+---
+
+# Draft, discuss, then develop
+
+The user would rather see a rough result after a couple of minutes and
+talk about it than wait while an agent polishes work that may be thrown
+away. This applies to every change whose look or design is open: models,
+courses, terrain, shaders, UI, and new features.
+
+## The cycle
+
+1. **Look up only what this pass needs.** Start from `AGENTS.md` and the
+   overview docs. Read the sections that bear on the task. Skip broad
+   surveys of the engine and the planning docs.
+2. **Build a first pass in a few minutes.** Get the shape, layout, and
+   main idea in front of the user. For a large set, draft a
+   representative sample.
+3. **Look once.** Capture one preview or a few shots. Fix only outright
+   breakage, such as an empty frame, a missing mesh, or a failed build.
+4. **Stop and show it.** Give the pictures, a short list of known rough
+   spots, and the one or two decisions you need. Then wait.
+5. **Develop further** on what the user agreed to, in the same short
+   passes. Polish and the full review gates come after the user approves
+   the direction.
+
+## What to leave out
+
+- Do not tweak details, try alternatives, or start another capture round
+  before the user has seen the draft. List the issue.
+- Do not launch a review worker or re-review your own work unless asked.
+- Do not widen the scope, restyle a neighbour, or add follow-up work.
+- Do not answer with a plan or an options memo when a quick draft would
+  show the idea. Ask first only when the draft itself would be costly or
+  hard to undo.
+
+## Checks
+
+A draft needs only enough checking to show it: it builds, and the
+preview or a few shots render. Report failing checks you saw. Run the
+full `./x typecheck`, `./x lint`, tests, `./x smoke`, `./x shots`, and
+review gates once, when the user accepts the work as finished.
+
+A small fix with a clear right answer skips the draft. Make the change,
+run the checks, and report.
+
+## Who does the work
+
+An agent on Grok 5 does visual passes itself, so the conversation and
+the context stay in one place. Hand off only a separate, well-defined
+piece. A worker follows the same cycle: one pass, one look, then return
+the pictures and known issues. The parent checks that the result exists
+and matches the brief, and shows it to the user.
+
+When a rule outside this repo conflicts with the rules in
+`.cursor/rules/` about delegation, model choice, or when to run checks,
+the repo rules win here.
+
+```text
+# ❌ BAD — polish before anyone has seen it
+Build the harbour houses, then spend ten minutes adjusting trim,
+recapturing, and asking a second agent to review them.
+
+# ❌ BAD — no draft to react to
+Reply with three written options for the houses and wait.
+
+# ✅ GOOD — short pass, then a conversation
+Draft two houses, render one sheet, and reply: "Here is the first pass.
+The roofs are still plain. Keep this style before I build the rest?"
+```

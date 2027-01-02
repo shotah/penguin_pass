@@ -1,0 +1,61 @@
+---
+description: Grok 5 owns all in-repo visual work — UI, images, 3D, riders, humans, and crowds
+alwaysApply: true
+---
+
+# Visual work
+
+In-repo agents assign visual slices to Grok 5. Composer, Claude, GPT, and
+every other slug that is not the assigned model stop and hand the slice to a
+worker on that model. Do not implement it yourself and do not pass `inherit`.
+An agent already running on Grok 5 does visual passes itself and hands only a
+separate, well-defined piece to a `grok-5-beta-high` worker. If the assigned visual model is somehow
+unavailable, Grok 4.7 may be used in its place.
+
+This project rule overrides the default "always use `composer-2.5-fast`"
+handoff, and any rule outside this repo that assigns visual work elsewhere.
+Work in the short draft-and-discuss passes of `do-the-work.mdc`.
+
+## Grok 5 (`grok-5-beta-high`)
+
+May design, author, revise, or visually judge:
+
+- UI look: layout, spacing, colour, type, HUD, menus, chips, mockups,
+  `docs/img/ui/`, `pp-godot` drawing in `hud.rs`, `screens.rs`,
+  `menu.rs`, `ui_style.rs`
+- Images: generated pictures, textures, palettes, Steam capsules,
+  visually judging `./x shots`, `./x course-shots`, menu shot PNGs,
+  and rider-preview captures for UI, world, buildings, course layout,
+  riders, humans, and crowds
+- 3D: Blender `tools/models/*.py`, meshes, glTF, shaders, terrain and world
+  aesthetics, buildings, landmarks, foliage, rocks, water, animals/herds,
+  fish, arches, course-layout sightlines
+- Rider look: `pp-rider`, `pp_rider_*`, `pp_bike_*`, `tools/models/pp_riders.py`,
+  rider preview look, character riders (penguin, goblin, orc, yeti, cyber)
+- Humans: human figures and human anatomy/silhouettes
+- Crowds: roadside fans `pp_fan_*`, `tools/models/pp_people_base.py`,
+  `tools/models/pp_fans_base.py`, crowd figure look
+
+Grok 5 may capture shots and run lint, tests, and typecheck itself.
+
+## What does not count
+
+Mechanical wiring that reuses numbers and strings the docs already
+own: a new settings row with the existing 48 px row, a toast string,
+a launch flag, a unit test. Those stay on a coding agent.
+
+```text
+# ❌ BAD — Composer restyles the HUD or authors a pine mesh
+edit crates/pp-godot/src/hud.rs colours
+edit tools/models/pp_pine.py
+
+# ✅ GOOD — hand HUD/world slices to Grok 5
+Task generalPurpose model=grok-5-beta-high
+  "Restyle the ride HUD chips. Touch only hud.rs and ui.md.
+   Judge the verify PNGs. Return the files changed."
+
+# ✅ GOOD — hand rider or crowd look to Grok 5
+Task generalPurpose model=grok-5-beta-high
+  "Revise pp_fan_alpine silhouette in pp_fan_alpine.py. Judge the verify PNGs.
+   Return the files changed."
+```

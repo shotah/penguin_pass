@@ -20,8 +20,10 @@ use pp_session::TrendDirection;
 use pp_view::shell::{METRICS_ROW_CAP, Screen, ShellRow, ShellView};
 use pp_view::together::{self, Page, TogetherView};
 
+use crate::stepper_click;
 use crate::ui_rows::{self, shell_row};
 use crate::ui_style::{self, Role, Surface, Weight};
+use pp_view::menu::Command;
 
 mod route_map;
 
@@ -43,6 +45,8 @@ pub struct CoursePreview {
     pub theme: String,
     /// Direction row toggles the arrow on the map.
     pub reversed: bool,
+    /// Generator editor pins the preview pane heading; `None` on normal picks.
+    pub editor_heading: Option<String>,
 }
 
 /// Which overlay was painted last, so scroll resets on a real screen change.
@@ -484,6 +488,22 @@ impl Screens {
         }
         let click = Callable::from_object_method(game, "on_menu_close");
         let _ = self.close.connect(&StringName::from("pressed"), &click);
+    }
+
+    /// Stepper `◀` / `▶` on a shell list row when the click hit an arrow.
+    pub fn stepper_command_at_click(
+        &self,
+        index: usize,
+        panel_local_click: Vector2,
+    ) -> Option<Command> {
+        let panel = self.row_panels.get(index)?;
+        let detail = self.row_details.get(index)?;
+        stepper_click::stepper_command_for_row_click(
+            panel,
+            detail,
+            panel_local_click,
+            shell_row::ROW_HEIGHT,
+        )
     }
 
     /// Large centre digits during the shared start countdown.
@@ -1074,7 +1094,12 @@ impl Screens {
         if !on_course {
             return;
         }
-        if view.selected > 0 {
+        if let Some(pin) = previews
+            .iter()
+            .position(|preview| preview.editor_heading.is_some())
+        {
+            self.course_shown = pin;
+        } else if view.selected > 0 {
             let catalog = view.selected - 1;
             if catalog < previews.len() {
                 self.course_shown = catalog;
@@ -1085,6 +1110,7 @@ impl Screens {
             self.course_meta.set_text("");
             self.course_desc.set_text("");
             self.course_elev.set_visible(false);
+            self.course_map.set_visible(false);
             self.course_map.bind_mut().set_route(&[], "", false);
             for mark in &mut self.course_sparks {
                 mark.set_visible(false);
@@ -1094,21 +1120,35 @@ impl Screens {
         let index = self.course_shown.min(previews.len() - 1);
         let preview = &previews[index];
         let list_row = index + 1;
-        let heading = view
-            .rows
-            .get(list_row)
-            .map(|row| row.label.clone())
+        let heading = preview
+            .editor_heading
+            .clone()
+            .or_else(|| view.rows.get(list_row).map(|row| row.label.clone()))
             .unwrap_or_default();
         let meta = preview.meta.clone();
         let description = preview.description.clone();
         let points = preview.map_points.clone();
         let theme = preview.theme.clone();
         let reversed = preview.reversed;
-        let heights = profiles.get(index).map(|profile| spark_heights(profile));
+        let heights = profiles
+            .get(index)
+            .filter(|profile| profile.len() >= 2)
+            .map(|profile| spark_heights(profile));
         self.course_heading.set_text(&heading);
         self.course_meta.set_text(&meta);
         self.course_desc.set_text(&description);
-        self.course_elev.set_visible(heights.is_some());
+        let show_profile = heights.is_some();
+        let show_map = !points.is_empty();
+        self.course_elev.set_visible(show_profile);
+        if let Some(mut row) = self
+            .course_sparks
+            .first()
+            .and_then(|mark| mark.get_parent())
+            .and_then(|node| node.try_cast::<HBoxContainer>().ok())
+        {
+            row.set_visible(show_profile);
+        }
+        self.course_map.set_visible(show_map);
         self.course_map
             .bind_mut()
             .set_route(&points, &theme, reversed);

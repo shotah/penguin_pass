@@ -1,6 +1,16 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, depth_prepass_alpha;
 
+#include "res://shaders/road_haze.gdshaderinc"
+
+varying vec3 world_pos;
+varying float cam_y;
+
+void vertex() {
+    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    cam_y = INV_VIEW_MATRIX[3].y;
+}
+
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -59,15 +69,24 @@ void fragment() {
     NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), photo_norm, has_normal);
     NORMAL_MAP_DEPTH = mix(0.45, 0.36, desert_f) * has_normal;
 
-    ROUGHNESS = mix(0.97, 0.93, centre + edge_t * 0.12);
+    float rough = mix(0.97, 0.93, centre + edge_t * 0.12);
 
     float snow_f = snow_cover * (1.0 - desert_f);
-    float snow_n = vnoise(vec2(along * 0.17, side * 8.3));
-    float edge_snow = smoothstep(0.18, 0.72, edge_t + (snow_n - 0.5) * 0.14);
-    float trail_snow = clamp(snow_f * (edge_snow * 0.88 + (1.0 - centre) * 0.22), 0.0, 0.92);
-    col = mix(col, vec3(0.66, 0.73, 0.82), trail_snow * 0.86);
-    ROUGHNESS = mix(ROUGHNESS, 0.95, trail_snow * 0.80);
+    if (snow_f > 0.001) {
+        float snow_n = vnoise(vec2(along * 0.17, side * 8.3));
+        float edge_snow = smoothstep(0.18, 0.72, edge_t + (snow_n - 0.5) * 0.14);
+        float trail_snow = clamp(snow_f * (edge_snow * 0.88 + (1.0 - centre) * 0.22), 0.0, 0.92);
+        col = mix(col, vec3(0.66, 0.73, 0.82), trail_snow * 0.86);
+        rough = mix(rough, 0.95, trail_snow * 0.80);
+    }
+
+    if (haze_start < 100000.0) {
+        float spec = 0.5;
+        apply_road_haze(length(VERTEX), world_pos.y, cam_y, col, rough, spec);
+        SPECULAR = spec;
+    }
 
     ALBEDO = col;
+    ROUGHNESS = rough;
     ALPHA = 1.0 - verge;
 }

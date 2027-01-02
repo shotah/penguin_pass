@@ -5,25 +5,84 @@ impl super::Game {
         let mut music = MusicPlayer::new_alloc();
         music.set_name("Music");
         self.base_mut().add_child(&music);
-        let scene = if skip_title {
-            MusicScene::Ride
-        } else {
-            MusicScene::Title
-        };
-        self.music_scene = scene;
         let settings = self.session().settings().clone();
         let mute = self.launch.as_ref().is_some_and(|launch| launch.no_music);
         {
             let mut player = music.bind_mut();
             // Volume first, so a silent launch never reads a track.
             player.set_volume_percent(if mute { 0 } else { settings.music_volume });
-            player.set_scene(scene);
             let report = player.set_user_folder(settings.music_folder.as_deref());
             self.music_report = report.summary();
             player.set_mood(self.course_mood());
+            if !skip_title {
+                player.set_scene(MusicScene::Title);
+                self.music_scene = MusicScene::Title;
+            }
         }
         self.music = Some(music);
+        if skip_title {
+            self.music_scene = MusicScene::Ride;
+            self.reset_music_zones();
+            self.sync_music_zone(0.0);
+            if let Some(music) = &mut self.music {
+                music.bind_mut().set_scene(MusicScene::Ride);
+            }
+        }
         self.push_music_report();
+    }
+
+    pub(crate) fn reset_music_zones(&mut self) {
+        self.music_zones.reset();
+    }
+
+    pub(crate) fn sync_music_zone(&mut self, dt: f32) {
+        if self.music_scene != MusicScene::Ride {
+            return;
+        }
+        let (elevation_m, segment_music, zone_music, is_village_lane, route_altitude) = {
+            let session = self.session();
+            let telemetry = session.telemetry();
+            let course = session.course();
+            let play = session.play();
+            let segment = play.active_segment.as_ref().and_then(|active| {
+                course
+                    .and_then(|c| c.named_segment(&active.id))
+                    .and_then(|s| s.music.clone())
+            });
+            let zone = course.and_then(|c| c.zone_at(telemetry.distance_m));
+            let zone_spec = zone.as_ref().and_then(|z| z.music.clone());
+            let village_lane = zone.is_some_and(|z| z.enclosure == ZoneEnclosure::VillageLane);
+            let altitude = course
+                .map(|c| c.music_altitude().to_vec())
+                .unwrap_or_default();
+            (
+                telemetry.elevation_m,
+                segment,
+                zone_spec,
+                village_lane,
+                altitude,
+            )
+        };
+        let segment_music = segment_music.as_deref();
+        let zone_music = zone_music.as_deref();
+        let route_altitude = route_altitude.as_slice();
+        let theme_altitude = &self.active_theme.audio.music_altitude;
+        let input = pp_view::music::ZoneMusicInput {
+            course_mood: self.course_mood(),
+            segment_music,
+            zone_music,
+            is_village_lane,
+            elevation_m,
+            route_altitude,
+            theme_altitude,
+        };
+        if let Some(change) = self.music_zones.update(&input, dt)
+            && let Some(music) = &mut self.music
+        {
+            music
+                .bind_mut()
+                .set_zone_palette(change.palette, change.prompt);
+        }
     }
 
     pub(crate) fn apply_music_settings(&mut self) {
@@ -64,8 +123,20 @@ impl super::Game {
             };
             if scene != self.music_scene {
                 self.music_scene = scene;
-                if let Some(music) = &mut self.music {
-                    music.bind_mut().set_scene(scene);
+                if scene == MusicScene::Ride {
+                    self.reset_music_zones();
+                    self.sync_music_mood();
+                    self.sync_music_zone(0.0);
+                    if let Some(music) = &mut self.music {
+                        music.bind_mut().set_scene(MusicScene::Ride);
+                    }
+                } else {
+                    self.reset_music_zones();
+                    if let Some(music) = &mut self.music {
+                        let mut player = music.bind_mut();
+                        player.set_zone_palette(None, false);
+                        player.set_scene(MusicScene::Title);
+                    }
                 }
             }
         }
@@ -103,6 +174,7 @@ impl super::Game {
             .as_ref()
             .and_then(|music| music.bind().now_playing());
         let Some(title) = title else {
+            self.last_announced = None;
             return;
         };
         if self.last_announced.as_deref() == Some(title.as_str()) {

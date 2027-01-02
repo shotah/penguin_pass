@@ -15,20 +15,26 @@ pub enum CourseMood {
 }
 
 /// Song arrangement tag on a bundled track. Course mood picks a playlist subset.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SongMood {
     /// Peaceful, yoga-studio calm.
     Still,
-    /// Outer space, quiet, eerie emptiness.
-    Void,
-    /// Expansive, building, epic open road.
-    Open,
+    /// Village squares and meadow strolls.
+    Village,
+    /// Sunny, open, inviting tempo.
+    Bright,
     /// Bouncy, playful, sunny or odd.
     Whimsy,
     /// Synth groove, get the ride rolling.
     Cruise,
+    /// Punchy momentum and forward drive.
+    Drive,
+    /// Epic climbs and fanfares.
+    Heroic,
     /// Drums, scary, volcanic intensity.
     Chase,
+    /// Outer space, quiet, eerie emptiness.
+    Void,
 }
 
 impl SongMood {
@@ -36,11 +42,14 @@ impl SongMood {
     pub fn parse(s: &str) -> Option<Self> {
         match s.to_ascii_lowercase().as_str() {
             "still" => Some(Self::Still),
-            "void" => Some(Self::Void),
-            "open" => Some(Self::Open),
+            "village" => Some(Self::Village),
+            "bright" => Some(Self::Bright),
             "whimsy" => Some(Self::Whimsy),
             "cruise" => Some(Self::Cruise),
+            "drive" => Some(Self::Drive),
+            "heroic" => Some(Self::Heroic),
             "chase" => Some(Self::Chase),
+            "void" => Some(Self::Void),
             _ => None,
         }
     }
@@ -49,11 +58,14 @@ impl SongMood {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Still => "still",
-            Self::Void => "void",
-            Self::Open => "open",
+            Self::Village => "village",
+            Self::Bright => "bright",
             Self::Whimsy => "whimsy",
             Self::Cruise => "cruise",
+            Self::Drive => "drive",
+            Self::Heroic => "heroic",
             Self::Chase => "chase",
+            Self::Void => "void",
         }
     }
 }
@@ -135,9 +147,16 @@ impl CourseMood {
     #[must_use]
     pub fn allows_song_mood(self, mood: SongMood) -> bool {
         match self {
-            Self::Solitary => matches!(mood, SongMood::Still | SongMood::Void | SongMood::Open),
-            Self::Cruising => matches!(mood, SongMood::Open | SongMood::Cruise | SongMood::Whimsy),
-            Self::Energetic => matches!(mood, SongMood::Chase | SongMood::Cruise),
+            Self::Solitary => matches!(mood, SongMood::Still | SongMood::Void),
+            Self::Cruising => {
+                matches!(
+                    mood,
+                    SongMood::Village | SongMood::Bright | SongMood::Cruise
+                )
+            }
+            Self::Energetic => {
+                matches!(mood, SongMood::Drive | SongMood::Heroic | SongMood::Chase)
+            }
         }
     }
 
@@ -158,6 +177,101 @@ impl CourseMood {
             Self::Solitary => "Solitary",
         }
     }
+}
+
+/// Ride palette: granular moods, one bundled file, or silence for ambience.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MusicPalette {
+    /// Play bundled tracks matching any of these granular moods.
+    Moods(Vec<SongMood>),
+    /// Play one dedicated bundled track by bare file name (e.g. `"battle-theme-a.mp3"`).
+    Track(String),
+    /// Fade music out so ambient world sound owns this zone.
+    Silent,
+}
+
+impl MusicPalette {
+    #[must_use]
+    pub fn from_course_mood(mood: CourseMood) -> Self {
+        let mut moods = Vec::new();
+        for candidate in [
+            SongMood::Still,
+            SongMood::Village,
+            SongMood::Bright,
+            SongMood::Whimsy,
+            SongMood::Cruise,
+            SongMood::Drive,
+            SongMood::Heroic,
+            SongMood::Chase,
+            SongMood::Void,
+        ] {
+            if mood.allows_song_mood(candidate) {
+                moods.push(candidate);
+            }
+        }
+        moods.sort();
+        moods.dedup();
+        Self::Moods(moods)
+    }
+
+    #[must_use]
+    pub fn parse(spec: &str) -> Option<Self> {
+        let trimmed = spec.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        if trimmed.eq_ignore_ascii_case("silent") {
+            return Some(Self::Silent);
+        }
+        if let Some(mood) = CourseMood::parse(trimmed) {
+            return Some(Self::from_course_mood(mood));
+        }
+        const TRACK_PREFIX: &str = "track:";
+        if trimmed.len() > TRACK_PREFIX.len()
+            && trimmed
+                .as_bytes()
+                .get(..TRACK_PREFIX.len())
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(TRACK_PREFIX.as_bytes()))
+            && !trimmed.contains(',')
+        {
+            let file = trimmed[TRACK_PREFIX.len()..].trim();
+            if pp_theme::is_valid_music_spec(trimmed) {
+                return Some(Self::Track(file.to_ascii_lowercase()));
+            }
+            return None;
+        }
+        let mut moods = Vec::new();
+        for token in trimmed.split(',') {
+            let parsed = SongMood::parse(token.trim())?;
+            moods.push(parsed);
+        }
+        if moods.is_empty() {
+            return None;
+        }
+        moods.sort();
+        moods.dedup();
+        Some(Self::Moods(moods))
+    }
+
+    #[must_use]
+    pub fn allows(&self, track: &TrackInfo) -> bool {
+        match self {
+            Self::Silent => false,
+            Self::Track(file) => track_matches_file(track, file),
+            Self::Moods(moods) => {
+                track.moods.is_empty() || track.moods.iter().any(|m| moods.contains(m))
+            }
+        }
+    }
+}
+
+#[must_use]
+pub(crate) fn track_matches_file(track: &TrackInfo, file: &str) -> bool {
+    track
+        .path
+        .rsplit('/')
+        .next()
+        .is_some_and(|name| name.eq_ignore_ascii_case(file))
 }
 
 /// One file the player can start.

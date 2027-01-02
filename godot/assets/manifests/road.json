@@ -753,6 +753,406 @@
       "notes": "Climb/sprint segment start arch with buried stone footings. tools/models/pp_road_props.py."
     },
     {
+      "id": "pp_sign_bamboo",
+      "pack": "penguin-pass",
+      "kind": "road_prop",
+      "path": "res://assets/penguin-pass/models/pp_sign_bamboo.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7968,
+      "height_m": 4.014,
+      "footprint_radius_m": 1.191,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Front blank signboard face at glTF +Z (+0.048 m), back blank face at glTF -Z (-0.048 m); unobstructed 1.80 x 0.80 m text zone centered at Y = 1.85 m; buried mossy-karst and bamboo footings to Y = -0.90 m.",
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.19,
+        -0.9,
+        -0.357
+      ],
+      "aabb_size_m": [
+        2.38,
+        4.014,
+        0.714
+      ],
+      "surfaces": [
+        {
+          "material": "BambooCulm",
+          "triangles": 2124,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "BambooRoasted",
+          "triangles": 2808,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PalmThatch",
+          "triangles": 616,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignBoardCream",
+          "triangles": 12,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WovenCane",
+          "triangles": 64,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RattanLashing",
+          "triangles": 1920,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "KarstStone",
+          "triangles": 424,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Double-sided tropical bamboo roadside signboard (blank 1.80 x 0.80 m cream plaque centered at Y = 1.85 m, faces at glTF +/-0.048 m) with segmented bamboo culm posts, flared node rings, rattan X-lashings, flared two-tier palm-thatch rain cap, protruding bamboo ridge pole, and buried mossy karst collar footings to Y = -0.90 m. tools/models/pp_sign_bamboo.py."
+    },
+    {
+      "id": "pp_sign_coast",
+      "pack": "penguin-pass",
+      "kind": "road_prop",
+      "path": "res://assets/penguin-pass/models/pp_sign_coast.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3976,
+      "height_m": 3.645,
+      "footprint_radius_m": 1.194,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Ground contact at Y = 0.0 m; buried pier pilings and seawall granite cobble collars to Y = -0.90 m; flat double-sided blank board faces at glTF Z = +0.042 m (front) and -0.042 m (back), 1.80 x 0.80 m text zone centered at Y = 1.80 m.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.194,
+        -0.9,
+        -0.228
+      ],
+      "aabb_size_m": [
+        2.388,
+        3.645,
+        0.531
+      ],
+      "surfaces": [
+        {
+          "material": "SignCoastPlank",
+          "triangles": 56,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignCoastTrim",
+          "triangles": 288,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignPierTimber",
+          "triangles": 520,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignRopeHemp",
+          "triangles": 1984,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignSeawallStone",
+          "triangles": 440,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignHarbourIron",
+          "triangles": 688,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Coastal boardwalk and harbour roadside signboard with twin weathered pier piling posts, rounded iron-hooped bollard caps, chunky nautical hemp rope collars, buried coastal seawall granite cobble collars (-0.90 m), slate-blue arched frame with driftwood drip cap, forged-iron outer strap brackets and knee braces, and flat double-sided salt-bleached blank plank faces for runtime Label3D text (1.80 x 0.80 m at Y = 1.80 m, Z = +/-0.042 m). tools/models/pp_sign_coast.py."
+    },
+    {
+      "id": "pp_sign_rock",
+      "pack": "penguin-pass",
+      "kind": "road_prop",
+      "path": "res://assets/penguin-pass/models/pp_sign_rock.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2464,
+      "height_m": 3.106,
+      "footprint_radius_m": 1.165,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Ground contact at Y = 0.0; -0.90 m buried monolith and cairn footings; single-sided blank recessed front plaque facing glTF +Z at Z = +0.210 m (1.50 x 0.90 m text zone centered at Y = 1.45 m).",
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.164,
+        -0.9,
+        -0.595
+      ],
+      "aabb_size_m": [
+        2.329,
+        3.106,
+        1.185
+      ],
+      "surfaces": [
+        {
+          "material": "SteleStone",
+          "triangles": 264,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SteleFrame",
+          "triangles": 268,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignPlaque",
+          "triangles": 12,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CairnRock",
+          "triangles": 1744,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignIron",
+          "triangles": 176,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Single-sided carved stone stele roadside signboard (~2.21 m above ground, -0.90 m buried monolith and flared cairn footings) with a flat blank recessed warm-slate granite plaque facing glTF +Z (1.50 x 0.90 m text zone centered at Y = 1.45 m, surface Z = +0.210 m), chamfered warm weathered-stone border frame, sill corbels, forged-iron corner studs, and flanking stacked trail-cairn boulders. tools/models/pp_sign_rock.py."
+    },
+    {
+      "id": "pp_sign_wayfinder",
+      "pack": "penguin-pass",
+      "kind": "road_prop",
+      "path": "res://assets/penguin-pass/models/pp_sign_wayfinder.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1164,
+      "height_m": 4.06,
+      "footprint_radius_m": 1.188,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Ground at Y = 0.0; buried granite cairn footing to Y = -0.90 m; height above ground 3.16 m. Double-sided blank arrow blade centered at (0.0, 2.15 m), faces at glTF Z = +/-0.105 m (1.65 x 0.50 m clear text zone), arrow tip pointing +X.",
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.975,
+        -0.9,
+        -0.44
+      ],
+      "aabb_size_m": [
+        2.157,
+        4.06,
+        0.88
+      ],
+      "surfaces": [
+        {
+          "material": "SignStone",
+          "triangles": 116,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignWood",
+          "triangles": 244,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignIron",
+          "triangles": 776,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignPaintFace",
+          "triangles": 12,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignPaintTip",
+          "triangles": 16,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Double-sided travel-poster roadside directional distance wayfinder signpost: battered granite cairn plinth buried to -0.90 m, stout chamfered oak post, welded wrought-iron S-scroll + C-volute brackets, pitched alpine weather cap with forged-iron finial, and wide sun-yellow/cream blank arrow blade framed in mitered oak & forged iron with ember-terracotta chevron tip (+X). tools/models/pp_sign_wayfinder.py."
+    },
+    {
+      "id": "pp_sign_wood",
+      "pack": "penguin-pass",
+      "kind": "road_prop",
+      "path": "res://assets/penguin-pass/models/pp_sign_wood.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1400,
+      "height_m": 3.875,
+      "footprint_radius_m": 1.199,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Ground at Y = 0.0; buried granite footings and larch post cores to Y = -0.90 m; double-sided blank 1.90 x 0.85 m honey-larch plank board centered at Y = 1.85 m with front face at glTF +Z = +0.040 m and back face at glTF -Z = -0.040 m.",
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.178,
+        -0.9,
+        -0.299
+      ],
+      "aabb_size_m": [
+        2.355,
+        3.875,
+        0.599
+      ],
+      "surfaces": [
+        {
+          "material": "SignStone",
+          "triangles": 200,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignLarchDark",
+          "triangles": 212,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignLarchWarm",
+          "triangles": 440,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignBoardHoney",
+          "triangles": 112,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignShingleRoof",
+          "triangles": 24,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignIron",
+          "triangles": 376,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignSnow",
+          "triangles": 36,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Double-sided alpine roadside wooden welcome signboard with twin chamfered weathered-larch posts, stepped granite footing collars, diagonal knee braces, pitched split-shingle weather hood with subtle snow trim, and blank warm honey-larch horizontal planks for runtime Label3D text. tools/models/pp_sign_wood.py."
+    },
+    {
       "id": "pp_start_arch",
       "pack": "penguin-pass",
       "kind": "arch",

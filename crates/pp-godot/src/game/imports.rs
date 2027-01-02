@@ -21,7 +21,7 @@ pub(crate) use godot::global::MouseButton;
 pub(crate) use godot::obj::{Base, Gd, WithBaseField};
 pub(crate) use godot::prelude::*;
 pub(crate) use pp_core::{Telemetry, TrainerSample};
-pub(crate) use pp_course::{Course, CrossingStyle, PathSample, is_route_id};
+pub(crate) use pp_course::{Course, CrossingStyle, PathSample, ZoneEnclosure, is_route_id};
 pub(crate) use pp_session::{RideCommand, Session, Settings};
 
 pub(crate) use crate::camera::ChaseDynamics;

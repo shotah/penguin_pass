@@ -47,11 +47,13 @@ harbour streets and the Fish Quay dock.
 | Manifest rows, kit JSON, theme scatter, `docs/assets.md` credits | Coding workers after a mesh is accepted | `godot/assets/manifests/*.json`, `godot/kits/*.json`, `godot/themes/harbour.json` |
 | This planning file | Planning slice | `docs/courses/harbour-kit.md` |
 
+> The per-model worker splits in this plan are historical. Current practice
+> allows a related family in one pass and shows the user a draft first
+> ([`.cursor/rules/do-the-work.mdc`](../../.cursor/rules/do-the-work.mdc)).
+
 Rules:
 
-- **Until 1 January 2027**, mesh authoring is **Grok 4.7 XH**. One mesh
-  id and one pass per worker. Do not bundle two ids, a draft and a
-  final, or a mesh plus a kit, in one worker.
+- Mesh authoring is **Grok 5**. One model or related family per pass; keep draft and final apart.
 - **One id per pass.** Each new mesh owns one
   `tools/models/<id>.py`. A later worker may import helpers from an
   earlier sibling script read-only. It must not rewrite that sibling
@@ -424,7 +426,7 @@ riverside-town meshes are listed in [assets.md](../assets.md).
 
 ## Draft then final waves
 
-One id per worker. Draft waves finish before that id's final wave.
+Draft waves finish before that id's final wave.
 Warehouse **draft** lands before any Tidewater reuse of
 `pp_harbour_warehouse`. Architecture drafts after the warehouse draft
 reuse its textures read-only.
@@ -452,7 +454,7 @@ D2–D5 may run in parallel after D1. D6 may run in parallel with D1.
 Final waves F1–F6 may run in parallel after their own drafts. Never
 assign two ids, or a draft and a final, to one worker.
 
-Until 1 January 2027 each mesh wave is a Grok 4.7 XH worker.
+Each mesh wave is a Grok 5 worker.
 
 Preview gate for every draft and every final: EEVEE turntable under
 `tools/models/previews/`, 35° slope check for buried plinths, roots,
@@ -465,9 +467,9 @@ This file does not start that work. When a later session implements
 the kit, the order is:
 
 1. Warehouse draft (D1), including shared harbour material PNGs.
-2. Remaining drafts (D2–D6), one id per worker.
+2. Remaining drafts (D2–D6).
 3. Tidewater may reuse the warehouse draft on `harbour_front`.
-4. Finals F1–F6, one id per worker.
+4. Finals F1–F6.
 5. Manifest rows, credits, kits, then theme `harbour`.
 6. Harbour Crit generator work stays on
    [harbour-crit.md](harbour-crit.md) after kits exist on disk.

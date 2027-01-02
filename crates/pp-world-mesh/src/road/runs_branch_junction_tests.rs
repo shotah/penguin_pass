@@ -111,7 +111,7 @@ fn branch_roads_build_flared_ribbons_stage_sign_and_gate_and_clear_junction() {
     assert_eq!(runs[0].index, 10);
     assert_eq!(runs[1].kind, RoadRunKind::RoadGravel);
     assert_eq!(runs[1].index, 11);
-    for run in &runs {
+    for (run, polyline) in runs.iter().zip(field.branch_roads()) {
         assert!(
             !run.mesh.positions.is_empty(),
             "branch run should emit triangles"
@@ -119,6 +119,9 @@ fn branch_roads_build_flared_ribbons_stage_sign_and_gate_and_clear_junction() {
         assert_eq!(run.mesh.positions.len(), run.mesh.normals.len());
         assert_eq!(run.mesh.positions.len(), run.mesh.uvs.len());
         assert_eq!(run.mesh.tangents.len(), run.mesh.positions.len() * 4);
+        let at_m = polyline.branch.at_m;
+        assert_eq!(run.travel_start_m, at_m);
+        assert_eq!(run.travel_end_m, at_m);
     }
 
     // Verify flared apron width, starting tuck below main asphalt, terrain-hugging lift,
@@ -404,7 +407,7 @@ fn penguin_pass_all_seven_branch_junctions_clear_banked_asphalt_and_hug_terrain(
     let samples_godot = sample_centerline(&course);
     let samples = center_points_from_samples(&samples_godot);
     let crossing_spans = crossing_travel_spans(&course);
-    let main_runs = plan_road_runs(&course, &samples, &crossing_spans);
+    let main_runs = plan_road_runs(&course, &samples, &crossing_spans, &Default::default());
     assert!(
         main_runs.iter().all(|run| !run.is_branch),
         "main road runs must have is_branch = false so they draw ahead of branch spurs"

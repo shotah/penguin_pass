@@ -7,10 +7,11 @@
 
 glob_matcher: doublestar
 
-# fmt does not compile, so it overlaps clippy instead of waiting on
-# cargo's build lock. workflows and whitespace do not touch target/.
+# fmt and whitespace rewrite staged files, so they run first. clippy
+# compiles after the tree is formatted. workflows does not touch the
+# tree and overlaps clippy.
 pre-commit:
-  parallel: true
+  piped: true
   jobs:
     - name: fmt
       tags:
@@ -24,34 +25,38 @@ pre-commit:
         - "**/clippy.toml"
         - "**/.cargo/config"
         - "**/.cargo/config.toml"
-      run: ./x fmt
-
-    - name: clippy
-      tags:
-        - clippy
-      glob:
-        - "**/*.rs"
-        - "**/Cargo.toml"
-        - "**/Cargo.lock"
-        - "**/rust-toolchain.toml"
-        - "**/rustfmt.toml"
-        - "**/clippy.toml"
-        - "**/.cargo/config"
-        - "**/.cargo/config.toml"
-      run: ./x clippy
-
-    - name: workflows
-      tags:
-        - workflows
-      glob:
-        - ".github/**/*.yml"
-        - ".github/**/*.yaml"
-      run: podman run --rm -v "$PWD:/repo:ro" -w /repo docker.io/rhysd/actionlint:1.7.12 -color
+      run: python3 tools/fix-staged-fmt.py
 
     - name: whitespace
       tags:
         - whitespace
       run: python3 tools/fix-staged-whitespace.py
+
+    - name: checks
+      group:
+        parallel: true
+        jobs:
+          - name: clippy
+            tags:
+              - clippy
+            glob:
+              - "**/*.rs"
+              - "**/Cargo.toml"
+              - "**/Cargo.lock"
+              - "**/rust-toolchain.toml"
+              - "**/rustfmt.toml"
+              - "**/clippy.toml"
+              - "**/.cargo/config"
+              - "**/.cargo/config.toml"
+            run: ./x clippy
+
+          - name: workflows
+            tags:
+              - workflows
+            glob:
+              - ".github/**/*.yml"
+              - ".github/**/*.yaml"
+            run: podman run --rm -v "$PWD:/repo:ro" -w /repo docker.io/rhysd/actionlint:1.7.12 -color
 
 # One after the other. typecheck and test-unit share target/ and cargo's
 # build lock, so two containers at once wait on each other.

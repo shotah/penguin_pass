@@ -46,6 +46,12 @@ func _on_frame() -> void:
 		if _position() > 0.05 or _frames > 180:
 			_check_volume_and_folder()
 		return
+	if _phase == 31:
+		if str(_player.now_playing()).is_empty():
+			_finish_zone_music_silent()
+		elif _frames > 300:
+			_fail("silent zone did not fade and clear now_playing")
+		return
 	if _phase == 4 and _frames >= 20:
 		_player.free()
 		_phase = 5
@@ -193,6 +199,42 @@ func _check_volume_and_folder() -> void:
 	if _position() <= 0.05 and _position_seen <= 0.05:
 		_fail("ride audio did not decode")
 		return
+	_check_zone_music()
+
+
+func _check_zone_music() -> void:
+	_player.set_user_folder("")
+	_player.set_scene("ride")
+	if int(_player.track_count()) != _playlist_count:
+		_fail("zone override baseline track_count %s" % _player.track_count())
+		return
+	_player.set_zone_music("village")
+	if int(_player.track_count()) != 4:
+		_fail("village palette track_count %s, expected 4" % _player.track_count())
+		return
+	_player.set_zone_music("track:battle-theme-a.mp3")
+	if str(_player.now_playing()) != "Battle Theme A":
+		_fail("track override now playing '%s'" % _player.now_playing())
+		return
+	_player.set_zone_music("silent")
+	_phase = 31
+	_frames = 0
+
+
+func _finish_zone_music_silent() -> void:
+	if str(_player.now_playing()) != "":
+		_fail("silent zone left now_playing '%s'" % _player.now_playing())
+		return
+	_player.set_zone_music("")
+	if int(_player.track_count()) != _playlist_count:
+		_fail("cleared zone override track_count %s" % _player.track_count())
+		return
+	_phase = 3
+	_frames = 0
+	_check_volume_and_folder_rest()
+
+
+func _check_volume_and_folder_rest() -> void:
 	var bus := AudioServer.get_bus_index("Music")
 	_player.set_volume_percent(0)
 	if not AudioServer.is_bus_mute(bus):
@@ -235,6 +277,7 @@ func _check_volume_and_folder() -> void:
 	if str(_player.now_playing()) != "copied track":
 		_fail("user folder now playing '%s'" % _player.now_playing())
 		return
+	_player.set_zone_music("")
 	_player.set_scene("title")
 	if str(_player.now_playing()) != _title:
 		_fail("user folder replaced the title track")

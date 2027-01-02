@@ -6,7 +6,11 @@ use pp_world::Field;
 
 use crate::terrain::{closed_course_field, sample_centerline};
 
-use super::{furniture_lateral_sides, plan_zone_furniture, river_favors_right};
+use super::{
+    furniture_lateral_sides, plan_posts, plan_zone_furniture, river_favors_right,
+    zone_has_barrier_on_side,
+};
+use crate::scenery::build_guard_rails_data;
 use crate::terrain::crossing_travel_spans;
 use pp_course::{CourseZone, CutSide, LandmarkSide, RoadFurniture, ZoneEnclosure};
 use pp_world::{PlacedLandmark, SiteKind};
@@ -273,6 +277,7 @@ fn plan_zone_furniture_places_snow_fence_and_snow_poles_and_skips_hazards() {
         furniture,
         scatter_density: 1.0,
         crowds: pp_course::CrowdDensity::Low,
+        music: None,
     };
     assert_eq!(
         furniture_lateral_sides(&sample_zone(
@@ -592,4 +597,333 @@ fn plan_zone_furniture_spanning_landmark_does_not_clear_zone_furniture() {
             .any(|p| (48.0..=52.0).contains(&f64::from(p.position[0]))),
         "spanning landmarks must not punch a zone-furniture frontage gap"
     );
+}
+
+#[test]
+fn plan_zone_furniture_parapet_uses_alpine_parapet_asset() {
+    let json = line_course_json(
+        r#",
+            "zones": [{
+                "id": "balcony",
+                "start_m": 30.0,
+                "end_m": 90.0,
+                "enclosure": "open-right",
+                "furniture": "parapet"
+            }]"#,
+    );
+    let course = Course::from_str(&json).expect("parapet zone");
+    let field = field_for(&course);
+    let furniture = plan_zone_furniture(&course, &field, &[], &[]);
+    assert!(!furniture.is_empty());
+    assert!(
+        furniture.iter().all(|p| p.prop_id == "pp_alpine_parapet"),
+        "parapet zones should tile pp_alpine_parapet"
+    );
+}
+
+#[test]
+fn pass_bollards_and_timber_rail_open_valley_edge_and_block_guardrails() {
+    let sample_zone = |enclosure, furniture| CourseZone {
+        id: "edge".to_owned(),
+        start_m: 0.0,
+        end_m: 100.0,
+        enclosure,
+        cut_side: CutSide::None,
+        furniture,
+        scatter_density: 1.0,
+        crowds: pp_course::CrowdDensity::Low,
+        music: None,
+    };
+    assert_eq!(
+        furniture_lateral_sides(&sample_zone(
+            ZoneEnclosure::OpenLeft,
+            RoadFurniture::PassBollards,
+        )),
+        (true, false)
+    );
+    assert_eq!(
+        furniture_lateral_sides(&sample_zone(
+            ZoneEnclosure::OpenRight,
+            RoadFurniture::TimberRail,
+        )),
+        (false, true)
+    );
+    assert_eq!(
+        furniture_lateral_sides(&sample_zone(
+            ZoneEnclosure::Open,
+            RoadFurniture::PassBollards,
+        )),
+        (true, true)
+    );
+    assert_eq!(
+        furniture_lateral_sides(&sample_zone(
+            ZoneEnclosure::CanyonCut,
+            RoadFurniture::TimberRail,
+        )),
+        (false, false)
+    );
+
+    let json = line_course_json(
+        r#",
+            "zones": [{
+                "id": "open_right_bollards",
+                "start_m": 0.0,
+                "end_m": 240.0,
+                "enclosure": "open-right",
+                "furniture": "pass-bollards"
+            }],
+            "surfaces": [{"start_m": 0.0, "length_m": 240.0, "surface": "smooth"}]"#,
+    );
+    let course = Course::from_str(&json).expect("pass-bollards course");
+    let field = field_for(&course);
+    assert!(
+        zone_has_barrier_on_side(&course, 120.0, LandmarkSide::Right),
+        "pass-bollards on open-right should block the open valley edge (right)"
+    );
+    assert!(
+        !zone_has_barrier_on_side(&course, 120.0, LandmarkSide::Left),
+        "pass-bollards on open-right should not claim the enclosed side"
+    );
+    let furniture = plan_zone_furniture(&course, &field, &[], &[]);
+    assert!(
+        furniture.iter().any(|p| p.prop_id == "pp_pass_bollards"),
+        "expected pass bollard tiles along the open verge"
+    );
+
+    let radius = 40.0_f64;
+    let lap_m = radius * std::f64::consts::TAU;
+    let arc_json = format!(
+        r#"{{
+            "name": "Open-left bollard curve",
+            "closed": false,
+            "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+            "segments": [{{"type": "arc", "radius_m": {radius}, "angle_rad": {tau}}}],
+            "grade": [{{"type": "hold", "length_m": {lap_m}, "grade_pct": 0.0}}],
+            "zones": [{{
+                "id": "open_left_bollards",
+                "start_m": 0.0,
+                "end_m": {lap_m},
+                "enclosure": "open-left",
+                "furniture": "pass-bollards"
+            }}],
+            "surfaces": [{{"start_m": 0.0, "length_m": {lap_m}, "surface": "smooth"}}]
+        }}"#,
+        radius = radius,
+        tau = std::f64::consts::TAU,
+        lap_m = lap_m,
+    );
+    let arc_course = Course::from_str(&arc_json).expect("arc pass-bollards");
+    let arc_field = field_for(&arc_course);
+    let bare_arc_json = format!(
+        r#"{{
+            "name": "Bare curve",
+            "closed": false,
+            "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+            "segments": [{{"type": "arc", "radius_m": {radius}, "angle_rad": {tau}}}],
+            "grade": [{{"type": "hold", "length_m": {lap_m}, "grade_pct": 0.0}}],
+            "surfaces": [{{"start_m": 0.0, "length_m": {lap_m}, "surface": "smooth"}}]
+        }}"#,
+        radius = radius,
+        tau = std::f64::consts::TAU,
+        lap_m = lap_m,
+    );
+    let bare_arc = Course::from_str(&bare_arc_json).expect("bare arc");
+    let bare_field = field_for(&bare_arc);
+    let blocked_posts = build_guard_rails_data(&arc_course, &arc_field)
+        .iter()
+        .map(|rails| rails.mesh.positions.len())
+        .sum::<usize>();
+    let bare_posts = build_guard_rails_data(&bare_arc, &bare_field)
+        .iter()
+        .map(|rails| rails.mesh.positions.len())
+        .sum::<usize>();
+    assert!(
+        blocked_posts < bare_posts,
+        "pass-bollards on open-left should suppress procedural guardrails on the protected bend side (blocked={blocked_posts} bare={bare_posts})"
+    );
+}
+
+#[test]
+fn pass_bollards_on_climb_roll_and_tile_endpoints_meet() {
+    const GRADE_PCT: f64 = 7.8;
+    const LENGTH_M: f64 = 120.0;
+    const STEP_M: f64 = 4.0;
+    let json = format!(
+        r#"{{
+            "name": "Climbing bollards",
+            "closed": false,
+            "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+            "segments": [{{"type": "line", "length_m": {LENGTH_M}}}],
+            "grade": [{{"type": "hold", "length_m": {LENGTH_M}, "grade_pct": {GRADE_PCT}}}],
+            "zones": [{{
+                "id": "climb_bollards",
+                "start_m": 8.0,
+                "end_m": 80.0,
+                "enclosure": "open-right",
+                "furniture": "pass-bollards"
+            }}],
+            "surfaces": [{{"start_m": 0.0, "length_m": {LENGTH_M}, "surface": "smooth"}}]
+        }}"#
+    );
+    let course = Course::from_str(&json).expect("climbing pass-bollards");
+    let field = field_for(&course);
+    let mut pieces: Vec<_> = plan_zone_furniture(&course, &field, &[], &[])
+        .into_iter()
+        .filter(|p| p.prop_id == "pp_pass_bollards")
+        .collect();
+    assert!(pieces.len() >= 3, "expected several bollard tiles");
+
+    for piece in &pieces {
+        assert!(
+            piece.roll < 0.0,
+            "climbing verge tiles should pitch negative roll, got {}",
+            piece.roll
+        );
+        let expected_grade_roll = -(GRADE_PCT as f32 / 100.0).atan();
+        assert!(
+            (piece.roll - expected_grade_roll).abs() < 0.04,
+            "roll {:.4} should track road grade (~{expected_grade_roll:.4})",
+            piece.roll
+        );
+    }
+
+    let half = (STEP_M * 0.5) as f32;
+    let tangent = course.tangent_at(40.0);
+    let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+        .sqrt()
+        .max(1.0e-6) as f32;
+    let tx = tangent[0] as f32 / horiz;
+    let tz = tangent[2] as f32 / horiz;
+    pieces.sort_by(|a, b| {
+        (a.position[0] * tx + a.position[2] * tz)
+            .partial_cmp(&(b.position[0] * tx + b.position[2] * tz))
+            .unwrap()
+    });
+    for pair in pieces.windows(2) {
+        let a = &pair[0];
+        let b = &pair[1];
+        let y_fwd_a = field.height(a.position[0] + tx * half, a.position[2] + tz * half);
+        let y_back_b = field.height(b.position[0] - tx * half, b.position[2] - tz * half);
+        assert!(
+            (y_fwd_a - y_back_b).abs() < 0.02,
+            "adjacent tile chain ends should meet within 2 cm (gap {:.4} m)",
+            (y_fwd_a - y_back_b).abs()
+        );
+    }
+}
+
+#[test]
+fn wood_fence_runs_get_one_post_on_each_open_end() {
+    let json = line_course_json(
+        r#",
+            "zones": [{
+                "id": "fence_lane",
+                "start_m": 20.0,
+                "end_m": 140.0,
+                "enclosure": "village-lane",
+                "furniture": "wood-fence"
+            }]"#,
+    );
+    let course = Course::from_str(&json).expect("zoned line");
+    let field = field_for(&course);
+    let landmarks = vec![roadside_landmark(&course, 80.0, 32.0, 26.0, "farmstead")];
+    let furniture = plan_zone_furniture(&course, &field, &[], &landmarks);
+    for right in [false, true] {
+        let xs = |id: &str| {
+            let mut xs: Vec<f32> = furniture
+                .iter()
+                .filter(|p| p.prop_id == id && (p.position[2] > 0.0) == right)
+                .map(|p| p.position[0])
+                .collect();
+            xs.sort_by(f32::total_cmp);
+            xs
+        };
+        let tiles = xs("pp_fence");
+        let caps = xs("pp_fence_post");
+        // Joint posts sit on the far (+X here) end, so each run starts with a cap.
+        let starts: Vec<f32> = tiles
+            .iter()
+            .enumerate()
+            .filter(|&(i, &x)| i == 0 || x - tiles[i - 1] > 4.5)
+            .map(|(_, &x)| x - 2.0)
+            .collect();
+        assert_eq!(starts.len(), if right { 2 } else { 1 });
+        assert_eq!(caps.len(), starts.len());
+        for (cap, start) in caps.iter().zip(&starts) {
+            assert!(
+                (cap - start).abs() < 0.05,
+                "cap at {cap}, run starts at {start}"
+            );
+        }
+    }
+}
+
+#[test]
+fn paved_street_skips_zone_furniture_posts_and_blocks_both_verges() {
+    let json = line_course_json(
+        r#",
+            "zones": [{
+                "id": "main_street",
+                "start_m": 0.0,
+                "end_m": 240.0,
+                "furniture": "paved-street"
+            }],
+            "surfaces": [{"start_m": 0.0, "length_m": 240.0, "surface": "smooth"}]"#,
+    );
+    let course = Course::from_str(&json).expect("paved-street course");
+    let field = field_for(&course);
+    assert!(
+        zone_has_barrier_on_side(&course, 120.0, LandmarkSide::Left),
+        "paved-street should block automatic roadside fans on the left"
+    );
+    assert!(
+        zone_has_barrier_on_side(&course, 120.0, LandmarkSide::Right),
+        "paved-street should block automatic roadside fans on the right"
+    );
+    assert!(
+        plan_zone_furniture(&course, &field, &[], &[]).is_empty(),
+        "paved-street should not spawn automatic zone furniture"
+    );
+    assert!(
+        plan_posts(&course, &field).is_empty(),
+        "paved-street should not spawn reflector posts or milestones"
+    );
+}
+
+fn horizontal_distance_xz(a: [f32; 3], b: [f32; 3]) -> f32 {
+    (a[0] - b[0]).hypot(a[2] - b[2])
+}
+
+#[test]
+fn baked_posts_furniture_and_guard_rails_carry_plausible_distances() {
+    let course = Course::penguin_pass();
+    let field = field_for(&course);
+    let crossing_spans = crossing_travel_spans(&course);
+    let furniture = plan_zone_furniture(&course, &field, &crossing_spans, &[]);
+    let posts = plan_posts(&course, &field);
+    let guard_rails = build_guard_rails_data(&course, &field);
+    const MAX_HORIZ_M: f32 = 12.0;
+
+    for post in &posts {
+        let at = course.position_at(post.distance_m);
+        assert!(
+            horizontal_distance_xz(at, post.position) < MAX_HORIZ_M,
+            "post at {} m should sit near the course centerline",
+            post.distance_m
+        );
+    }
+    for piece in furniture.iter().take(40) {
+        let at = course.position_at(piece.distance_m);
+        assert!(
+            horizontal_distance_xz(at, piece.position) < MAX_HORIZ_M + 6.0,
+            "{} at {} m should sit near the course",
+            piece.prop_id,
+            piece.distance_m
+        );
+    }
+    for rails in &guard_rails {
+        assert!(rails.travel_start_m <= rails.travel_end_m);
+        let mid = 0.5 * (rails.travel_start_m + rails.travel_end_m);
+        let _ = course.position_at(mid);
+    }
 }

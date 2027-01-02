@@ -299,6 +299,7 @@ inverted closed shells on export.
 | `pp_pass_monument` | 2,970 | 6.82 | landmark | `mat_alpine_stone.png`, `mat_granite_flagstone.png`, `mat_alpine_wood.png`, `mat_forged_iron.png` — plinth to Y = −1.95 m |
 | `pp_gondola_station` | 4,668 | 11.261 | landmark | `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_alpine_roof_slate.png`, `mat_forged_iron.png`, `bridge_covered_red.png` — plinth to Y = −3.3 m |
 | `pp_gondola_pylon` | 3,172 | 18.5 | landmark | `mat_alpine_stone.png`, `mat_forged_iron.png`, `bridge_covered_red.png` — footing to Y = −2.51 m |
+| `pp_gondola_pylon_bare` | 2,780 | 21.01 | landmark | same tower lattice without passing cabin; footing to Y = −2.51 m (`pp_gondola_pylon.py`) |
 | `pp_snow_fence` (`_drifted`, `_weathered` drop-in variants) | 928–968 | 2.299 | prop | `mat_alpine_wood.png`, `mat_forged_iron.png`, `mount_penguin_rock.png` — 6.0 m module, struts to Y = −0.9 m (weighted variant pool, non-flippable) |
 | `pp_alpine_chapel` | 4,200 | 13.82 | landmark | `mat_alpine_plaster.png`, `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_alpine_roof_slate.png`, `town_hall_copper.png` — plinth to Y = −2.5 m |
 | `pp_road_junction_sign` | 992 | 3.82 | prop | `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_forged_iron.png`, `road_props_paint.png` — footing to Y = −0.9 m |
@@ -330,13 +331,35 @@ triangles) with `vertex_color_use_as_albedo: true`. Loaded by `FishSchool` via
 false`, `lift_m: 0.0`). Segment arches pair with `pp-godot/src/banners.rs`;
 posts upload via `upload_posts` in `world/upload.rs`.
 
+## Biome roadside signboards
+
+Blank biome-matched welcome, pass, and distance boards for runtime `Label3D`
+copy — see [`docs/signs.md`](../../docs/signs.md). One Blender script per
+variant (`tools/models/pp_sign_*.py`), registered in `road.json` as
+`kind: road_prop`, buried footings to **Y = −0.90 m** (`origin_at_base: false`,
+`lift_m: 0.0`):
+
+- `pp_sign_wood` (`pp_sign_wood.py`) — double-sided alpine honey-larch welcome
+  board; blank faces at glTF **Z = ±0.040 m**.
+- `pp_sign_bamboo` (`pp_sign_bamboo.py`) — double-sided tropical bamboo
+  signboard with palm-thatch cap; blank cream plaque at **Z = ±0.048 m**.
+- `pp_sign_rock` (`pp_sign_rock.py`) — single-sided carved stone stele with
+  recessed granite plaque facing glTF **+Z** at **Z = +0.210 m**.
+- `pp_sign_coast` (`pp_sign_coast.py`) — double-sided coastal pier-and-rope
+  boardwalk sign; salt-bleached plank faces at **Z = ±0.042 m**.
+- `pp_sign_wayfinder` (`pp_sign_wayfinder.py`) — double-sided forged-iron arrow
+  distance wayfinder; blank blade faces at **Z = ±0.105 m**, tip toward **+X**.
+
 ## Alpine village kit
 
 Modular 1:1 m Blender village from `pp_houses.py`, `pp_church.py`,
 `pp_farmhouse.py`, `pp_winery.py`, `pp_village_props.py`, and `pp_start_arch.py`:
 
 - `pp_start_arch` — course start gantry (also on Penguin Pass km 0).
-- `pp_house_1`, `pp_house_2` — lane houses.
+- `pp_house_1`, `pp_house_2`, `pp_house_3` — lane houses (`pp_house_3.py`, stone plinth to **Y = −3.4 m**).
+- `pp_log_cabin` — hewn-log alpine cabin (`pp_log_cabin.py`, buried sill to **Y = −3.2 m**).
+- `pp_snowman` (`pp_snowman_b` drop-in variant) — village snowmen with knit scarves (buried base to **Y = −0.65 m**).
+- `pp_alpine_parapet`, `pp_pass_bollards`, `pp_timber_guardrail` — 4.0 m alpine roadside railing kit (`_b` weighted variants, 180° flippable) with footing to **Y = −1.25 m**; `tools/models/pp_alpine_railings.py`.
 - `pp_church`, `pp_farmhouse`, `pp_winery` — square anchor and farm buildings.
 - `pp_stone_wall` (`_continuous`, `_mossy` drop-in variants) — 6.0 m tileable wall module pool (256–372 tris, weighted, 180° flippable).
 - `pp_fountain` — plaza centrepiece.
@@ -512,7 +535,7 @@ post-and-rail pasture fence kit so meadows, pastures, barns, and hay yards use
 weathered alpine timber fences while `pp_stone_wall` stays on village walls and
 courtyards:
 
-- `pp_fence` (`_plain`, `_rustic` drop-in variants; 370–402 triangles, exact `4.00 m` modular X span `-2.00..+2.00 m`, weighted variant pool, 180° flippable,
+- `pp_fence` (`_plain`, `_rustic` drop-in variants; 284–316 triangles, exact `4.00 m` modular X span `-2.00..+2.00 m` with one joint post centred on `X = -2.00 m` and a matching middle post, weighted variant pool, non-flippable so the next tile or a `pp_fence_post` closes `X = +2.00 m`,
   `+1.12 m` above ground, `-0.80 m` buried post roots, `origin_at_base: false`,
   `lift_m: 0.0`).
 - `pp_fence_post` (78 triangles, `~0.20 × 0.20 m` chamfered corner/gateway post,
@@ -577,26 +600,21 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_fenc
 Preview: `tools/models/previews/pp_fence.png`.
 ## Farm & alpine animals (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`)
 
-`tools/models/pp_animals.py` (Blender 5.3, 2026-12-04) builds four sculpted
-faceted pasture animals as seven-part rigid glTFs (`Body`, `Head`, `Tail`,
-`LegFL`, `LegFR`, `LegBL`, `LegBR`) with joint pivot translations preserved in
-glTF Y-up space (facing glTF `-Z`, standing hooves at `Y = 0.0`,
-`origin_at_base: true`, `lift_m: 0.0`):
+Each `tools/models/pp_animal_<kind>.py` (Blender 5.3, 2027-01-01) sculpts one
+kind of pasture animal on the shared code in `tools/models/pp_animals_base.py`.
+Every animal is one smooth-shaded skinned mesh on one armature, with no clips,
+because the game poses the bones live (facing glTF `-Z`, standing hooves at
+`Y = 0.0`, `origin_at_base: true`, `lift_m: 0.0`). Guide: `docs/animals.md`.
 
-- `pp_cow_holstein` — Holstein dairy cow (1,324 triangles, `0.69 × 1.50 × 2.24 m`):
-  asymmetric charcoal-slate patches on dairy cream, rosy-tan muzzle, ivory-tan
-  horns, cupped ears, udder with 4 teats, alpine leather collar and brass cowbell.
-- `pp_cow_brown` — Alpine Swiss Brown / Simmental cow (1,324 triangles,
-  `0.69 × 1.50 × 2.24 m`): warm chestnut/caramel hide, creamy white facial blaze,
-  belly, lower stockings, and tail tuft, brass alpine cowbell.
-- `pp_sheep` — chunky woolly alpine sheep (1,440 triangles, `0.60 × 0.81 × 1.18 m`):
-  layered overlapping `subdivisions=2` faceted ivory-cream wool cushions,
-  charcoal-brown face, drooping ears, forehead wool cap, slender legs, and
-  stubby woolly tail.
-- `pp_pig` — stocky farm pig (846 triangles, `0.50 × 0.69 × 1.20 m`): plump
-  faceted barrel torso in warm dusty terracotta-pink, upturned snout disc with
-  recessed nostrils, forward-folding floppy ears, dark split-hoof trotters, and
-  3D corkscrew curly tail.
+- `pp_cow_holstein` — Holstein dairy cow (10,474 triangles, `0.69 × 1.46 × 2.48 m`):
+  crisp charcoal patches on cream, short horns, udder.
+- `pp_cow_brown` — Simmental mountain cow (10,720 triangles,
+  `0.75 × 1.50 × 2.48 m`): heavier build, red-brown hide, white face, leather
+  collar and brass cowbell.
+- `pp_sheep` — alpine sheep (8,256 triangles, `0.56 × 0.93 × 1.48 m`): full
+  cream fleece, dark face and legs.
+- `pp_pig` — farm pig (8,232 triangles, `0.56 × 0.82 × 1.57 m`):
+  forward-folding ears, curly tail, muddy trotters.
 - `textures/animal_coat.png` (512×512 shared subtle neutral matte coat grain).
 
 ```text
@@ -606,86 +624,38 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_anim
 Previews: `tools/models/previews/pp_animals_lineup.png`,
 `pp_animals_detail.png`, `pp_animals_poses.png`.
 
-## Roadside cheering fans (`pp_fan_*`, 14 variants)
+## Roadside cheering people (`pp_fan_*`)
 
-`tools/models/pp_fans_base.py` and `tools/models/pp_fans.py` (Blender 5.3,
-2026-12-13) build fourteen smooth-shaded sculpted stylized roadside spectators
-with varied body builds, relaxed grounded stances, sloping shoulders,
-hierarchical articulated arms with spherical shoulder and elbow joints, varied
-sculpted hairstyles, and Cold/Alpine, Temperate, and Hot/Desert climate
-wardrobes as seven-part rigid glTFs (`Legs`, `Torso`, `Head`, `UpperArmL`,
-`ForearmL`, `UpperArmR`, `ForearmR`) with joint pivot translations preserved in
-glTF Y-up space (facing glTF `-Z`, standing shoe soles at `Y = 0.0`,
-`kind: crowd`, `origin_at_base: true`, `lift_m: 0.0`):
+`tools/models/pp_fan_<name>.py` on top of `tools/models/pp_people_base.py`
+(Blender 5.3, 2027-01-01, CC0-1.0). Each person is one smooth skinned mesh on one
+armature with `Idle`, `Wave`, and `Cheer` clips, facing glTF `-Z`, soles at
+`Y = 0.0` (`kind: crowd`, `origin_at_base: true`, `lift_m: 0.0`). Triangle counts
+and sizes are in `godot/assets/manifests/cast.json`. They replace the rigid
+seven-part fans that used the same ids.
 
-- `pp_fan_alpine` — classic alpine cycling fan (8,700 triangles,
-  `0.615 × 1.794 × 0.302 m`): broad build, forest-pine quilted puffer vest over
-  cream knit sweater sleeves, plush cream scarf with alpine red stripe, trimmed
-  beard, sun-gold ribbed knit beanie, charcoal trousers, tan boots, and brass
-  alpine cowbell with leather strap & clapper in right hand.
-- `pp_fan_jersey` — cycling super-fan (6,624 triangles,
-  `0.933 × 1.783 × 0.295 m`): athletic V-taper build, ember-orange mountain
-  jersey with cream chest stripe, navy athletic shorts, cream cycling socks,
-  slate sneakers, panoramic cycling sunglasses, curved-brim navy cycling cap
-  with ember racing stripe, and waving sun-gold/ember triangular race pennant.
-- `pp_fan_hiker` — alpine hiker spectator (7,168 triangles,
-  `0.494 × 1.629 × 0.404 m`): slender build, glacier-teal windbreaker with high
-  storm collar, ergonomic contoured warm-ochre alpine daypack with curved
-  body-hugging shoulder straps, olive-khaki trekking pants, dark hiking boots,
-  flowing dark-chestnut ponytail with teal scrunchie, and empty hands.
-- `pp_fan_winter` — mountain-pass winter fan (7,296 triangles,
-  `0.765 × 1.913 × 0.314 m`): tall broad build, crimson-berry mid-hip winter
-  parka with plush cream shearling collar, dark slate trousers, dark brown
-  boots, navy alpine-stripe knit bobble hat with fluffy cream pom-pom, and
-  beveled cardboard cheer sign with navy & sun-gold chevron.
-- `pp_fan_casual` — sunny valley spectator (8,256 triangles,
-  `0.514 × 1.709 × 0.465 m`): relaxed build, ochre-mustard cardigan with cream
-  shirt collar & V-neck insert, slate-denim trousers, brown shoes, dark chin-bob
-  hair, wide-brim woven sun hat with navy hatband ribbon & bow, and empty hands.
-- `pp_fan_photographer` — roadside race photographer (8,984 triangles,
-  `0.539 × 1.726 × 0.424 m`): slender tall build, olive utility field vest with
-  twin front lens pockets over rolled slate-blue Henley sleeves, sand-khaki
-  chinos, tousled auburn fringe hair, round wire-rim spectacles, telephoto DSLR
-  camera hanging on a chest neck strap, and empty hands.
-- `pp_fan_villager` — alpine village local (8,140 triangles,
-  `0.502 × 1.585 × 0.318 m`): petite build, deep burgundy cardigan with folded
-  cream alpine shawl, flowing navy A-line midi skirt over dark tights, silver
-  hair bun, round wire-rim spectacles, and empty hands.
-- `pp_fan_kid` — young roadside cheerleader (6,168 triangles,
-  `0.493 × 1.481 × 0.273 m`): upgraded sunny graphic tee, red/navy baseball cap,
-  shorts, and oversized sun-gold `#1` foam hand in right hand.
-- `pp_fan_cyclist_offbike` — off-bike club cyclist (6,912 triangles,
-  `0.522 × 1.713 × 0.403 m`): athletic slender build, mint-teal cycling club
-  gilet with full-length navy zip over white short jersey sleeves, navy tights,
-  white road shoes, aerodynamic white & mint road helmet over a blonde ponytail,
-  and team cycling bidon bottle in right hand.
-- `pp_fan_tourist` — summer mountain tourist (7,464 triangles,
-  `0.716 × 1.744 × 0.342 m`): relaxed broad build, terracotta summer shirt with
-  open cream collar, sand shorts, white socks, brown shoes, body-hugging leather
-  crossbody sling bag, sun-gold bucket hat with navy band, and wooden alpine
-  ratchet noisemaker in right hand.
-- `pp_fan_nordic` — Cold/Alpine nordic roadside fan (7,500 triangles,
-  `0.586 × 1.840 × 0.301 m`): navy/cream Fair-Isle wool sweater, caramel
-  corduroys, earflap pom-pom beanie, and red camp mug in right hand.
-- `pp_fan_desert_local` — Hot/Desert roadside local (7,932 triangles,
-  `0.611 × 1.809 × 0.451 m`): rolled-sleeve cream linen camp shirt, terracotta
-  bandana kerchief, leather belt/buckle, wide-brim woven straw ranch hat, and
-  brass cowbell in right hand.
-- `pp_fan_summer_dress` — Hot/Desert & Temperate summer spectator (7,776 triangles,
-  `0.504 × 1.693 × 0.391 m`): sleeveless turquoise sundress with saffron waist
-  sash, leather sandals, and woven sun hat with coral ribbon.
-- `pp_fan_summer_runner` — Hot/Desert & Temperate summer athlete spectator (7,012 triangles,
-  `0.553 × 1.715 × 0.438 m`): sleeveless coral racing tank, running shorts, white
-  sport sun visor, sunglasses, turquoise sneakers, and sport bottle in right hand.
+- `pp_fan_alpine`: blonde side braid, snowflake sweater, ringing a cowbell.
+- `pp_fan_casual`: lanky teenager, shaggy ginger hair, hoodie, calling through cupped hands.
+- `pp_fan_cheer_a`: ponytail, ringer tee, rolled jeans.
+- `pp_fan_cyclist_offbike`: club rider in helmet, jersey and bib shorts, rolling her arm to go go go.
+- `pp_fan_desert_local`: weathered older man, straw hat, grey moustache, leather vest.
+- `pp_fan_hiker`: bearded man, beanie, shell jacket, daypack.
+- `pp_fan_jersey`: stocky man, moustache, cycling cap, polka-dot jersey.
+- `pp_fan_kid`: curly-haired child, striped socks, jumping cheer.
+- `pp_fan_nordic`: tall man, long blond beard, patterned sweater, overhead thunder clap.
+- `pp_fan_photographer`: slim man, glasses, pocket vest, camera.
+- `pp_fan_summer_dress`: big natural curls, sundress, swaying with both arms up.
+- `pp_fan_summer_runner`: fun runner in visor, singlet and race number, fist pull.
+- `pp_fan_tourist`: cheerful round-bellied man, flowered shirt, sun hat, sunglasses.
+- `pp_fan_villager`: grandmother, silver bun, cardigan, long skirt.
+- `pp_fan_winter`: long parka with fur ruff, bobble hat, mittens, snow boots.
 - `textures/fan_fabric.png` (512×512 shared subtle neutral matte fabric/knit
   grain).
 
 ```text
-flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_fans.py"
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_fan_alpine.py"
 ```
 
-Previews: `tools/models/previews/pp_fans_heads_a.png`, `pp_fans_heads_b.png`,
-`pp_fans_lineup.png`, `pp_fans_detail.png`, `pp_fans_poses.png`.
+Previews: `tools/models/previews/pp_fan_<name>.png`.
 
 ## Cosmetic road bikes (`pp_bike_*`, 5 variants)
 
@@ -854,6 +824,34 @@ Previews: `tools/models/previews/pp_bridge_covered.png`, `pp_bridge_truss.png`,
 `pp_quay_wall.png`, `pp_dock_boat.png`, `pp_street_lamp.png`, `pp_market_stall.png`,
 `pp_bench_planter.png`, `pp_bunting_span.png`, `pp_willow_1.png`, `pp_willow_2.png`,
 `pp_reeds.png`, `pp_sidewalk_slab.png`, `pp_plaza_slab.png`.
+
+## Millbrook Old Town street kit
+
+Flatpak Blender 5.3 scripts (authored 2027-01, CC0 1.0), one glTF per
+`tools/models/pp_oldtown_<id>.py`. Meshes bury stone footings below grade
+(`origin_at_base: false`, `lift_m: 0.0`) and reuse shared material textures
+under `textures/` (`mat_alpine_stone.png`, `mat_alpine_plaster.png`,
+`mat_alpine_wood.png`, `mat_alpine_roof_slate.png`, `mat_alpine_roof_tile.png`,
+`mat_forged_iron.png`, `town_hall_copper.png`). Raised footways and civic
+squares tile `plaza_flagstone.png` and `plaza_granite.png` through manifest ids
+`paving_flagstone` and `paving_granite` in `ground.json`.
+
+| id | triangles | height_m | role |
+| --- | ---: | ---: | --- |
+| `pp_oldtown_gate` | 6,312 | 18.2 | Road-spanning fortified gatehouse (8.2 m clear opening); footings to Y = −2.4 m |
+| `pp_oldtown_terrace_a` | 3,128 | 13.4 | Narrow gable-front half-timbered abutting townhouse; plinth to Y = −1.6 m |
+| `pp_oldtown_terrace_b` | 3,604 | 12.2 | Narrow eaves-front dormer townhouse with clay-tile roof; plinth to Y = −1.6 m |
+| `pp_oldtown_arcade` | 4,088 | 14.2 | Ground-floor stone arcade (*Laubenhaus*) merchant house; plinth to Y = −1.6 m |
+| `pp_oldtown_fountain` | 3,148 | 6.6 | Octagonal Market Square fountain with turquoise water plane; footing to Y = −1.2 m |
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_oldtown_gate.py"
+# …repeat per id under tools/models/pp_oldtown_*.py
+```
+
+`godot/kits/old_town_*.json` (generated by `tools/old_town_kits.py`) places these
+meshes along the Millbrook Crossing old-town precinct. Manifest:
+`godot/assets/manifests/oldtown.json`.
 
 ## Redrock Caldera desert & oasis kit
 
@@ -1153,3 +1151,92 @@ and `plaster_coast_hut.png` read-only:
 | `pp_harbour_beacon` | `tools/models/pp_harbour_beacon.py` | `harbour.json` | prop | Short utilitarian mole-head navigation beacon (+9.60 m finial, battered quay-stone & brick shaft with iron tie bands, cantilevered iron gallery & ladder, glowing octagonal lantern, buried footing & sub-stairs to -1.40 m) |
 | `pp_cargo_bollard` | `tools/models/pp_cargo_bollard.py` | `harbour.json` | prop | Stout cast-iron harbour mooring bollard (+1.05 m mushroom head with mooring horns, hawser waist, cast gusset ribs, bolted collar, buried quay-stone stem to -0.80 m) |
 | `pp_harbour_lime_1` | `tools/models/pp_harbour_lime_1.py` | `trees.json` | tree_broadleaf | Temperate small-leaved harbour street, dock, and hillside lime tree (+12.80 m upright domed oval crown of 16 opaque leaf cushions, fluted trunk and 6 flared buttress roots buried to -2.20 m; authors `bark_lime.png` & `foliage_lime.png`) |
+
+## Norwegian fjord kit (`pp_fjord_*`)
+
+Authored in Blender (2027-01-01, CC0 1.0) on the shared helpers in
+`tools/models/pp_fjord_kit.py`. One mesh per asset, buried footings and keels
+(`origin_at_base: false`, `lift_m: 0.0`), linear `COLOR_0 >= 0.27`, and opaque
+geometry. Authors `wood_cladding_nordic.png`, `roof_slate_nordic.png`, `stone_drystone_gneiss.png`, `straw_hay_dried.png`, `wood_log_weathered.png`, `foliage_nordic_leaf.png`, `foliage_nordic_needle.png`, `rock_gneiss_lichen.png`, `paint_nordic_swatches.png`, and reuses existing bark, timber, turf, stone, and
+plaster textures from this pack. See `docs/courses/fjord-kit.md`.
+
+| Id | Script | Manifest | Kind | Notes |
+| --- | --- | --- | --- | --- |
+| `pp_fjord_farmhouse` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | White two-storey Norwegian farmhouse with porch. |
+| `pp_fjord_house_red` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Falu-red timber house with cross gable. |
+| `pp_fjord_house_ochre` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Tall ochre merchant house, gable to the front. |
+| `pp_fjord_cottage_blue` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Blue timber cottage with dormer. |
+| `pp_fjord_cottage_sage` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Sage timber cottage with red roof. |
+| `pp_fjord_barn` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Red låve barn on a stone byre with hay ramp. |
+| `pp_fjord_stabbur` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Raised log storehouse with turf roof. |
+| `pp_fjord_cabin` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Turf-roofed log cabin with veranda. |
+| `pp_fjord_seter` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Summer-farm log hut with turf roof. |
+| `pp_fjord_hay_barn` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Weathered grey field hay barn. |
+| `pp_fjord_stave_church` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Tiered stave church with dragon heads. |
+| `pp_fjord_church` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | White wooden parish church with copper spire. |
+| `pp_fjord_hotel` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Grand white fjord hotel with tower and verandas. |
+| `pp_fjord_lodge` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Viewpoint café with glass front and cantilevered terrace. |
+| `pp_fjord_mill` | `tools/models/pp_fjord_houses.py` | `fjord.json` | building | Log stream mill with overshot wheel on +X. |
+| `pp_fjord_rorbu` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | building | Red fisherman's cabin on piles; waterline at 0, deck toward the water. |
+| `pp_fjord_rorbu_ochre` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | building | Ochre fisherman's cabin on piles; waterline at 0. |
+| `pp_fjord_naust` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | building | Stone and timber boathouse with slipway; waterline at 0. |
+| `pp_fjord_brygge` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | building | Row of gabled wharf warehouses; waterline at 0. |
+| `pp_fjord_pier` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Timber T-jetty running out along -Z; waterline at 0. |
+| `pp_fjord_ferry_quay` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Ferry berth with linkspan; deck 3 m above the waterline. |
+| `pp_fjord_light` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Small red and white harbour light on a cairn. |
+| `pp_fjord_rowboat` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Clinker færing rowboat. |
+| `pp_fjord_rowboat_green` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Green clinker rowboat. |
+| `pp_fjord_sjark` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | White coastal fishing boat. |
+| `pp_fjord_sjark_blue` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Blue coastal fishing boat. |
+| `pp_fjord_ferry` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Double-ended car ferry. |
+| `pp_fjord_steamer` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Coastal express ship. |
+| `pp_fjord_sailboat` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Sloop under sail. |
+| `pp_fjord_longship` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Clinker longship with striped sail. |
+| `pp_fjord_kayak` | `tools/models/pp_fjord_harbour.py` | `fjord.json` | prop | Sea kayak. |
+| `pp_fjord_spruce` | `tools/models/pp_fjord_nature.py` | `fjord.json` | tree_conifer | Norway spruce with drooping whorls. |
+| `pp_fjord_spruce_tall` | `tools/models/pp_fjord_nature.py` | `fjord.json` | tree_conifer | Tall narrow Norway spruce. |
+| `pp_fjord_spruce_young` | `tools/models/pp_fjord_nature.py` | `fjord.json` | tree_conifer | Young Norway spruce. |
+| `pp_fjord_pine` | `tools/models/pp_fjord_nature.py` | `fjord.json` | tree_conifer | Scots pine with a flat clumped crown. |
+| `pp_fjord_birch` | `tools/models/pp_fjord_nature.py` | `fjord.json` | tree_broadleaf | Downy birch. |
+| `pp_fjord_birch_multi` | `tools/models/pp_fjord_nature.py` | `fjord.json` | tree_broadleaf | Multi-stem mountain birch. |
+| `pp_fjord_alder` | `tools/models/pp_fjord_nature.py` | `fjord.json` | tree_broadleaf | Grey alder. |
+| `pp_fjord_rowan` | `tools/models/pp_fjord_nature.py` | `fjord.json` | tree_broadleaf | Rowan in berry. |
+| `pp_fjord_juniper` | `tools/models/pp_fjord_nature.py` | `fjord.json` | bush | Juniper scrub. |
+| `pp_fjord_willow` | `tools/models/pp_fjord_nature.py` | `fjord.json` | bush | Willow thicket. |
+| `pp_fjord_fern` | `tools/models/pp_fjord_nature.py` | `fjord.json` | bush | Bracken fern. |
+| `pp_fjord_grass` | `tools/models/pp_fjord_nature.py` | `fjord.json` | grass | Meadow grass tuft. |
+| `pp_fjord_lupins` | `tools/models/pp_fjord_nature.py` | `fjord.json` | flower | Garden lupins gone wild. |
+| `pp_fjord_fireweed` | `tools/models/pp_fjord_nature.py` | `fjord.json` | flower | Rosebay willowherb. |
+| `pp_fjord_meadow_flowers` | `tools/models/pp_fjord_nature.py` | `fjord.json` | flower | Buttercups and daisies. |
+| `pp_fjord_heather` | `tools/models/pp_fjord_nature.py` | `fjord.json` | bush | Heather cushions. |
+| `pp_fjord_boulder` | `tools/models/pp_fjord_nature.py` | `fjord.json` | rock | Mossy glacial boulder. |
+| `pp_fjord_boulder_slab` | `tools/models/pp_fjord_nature.py` | `fjord.json` | rock | Low glacial slab. |
+| `pp_fjord_boulder_group` | `tools/models/pp_fjord_nature.py` | `fjord.json` | rock | Group of glacial stones. |
+| `pp_fjord_erratic` | `tools/models/pp_fjord_nature.py` | `fjord.json` | rock | Large glacial erratic. |
+| `pp_fjord_log` | `tools/models/pp_fjord_nature.py` | `fjord.json` | bush | Fallen weathered trunk. |
+| `pp_fjord_stump` | `tools/models/pp_fjord_nature.py` | `fjord.json` | bush | Cut stump. |
+| `pp_fjord_hesje` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Hay drying rack. |
+| `pp_fjord_bales` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Stack of wrapped silage bales. |
+| `pp_fjord_bale` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Wrapped silage bale. |
+| `pp_fjord_flag` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Norwegian flag on a pole. |
+| `pp_fjord_cairn` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Stone waymarking cairn. |
+| `pp_fjord_fish_rack` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Stockfish drying rack. |
+| `pp_fjord_bench` | `tools/models/pp_fjord_props.py` | `fjord.json` | village_prop | Bench. |
+| `pp_fjord_picnic` | `tools/models/pp_fjord_props.py` | `fjord.json` | village_prop | Picnic table. |
+| `pp_fjord_lamp` | `tools/models/pp_fjord_props.py` | `fjord.json` | village_prop | Street lamp. |
+| `pp_fjord_crates` | `tools/models/pp_fjord_props.py` | `fjord.json` | village_prop | Fish crates, barrels, and net. |
+| `pp_fjord_lifebuoy` | `tools/models/pp_fjord_props.py` | `fjord.json` | village_prop | Lifebuoy post. |
+| `pp_fjord_woodpile` | `tools/models/pp_fjord_props.py` | `fjord.json` | village_prop | Stacked firewood. |
+| `pp_fjord_skigard` | `tools/models/pp_fjord_props.py` | `fjord.json` | fence | Roundpole fence, 6 m along X. |
+| `pp_fjord_mailbox` | `tools/models/pp_fjord_props.py` | `fjord.json` | village_prop | Row of rural mailboxes. |
+| `pp_fjord_bus_stop` | `tools/models/pp_fjord_props.py` | `fjord.json` | village_prop | Timber bus shelter. |
+| `pp_fjord_viewpoint` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Cantilevered lookout deck reaching toward -Z. |
+| `pp_fjord_tent` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Orange tent. |
+| `pp_fjord_tent_green` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Green tent. |
+| `pp_fjord_tractor` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Farm tractor. |
+| `pp_fjord_car` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Parked estate car. |
+| `pp_fjord_car_white` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Parked white car. |
+| `pp_fjord_car_red` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Parked red car. |
+| `pp_fjord_camper` | `tools/models/pp_fjord_props.py` | `fjord.json` | prop | Camper van. |
+| `pp_fjord_hedge` | `tools/models/pp_fjord_props.py` | `fjord.json` | bush | Garden hedge, 7 m along X. |
+| `pp_fjord_planter` | `tools/models/pp_fjord_props.py` | `fjord.json` | village_prop | Flower planter. |

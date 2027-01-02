@@ -1,7 +1,8 @@
 //! Sample Y on the same triangles [`super::mesh::build_chunk_mesh`] emits.
 
 use pp_ground::snapped_edge_height;
-use pp_world::{Field, GroundPlan, PlannedChunk};
+use pp_world::landmark_layout::child_world_xz;
+use pp_world::{Field, GroundPlan, PlacedLandmark, PlannedChunk};
 
 use crate::road::trail_ground_sink_m;
 
@@ -18,6 +19,9 @@ const CHUNK_M: f32 = 128.0;
 /// to [`Field::height`].
 #[must_use]
 pub fn drawn_terrain_y(field: &Field, plan: &GroundPlan, x: f32, z: f32, trail: bool) -> f32 {
+    if let Some(ground) = field.trough() {
+        return crate::trough::drawn_y(field, ground, x, z);
+    }
     let cx = (x / CHUNK_M).floor() as i32;
     let cz = (z / CHUNK_M).floor() as i32;
     let Some(chunk) = find_planned_chunk(plan, cx, cz) else {
@@ -26,12 +30,45 @@ pub fn drawn_terrain_y(field: &Field, plan: &GroundPlan, x: f32, z: f32, trail: 
     sample_chunk_mesh_y(field, chunk, x, z, trail)
 }
 
+/// Seat a straight span, such as a fence tile, on [`drawn_terrain_y`].
+///
+/// The span is centred at site-local `local_xz` and runs `span_m` along its
+/// local X after turning by site-local `yaw`. Returns the world height at the
+/// centre of the line joining both ends and the rise per metre along local +X.
+/// Both ends of that line touch the mesh, so neighbouring spans share a joint
+/// height. `span_m = 0.0` returns the height under the centre with no rise.
+#[must_use]
+pub fn drawn_terrain_ramp(
+    field: &Field,
+    plan: &GroundPlan,
+    trail: bool,
+    site: &PlacedLandmark,
+    local_xz: (f32, f32),
+    yaw: f32,
+    span_m: f32,
+) -> (f32, f32) {
+    let (sin_y, cos_y) = yaw.sin_cos();
+    let ground_at = |offset: f32| {
+        let (wx, wz) = child_world_xz(
+            site,
+            local_xz.0 + cos_y * offset,
+            local_xz.1 - sin_y * offset,
+        );
+        drawn_terrain_y(field, plan, wx, wz, trail)
+    };
+    if span_m <= 0.0 {
+        return (ground_at(0.0), 0.0);
+    }
+    let back_y = ground_at(-span_m * 0.5);
+    let front_y = ground_at(span_m * 0.5);
+    (0.5 * (back_y + front_y), (front_y - back_y) / span_m)
+}
+
 fn sample_chunk_mesh_y(field: &Field, chunk: &PlannedChunk, x: f32, z: f32, trail: bool) -> f32 {
     let n = chunk.steps + 1;
     let origin_x = chunk.cx as f32 * CHUNK_M;
     let origin_z = chunk.cz as f32 * CHUNK_M;
     let cell = chunk.cell;
-    let steps = chunk.steps as usize;
 
     let lx = (x - origin_x) / cell;
     let lz = (z - origin_z) / cell;
@@ -65,75 +102,57 @@ fn sample_chunk_mesh_y(field: &Field, chunk: &PlannedChunk, x: f32, z: f32, trai
     }
 
     let road_near_m = (5.5_f32 + cell).max(cell * 0.8);
-    let subdivided = if trail {
-        let mut flags = vec![false; steps * steps];
-        for qiz in 0..chunk.steps {
-            for qix in 0..chunk.steps {
-                let corners = [
-                    (qix, qiz),
-                    (qix + 1, qiz),
-                    (qix, qiz + 1),
-                    (qix + 1, qiz + 1),
-                ];
-                flags[(qiz * chunk.steps + qix) as usize] = corners.iter().any(|&(cx, cz)| {
-                    let wx = origin_x + cx as f32 * cell;
-                    let wz = origin_z + cz as f32 * cell;
-                    field.road_segment_distance(wx, wz) < road_near_m
-                });
-            }
-        }
-        flags
-    } else {
-        vec![false; steps * steps]
-    };
+    let portal_subdivided_active = check_tunnel_holes && cell > 1.25;
 
-    let portal_subdivided = if check_tunnel_holes && cell > 1.25 {
-        let mut flags = vec![false; steps * steps];
-        for qiz in 0..chunk.steps {
-            for qix in 0..chunk.steps {
-                let qx0 = origin_x + qix as f32 * cell;
-                let qz0 = origin_z + qiz as f32 * cell;
-                flags[(qiz * chunk.steps + qix) as usize] =
-                    quad_in_portal_subdivide_zone(field, qx0, qz0, cell);
-            }
-        }
-        flags
-    } else {
-        Vec::new()
-    };
-
-    let cliff_subdivided = if cell > 1.25 {
-        let mut flags = vec![false; steps * steps];
-        for qiz in 0..chunk.steps {
-            for qix in 0..chunk.steps {
-                let qx0 = origin_x + qix as f32 * cell;
-                let qz0 = origin_z + qiz as f32 * cell;
-                flags[(qiz * chunk.steps + qix) as usize] =
-                    quad_in_slope_subdivide_zone(field, qx0, qz0, cell);
-            }
-        }
-        if flags.iter().all(|flag| !*flag) {
-            Vec::new()
-        } else {
-            flags
-        }
-    } else {
-        Vec::new()
-    };
-
-    let neighbor_fine = |nix: i32, niz: i32| -> bool {
-        let idx = (niz * chunk.steps + nix) as usize;
-        (trail && subdivided[idx])
-            || (!portal_subdivided.is_empty() && portal_subdivided[idx])
-            || (!cliff_subdivided.is_empty() && cliff_subdivided[idx])
-    };
-
-    let q_idx = (iz * chunk.steps + ix) as usize;
-    let trail_fine = trail && subdivided[q_idx];
-    let portal_fine = !portal_subdivided.is_empty() && portal_subdivided[q_idx];
-    let cliff_fine = !cliff_subdivided.is_empty() && cliff_subdivided[q_idx];
+    let trail_fine =
+        trail && quad_trail_subdivided(field, origin_x, origin_z, cell, road_near_m, ix, iz);
+    let portal_fine =
+        portal_subdivided_active && quad_in_portal_subdivide_zone(field, x0, z0, cell);
+    let cliff_fine = cell > 1.25 && quad_in_slope_subdivide_zone(field, x0, z0, cell);
 
     if trail_fine || portal_fine || cliff_fine {
+        let neighbor_trail_fine = |nix: i32, niz: i32| {
+            trail && quad_trail_subdivided(field, origin_x, origin_z, cell, road_near_m, nix, niz)
+        };
+        let neighbor_portal_fine = |nix: i32, niz: i32| {
+            portal_subdivided_active
+                && quad_in_portal_subdivide_zone(
+                    field,
+                    origin_x + nix as f32 * cell,
+                    origin_z + niz as f32 * cell,
+                    cell,
+                )
+        };
+        let neighbor_cliff_fine = |nix: i32, niz: i32| {
+            cell > 1.25
+                && quad_in_slope_subdivide_zone(
+                    field,
+                    origin_x + nix as f32 * cell,
+                    origin_z + niz as f32 * cell,
+                    cell,
+                )
+        };
+        let neighbor_fine = |nix: i32, niz: i32| -> bool {
+            neighbor_trail_fine(nix, niz)
+                || neighbor_portal_fine(nix, niz)
+                || neighbor_cliff_fine(nix, niz)
+        };
+
+        let on_chunk_border = ix == 0 || ix + 1 == chunk.steps || iz == 0 || iz + 1 == chunk.steps;
+        let cliff_subdivided_active = if cell <= 1.25 {
+            false
+        } else if cliff_fine
+            || (ix > 0 && neighbor_cliff_fine(ix - 1, iz))
+            || (ix + 1 < chunk.steps && neighbor_cliff_fine(ix + 1, iz))
+            || (iz > 0 && neighbor_cliff_fine(ix, iz - 1))
+            || (iz + 1 < chunk.steps && neighbor_cliff_fine(ix, iz + 1))
+        {
+            true
+        } else if on_chunk_border {
+            chunk_any_slope_subdivide_quad(field, origin_x, origin_z, cell, chunk.steps)
+        } else {
+            false
+        };
         let i00 = (iz * n + ix) as usize;
         let i10 = i00 + 1;
         let i01 = i00 + n as usize;
@@ -152,24 +171,24 @@ fn sample_chunk_mesh_y(field: &Field, chunk: &PlannedChunk, x: f32, z: f32, trai
         let north_far = field.road_segment_distance(x0, z0 + cell) >= 5.2
             && field.road_segment_distance(x0 + cell, z0 + cell) >= 5.2;
         let west_border_fine = (trail && !west_far)
-            || (!portal_subdivided.is_empty()
+            || (portal_subdivided_active
                 && quad_in_portal_subdivide_zone(field, x0 - cell, z0, cell))
-            || (!cliff_subdivided.is_empty()
+            || (cliff_subdivided_active
                 && quad_in_slope_subdivide_zone(field, x0 - cell, z0, cell));
         let east_border_fine = (trail && !east_far)
-            || (!portal_subdivided.is_empty()
+            || (portal_subdivided_active
                 && quad_in_portal_subdivide_zone(field, x0 + cell, z0, cell))
-            || (!cliff_subdivided.is_empty()
+            || (cliff_subdivided_active
                 && quad_in_slope_subdivide_zone(field, x0 + cell, z0, cell));
         let south_border_fine = (trail && !south_far)
-            || (!portal_subdivided.is_empty()
+            || (portal_subdivided_active
                 && quad_in_portal_subdivide_zone(field, x0, z0 - cell, cell))
-            || (!cliff_subdivided.is_empty()
+            || (cliff_subdivided_active
                 && quad_in_slope_subdivide_zone(field, x0, z0 - cell, cell));
         let north_border_fine = (trail && !north_far)
-            || (!portal_subdivided.is_empty()
+            || (portal_subdivided_active
                 && quad_in_portal_subdivide_zone(field, x0, z0 + cell, cell))
-            || (!cliff_subdivided.is_empty()
+            || (cliff_subdivided_active
                 && quad_in_slope_subdivide_zone(field, x0, z0 + cell, cell));
 
         if portal_fine && field.in_terrain_hole(x, z) {
@@ -300,6 +319,48 @@ fn split_triangle_y(h00: f32, h10: f32, h01: f32, h11: f32, fx: f32, fz: f32) ->
     }
 }
 
+#[inline]
+fn quad_trail_subdivided(
+    field: &Field,
+    origin_x: f32,
+    origin_z: f32,
+    cell: f32,
+    road_near_m: f32,
+    qix: i32,
+    qiz: i32,
+) -> bool {
+    let corners = [
+        (qix, qiz),
+        (qix + 1, qiz),
+        (qix, qiz + 1),
+        (qix + 1, qiz + 1),
+    ];
+    corners.iter().any(|&(cx, cz)| {
+        let wx = origin_x + cx as f32 * cell;
+        let wz = origin_z + cz as f32 * cell;
+        field.road_segment_distance(wx, wz) < road_near_m
+    })
+}
+
+fn chunk_any_slope_subdivide_quad(
+    field: &Field,
+    origin_x: f32,
+    origin_z: f32,
+    cell: f32,
+    steps: i32,
+) -> bool {
+    for qiz in 0..steps {
+        for qix in 0..steps {
+            let qx0 = origin_x + qix as f32 * cell;
+            let qz0 = origin_z + qiz as f32 * cell;
+            if quad_in_slope_subdivide_zone(field, qx0, qz0, cell) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 fn quad_in_slope_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> bool {
     let qx = x0 + cell * 0.5;
     let qz = z0 + cell * 0.5;
@@ -330,7 +391,8 @@ fn quad_in_portal_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> 
 mod tests {
     use pp_world::{Field, GroundPlan, PlannedChunk, PlannedFar};
 
-    use super::{drawn_terrain_y, split_triangle_y};
+    use super::{child_world_xz, drawn_terrain_ramp, drawn_terrain_y, split_triangle_y};
+    use pp_world::PlacedLandmark;
 
     const CHUNK_M: f32 = 128.0;
 
@@ -436,5 +498,82 @@ mod tests {
             (sampled - snapped_y).abs() < 1.0e-4,
             "expected planned {snapped_y}, field {field_at_corner}, sampled {sampled}"
         );
+    }
+
+    #[test]
+    fn ramp_ends_sit_on_drawn_terrain_and_meet_at_joints() {
+        use std::f32::consts::{FRAC_PI_2, PI};
+
+        use pp_world::SiteKind;
+
+        let raw: Vec<[f32; 3]> = (0..64).map(|i| [i as f32 * 2.0, 10.0, 4.0]).collect();
+        let field = Field::new(&raw, 3);
+        // A rolling hill in the planned mesh only, so `field.height` cannot pass for it.
+        let (cell, steps) = (4.0_f32, 32_i32);
+        let n = steps + 1;
+        let heights = (0..n * n)
+            .map(|i| {
+                let (x, z) = ((i % n) as f32 * cell, (i / n) as f32 * cell);
+                40.0 + 0.2 * x + 3.0 * (z * 0.1).sin()
+            })
+            .collect();
+        let plan = GroundPlan {
+            chunks: vec![PlannedChunk {
+                cx: 0,
+                cz: 0,
+                cell,
+                steps,
+                heights,
+                sampled: vec![true; (n * n) as usize],
+                skirts: Vec::new(),
+            }],
+            far: PlannedFar {
+                vertices: Vec::new(),
+                triangles: Vec::new(),
+                skirts: Vec::new(),
+            },
+            borders: Vec::new(),
+        };
+        let site = PlacedLandmark {
+            id: "animals".to_owned(),
+            x: 64.0,
+            z: 64.0,
+            ground_y: 50.0,
+            yaw: 0.7,
+            distance_m: 64.0,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 15.0,
+            reveal_x: 40.0,
+            reveal_z: 4.0,
+            reveal_m: 40.0,
+        };
+        let mesh_y = |(lx, lz): (f32, f32)| {
+            let (wx, wz) = child_world_xz(&site, lx, lz);
+            drawn_terrain_y(&field, &plan, wx, wz, false)
+        };
+        let close = |a: f32, b: f32| assert!((a - b).abs() < 1.0e-3, "{a} != {b}");
+
+        let span = 4.0_f32;
+        for (dx, dz) in [(1.0_f32, 0.0_f32), (0.0, 1.0), (0.6, -0.8)] {
+            let yaw = (-dz).atan2(dx);
+            let at = |d: f32| (dx * d, dz * d);
+            let ramp = |d: f32, yaw: f32, span: f32| {
+                drawn_terrain_ramp(&field, &plan, false, &site, at(d), yaw, span)
+            };
+            let (y0, rise0) = ramp(span * 0.5, yaw, span);
+            // Flipped 180 degrees, as `allow_flip_180` fence variants can be.
+            let (y1, rise1) = ramp(span * 1.5, yaw + PI, span);
+            let (post_y, post_rise) = ramp(span, yaw + FRAC_PI_2, 0.0);
+
+            let half = span * 0.5;
+            close(y0 - rise0 * half, mesh_y(at(0.0)));
+            close(y0 + rise0 * half, mesh_y(at(span)));
+            close(y1 + rise1 * half, mesh_y(at(span)));
+            close(y1 - rise1 * half, mesh_y(at(span * 2.0)));
+            close(post_y, mesh_y(at(span)));
+            assert_eq!(post_rise, 0.0);
+            assert!(rise0.abs() > 0.02, "test needs a slope along ({dx}, {dz})");
+        }
     }
 }

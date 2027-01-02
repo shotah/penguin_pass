@@ -75,8 +75,8 @@ Harbour Crit on the Inner Quay cobbles past the cargo crane and harbour water.
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/fjord-shelf-ride.png" alt="Fjord Shelf on the cliff shelf road beside fjord water and sea stacks, with the corner minimap and Riders card." width="400"><br>
-Fjord Shelf on the cliff shelf beside fjord water and sea stacks.
+<img src="docs/img/shots/showcase/fjord-shelf-ride.png" alt="Fjord Shelf on the cliff road through the Narrows, above fjord water with waterfalls beyond, with the corner minimap and Riders card." width="400"><br>
+Fjord Shelf through the Narrows, between cliff and fjord water.
 </td>
 <td width="400" valign="top">
 <img src="docs/img/shots/showcase/vineyard-terraces-ride.png" alt="Vineyard Terraces climbing between grape rows, rocky cliffs, and rolling hills, with the corner minimap." width="400"><br>
@@ -113,7 +113,7 @@ the bore mouth reads as a tunnel. Details are in
 
 ## What you get
 
-- **Built-in loops** — Penguin Pass (16.5 km alpine flagship), Millbrook Crossing (6.0 km alpine village Figure-8), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), Welcome to the Jungle (12 km tropical karst), Salt Basin (desert salt pan), Vineyard Terraces (hillside wine loop), Fjord Shelf (cold fjord ring), Tidewater Headland (coastal lollipop), Harbour Crit (harbour criterium), Crater Bore (volcanic through-cone), Cinder Corkscrew (volcanic corkscrew climb), Double Crossover (limestone gorge pretzel), Tuning Loop (2 km true-flat farmland), plus gravel trails and Endless Road where the world streams in and never laps.
+- **Built-in loops** — Penguin Pass (16.5 km alpine flagship), Millbrook Crossing (6.0 km alpine village Figure-8), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), Welcome to the Jungle (12 km tropical karst), Salt Basin (desert salt pan), Vineyard Terraces (hillside wine loop), Fjord Shelf (17.1 km Norwegian fjord loop), Tidewater Headland (coastal lollipop), Harbour Crit (harbour criterium), Crater Bore (volcanic through-cone), Cinder Corkscrew (volcanic corkscrew climb), Double Crossover (limestone gorge pretzel), Tuning Loop (2 km true-flat farmland), plus gravel trails and Endless Road where the world streams in and never laps.
 - **Structured training** — Built-in workouts with ERG mode, Zwift
   `.zwo` import, 4-week training plans, an **FTP test** that pairs the
   Ramp test with Tuning Loop, personalized sprint and VO₂
@@ -210,8 +210,8 @@ Salt Basin on the open salt-flat playa past a desert watertower toward distant m
 Vineyard Terraces climbing a cypress-lined ribbon between vineyard rows and cliff faces, with the corner minimap.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/fjord-shelf-ride.png" alt="Fjord Shelf on the cliff shelf road beside fjord water and sea stacks, with the corner minimap and Riders card." width="400"><br>
-Fjord Shelf riding the cliff shelf beside fjord water and sea stacks, with the corner minimap and Riders card.
+<img src="docs/img/shots/showcase/fjord-shelf-ride.png" alt="Fjord Shelf on the cliff road through the Narrows, above fjord water with waterfalls beyond, with the corner minimap and Riders card." width="400"><br>
+Fjord Shelf riding through the Narrows between cliff and fjord water, with the corner minimap and Riders card.
 </td>
 </tr>
 <tr>

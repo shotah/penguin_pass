@@ -12,8 +12,8 @@ use uuid::Uuid;
 use crate::ble::advertises_trainer;
 use crate::ble_scan::{
     Advertisement, AdvertisementTable, BleScanner, advertisement_device_key,
-    advertisement_matches_query, advertisement_matches_query_parts, shutdown_ble_scanner,
-    sort_advertisements_by_rssi,
+    advertisement_matches_query, advertisement_matches_query_parts, is_scan_collision_error,
+    shutdown_ble_scanner, sort_advertisements_by_rssi,
 };
 use crate::heart_ble::advertises_heart_rate;
 
@@ -40,6 +40,72 @@ fn props(
 
 fn upsert(table: &mut AdvertisementTable, props: &PeripheralProperties, now: Instant) {
     table.upsert_from_properties(props, "unused-platform-id", now);
+}
+
+#[test]
+fn scan_collision_error_matches_expected_reasons() {
+    assert!(is_scan_collision_error("le-connection-abort-by-local"));
+    assert!(is_scan_collision_error("Service discovery timed out"));
+    assert!(is_scan_collision_error("In Progress"));
+    assert!(is_scan_collision_error("Operation already in progress"));
+    assert!(!is_scan_collision_error("connection timed out"));
+    assert!(!is_scan_collision_error("no bluetooth adapter"));
+    assert!(!is_scan_collision_error("missing characteristic"));
+}
+
+#[test]
+fn scan_pause_guard_pauses_and_restores_scan_wanted_without_clearing_table() {
+    let scanner = std::sync::Arc::new(BleScanner::new());
+    scanner.bump_scan_need_for_test();
+    assert!(scanner.scan_wanted_for_test());
+
+    let now = Instant::now();
+    {
+        let mut table = scanner.table_for_test();
+        upsert(
+            &mut table,
+            &props(
+                "AA:BB:CC:11:22:33",
+                Some("Neo"),
+                Some(-40),
+                vec![FTMS_SERVICE_UUID],
+                HashMap::new(),
+            ),
+            now,
+        );
+        upsert(
+            &mut table,
+            &props(
+                "AA:BB:CC:11:22:44",
+                Some("Strap"),
+                Some(-50),
+                vec![HEART_RATE_SERVICE_UUID],
+                HashMap::new(),
+            ),
+            now,
+        );
+        let mut zwift_props = props(
+            "AA:BB:CC:11:22:55",
+            Some("Zwift Play"),
+            Some(-60),
+            vec![],
+            HashMap::new(),
+        );
+        zwift_props.manufacturer_data = HashMap::from([(2378u16, vec![0x03])]);
+        upsert(&mut table, &zwift_props, now);
+    }
+
+    let guard_one = scanner.acquire_scan_pause_for_test();
+    assert!(!scanner.scan_wanted_for_test());
+
+    let _guard_two = scanner.acquire_scan_pause_for_test();
+    assert!(!scanner.scan_wanted_for_test());
+    drop(guard_one);
+    assert!(!scanner.scan_wanted_for_test());
+    drop(_guard_two);
+    assert!(scanner.scan_wanted_for_test());
+
+    assert_eq!(scanner.snapshot_advertisements().len(), 3);
 }
 
 #[test]

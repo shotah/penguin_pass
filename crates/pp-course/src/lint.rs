@@ -231,6 +231,7 @@ pub fn lint_course(course: &Course) -> CourseLintReport {
     check_climb_crest_payoff(course, &mut findings);
     check_pinned_landmark_ids(course, &mut findings);
     check_furniture_runs(course, &mut findings);
+    check_signs(course, &mut findings);
 
     CourseLintReport {
         course_name: course.name().to_owned(),
@@ -331,19 +332,22 @@ fn check_pinned_landmark_ids(course: &Course, findings: &mut Vec<LintFinding>) {
 /// Rule (`furniture-run`): prevent kilometre-long continuous roadside walls or fences.
 ///
 /// Merges contiguous zones that share the same modular barrier furniture (`stone-wall`,
-/// `wood-fence`, `parapet`, `snow-fence`, or `quay-wall`).
+/// `wood-fence`, `parapet`, `pass-bollards`, `timber-rail`, `snow-fence`, or `quay-wall`).
 fn check_furniture_runs(course: &Course, findings: &mut Vec<LintFinding>) {
     fn limits(furniture: RoadFurniture) -> Option<(&'static str, f64, f64)> {
         match furniture {
             RoadFurniture::StoneWall => Some(("stone-wall", 350.0, 650.0)),
             RoadFurniture::WoodFence => Some(("wood-fence", 350.0, 650.0)),
             RoadFurniture::Parapet => Some(("parapet", 350.0, 650.0)),
+            RoadFurniture::PassBollards => Some(("pass-bollards", 350.0, 650.0)),
+            RoadFurniture::TimberRail => Some(("timber-rail", 350.0, 650.0)),
             RoadFurniture::SnowFence => Some(("snow-fence", 350.0, 650.0)),
             RoadFurniture::QuayWall => Some(("quay-wall", 550.0, 900.0)),
             RoadFurniture::None
             | RoadFurniture::Guardrail
             | RoadFurniture::TownLamps
-            | RoadFurniture::SnowPoles => None,
+            | RoadFurniture::SnowPoles
+            | RoadFurniture::PavedStreet => None,
         }
     }
 
@@ -1550,6 +1554,83 @@ fn check_summit_breather(
                 "sustained climb (+{gain_m:.0} m) crests with only {total_crest:.0} m of |grade| <= 3% breather before dropping below -4% (want >= {MIN_BREATHER_M:.0} m)"
             ),
         });
+    }
+}
+
+fn effective_sign_road_m(course: &Course, road_m: Option<f32>) -> f32 {
+    road_m.unwrap_or(if course.is_trail() { 4.2 } else { 4.5 })
+}
+
+fn check_signs(course: &Course, findings: &mut Vec<LintFinding>) {
+    let signs = course.signs();
+    if signs.is_empty() {
+        return;
+    }
+
+    for sign in signs {
+        let road_m = effective_sign_road_m(course, sign.road_m);
+        if road_m - 1.2 < 2.4 {
+            findings.push(LintFinding {
+                rule: "sign-road-clearance",
+                severity: Severity::Error,
+                distance_m: Some(sign.distance_m),
+                message: format!(
+                    "sign at {0:.1} m has road_m {road_m:.1} m; footprint encroaches on the 2.4 m carriageway (need road_m >= 3.6)",
+                    sign.distance_m
+                ),
+            });
+        }
+
+        for crossing in course.crossings() {
+            let start = course.crossing_travel_start(crossing);
+            if distance_in_travel_span(course, sign.distance_m, start, crossing.length_m, 15.0) {
+                findings.push(LintFinding {
+                    rule: "sign-crossing",
+                    severity: Severity::Warning,
+                    distance_m: Some(sign.distance_m),
+                    message: format!(
+                        "sign at {0:.1} m is within 15.0 m of a bridge crossing and will be skipped at runtime",
+                        sign.distance_m
+                    ),
+                });
+                break;
+            }
+        }
+
+        let title_len = sign.title.chars().count();
+        let subtitle_len = sign.subtitle.as_deref().map_or(0, |s| s.chars().count());
+        if title_len + subtitle_len > 48 {
+            findings.push(LintFinding {
+                rule: "sign-copy-length",
+                severity: Severity::Warning,
+                distance_m: Some(sign.distance_m),
+                message: format!(
+                    "sign at {0:.1} m title+subtitle is {combined} characters (limit 48 for glanceable copy)",
+                    sign.distance_m,
+                    combined = title_len + subtitle_len
+                ),
+            });
+        }
+    }
+
+    for i in 0..signs.len() {
+        for j in (i + 1)..signs.len() {
+            if signs[i].side != signs[j].side {
+                continue;
+            }
+            let gap = along_track_gap(course, signs[i].distance_m, signs[j].distance_m);
+            if gap < 25.0 {
+                findings.push(LintFinding {
+                    rule: "sign-crowding",
+                    severity: Severity::Warning,
+                    distance_m: Some(signs[i].distance_m),
+                    message: format!(
+                        "signs on the {:?} side at {:.1} m and {:.1} m are {:.1} m apart (limit 25.0 m)",
+                        signs[i].side, signs[i].distance_m, signs[j].distance_m, gap
+                    ),
+                });
+            }
+        }
     }
 }
 

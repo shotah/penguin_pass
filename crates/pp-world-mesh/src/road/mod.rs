@@ -116,8 +116,12 @@ fn trail_cross_drop_m(lateral_m: f32) -> f32 {
     TRAIL_CROSS[center].1
 }
 
+pub mod gutter_cover;
 pub mod ribbon;
 pub mod runs;
+pub mod slices;
 
+pub use gutter_cover::{RoadGutterCoverage, fill_cobble_brick_gutter_kerb_colors};
 pub use ribbon::*;
 pub use runs::*;
+pub use slices::*;

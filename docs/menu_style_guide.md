@@ -278,7 +278,7 @@ same list.
 | --- | --- | --- |
 | Action | Label | nothing |
 | Nav | Label | Current state, then a 16 px chevron. State word (`Connected` in `good`, 20 px) sits 12 px left of the value |
-| Stepper | Label | Fixed slot, `◀ value ▶`. [ui.md](ui.md): 112 px slot, 14 px arrows, always drawn. At a bound that arrow is `dusk` at 25 % |
+| Stepper | Label | Fixed slot, `◀ value ▶`. [ui.md](ui.md): 112 px slot, 14 px arrows, always drawn. Pointer clicks on an arrow step the value; clicks on the centred value keep Accept. At a bound that arrow is `dusk` at 25 % |
 | Toggle | Label | The word `On` or `Off`, then the 56×30 switch. On: `good` track, knob right. Off: `slate` track, knob left. Focus colours are the [ui.md](ui.md) switch rules |
 
 Extra detail (dashboard address, device kind) is `mist`, in the
@@ -412,7 +412,8 @@ indices. A test that presses Down a fixed count to reach Quit
 breaks the moment the list is grouped. Do not hardcode menu
 indices.
 
-Before a menu change is done:
+For a layout change, show the user an early shot before polishing. Before a
+menu change is done:
 
 | Step | Command | Look at |
 | --- | --- | --- |

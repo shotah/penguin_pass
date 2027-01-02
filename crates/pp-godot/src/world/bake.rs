@@ -11,6 +11,11 @@ use std::sync::atomic::{AtomicBool, AtomicU8};
 use pp_course::Course;
 use pp_theme::Theme;
 
+fn attach_road_gutters(prefix: &mut pp_world_mesh::ClosedPreparePrefix) {
+    let course = prefix.course.as_ref();
+    prefix.road_gutters = crate::world::landmarks::road_gutter_coverage(course, &prefix.placed);
+}
+
 /// Main-thread field, landmarks, and ground plan before the mesh worker runs.
 pub fn prepare_closed_world_prefix(
     course: &Course,
@@ -18,13 +23,15 @@ pub fn prepare_closed_world_prefix(
     catalog: &crate::assets::Catalog,
 ) -> pp_world_mesh::ClosedPreparePrefix {
     let (_, textured) = crate::world::terrain::terrain_material_for(catalog, theme);
-    pp_world_mesh::prepare_closed_world_prefix(
+    let mut prefix = pp_world_mesh::prepare_closed_world_prefix(
         Arc::new(course.clone()),
         theme.clone(),
         textured,
         crate::world::landmarks::prepare,
     )
-    .expect("closed prepare prefix")
+    .expect("closed prepare prefix");
+    attach_road_gutters(&mut prefix);
+    prefix
 }
 
 /// Finish a closed prepare started with [`prepare_closed_world_prefix`].
@@ -55,12 +62,12 @@ pub fn prepare_closed_world(
     cancel: &AtomicBool,
     progress: &AtomicU8,
 ) -> Result<PreparedClosedWorld, LoadError> {
-    pp_world_mesh::prepare_closed_world(
+    let mut prefix = pp_world_mesh::prepare_closed_world_prefix(
         course,
         theme,
         textured,
-        cancel,
-        progress,
         crate::world::landmarks::prepare,
-    )
+    )?;
+    attach_road_gutters(&mut prefix);
+    pp_world_mesh::prepare_closed_world_continue(prefix, cancel, progress)
 }

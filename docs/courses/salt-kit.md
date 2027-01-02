@@ -31,12 +31,13 @@ mesh, shader, or catalog row. It does not edit [salt-basin.md](salt-basin.md),
 
 ## Worker rules
 
-Until 1 Jan 2027, mesh authoring is Grok 4.7 XH. One mesh id and one
-pass per worker.
+> The per-model worker splits in this plan are historical. Current practice
+> allows a related family in one pass and shows the user a draft first
+> ([`.cursor/rules/do-the-work.mdc`](../../.cursor/rules/do-the-work.mdc)).
 
-- One worker owns one `tools/models/<id>.py` and one pass (`draft` or
-  `final`). Do not bundle two mesh ids, and do not bundle draft and
-  final, in one agent.
+Mesh authoring is Grok 5.
+
+- One model or related family per pass; keep draft and final apart.
 - Two workers never edit the same script path in the same wave.
 - A later mesh worker may import helpers from an earlier sibling
   script read-only. It must not rewrite that sibling file.
@@ -124,7 +125,7 @@ depth is `aabb_min_m` Y.
 | `pp_rock_cluster_granite` | `rocks.json` | `rock` | `2.72` | `1.221` | `-1.60` | `450` | theme scatter |
 | `pp_rock_cobble_sandstone` | `rocks.json` | `rock` | `0.92` | `0.491` | `-0.50` | `258` | theme scatter |
 | `pp_rock_cobble_granite` | `rocks.json` | `rock` | `0.92` | `0.491` | `-0.50` | `258` | theme scatter |
-| `pp_fence` | `alpine.json` | `fence` | `1.92` | `2.001` | `-0.8` | `402` | watertower / windmill `fence_run` |
+| `pp_fence` | `alpine.json` | `fence` | `1.92` | `2.081` | `-0.8` | `316` | watertower / windmill `fence_run` |
 | `pp_fence_post` | `alpine.json` | `fence` | `2.02` | `0.134` | `-0.8` | `78` | same `fence_run` |
 
 Theme scatter densities, altitudes, and road bands stay as
@@ -147,7 +148,7 @@ luminous ([salt-basin.md](salt-basin.md)).
 
 ## Optional later meshes
 
-Author one mesh per pass, and only if `./x course-shots salt_basin`
+Author these only if `./x course-shots salt_basin`
 (or desert-theme ride shots on the baked loop) show the pan still
 reads as tan sand. v1 does not depend on them.
 
@@ -337,12 +338,12 @@ draft is accepted or returned with notes.
 
 | Wave | Pass | Worker | Exclusive writable | Depends on |
 | --- | --- | --- | --- | --- |
-| D1 | Draft | Grok 4.7 XH | `tools/models/pp_salt_crust.py` (authors draft `stone_salt_crust.png`) | Shots show the pan cannot read as salt |
-| F1 | Final | Grok 4.7 XH | `tools/models/pp_salt_crust.py` | D1 accepted or noted |
-| D2 | Draft | Grok 4.7 XH | `tools/models/pp_playa_cairn.py` | F1 (`stone_salt_crust.png` on disk) |
-| F2 | Final | Grok 4.7 XH | `tools/models/pp_playa_cairn.py` | D2 accepted or noted |
-| D3 | Draft | Grok 4.7 XH | `tools/models/pp_salt_works.py` | F1 |
-| F3 | Final | Grok 4.7 XH | `tools/models/pp_salt_works.py` | D3 accepted or noted |
+| D1 | Draft | Grok 5 | `tools/models/pp_salt_crust.py` (authors draft `stone_salt_crust.png`) | Shots show the pan cannot read as salt |
+| F1 | Final | Grok 5 | `tools/models/pp_salt_crust.py` | D1 accepted or noted |
+| D2 | Draft | Grok 5 | `tools/models/pp_playa_cairn.py` | F1 (`stone_salt_crust.png` on disk) |
+| F2 | Final | Grok 5 | `tools/models/pp_playa_cairn.py` | D2 accepted or noted |
+| D3 | Draft | Grok 5 | `tools/models/pp_salt_works.py` | F1 |
+| F3 | Final | Grok 5 | `tools/models/pp_salt_works.py` | D3 accepted or noted |
 
 D2 and D3 may run in parallel after F1. F2 and F3 may run in
 parallel after their own drafts. Do not start D2 or D3 before F1,
@@ -352,11 +353,11 @@ After each final pass:
 
 | Step | Worker | Exclusive writable |
 | --- | --- | --- |
-| Preview inspect | Grok 4.7 XH | `tools/models/previews/` for that id only |
+| Preview inspect | Grok 5 | `tools/models/previews/` for that id only |
 | Manifest row | Coding | matching family file under `godot/assets/manifests/`; [assets.md](../assets.md) credit row |
 | Kit JSON | Coding | `godot/kits/playa_cairn.json` or `godot/kits/salt_works.json` when that mesh exists |
 | Scatter / pin | Coding | theme scatter row for `pp_salt_crust`; optional pack pin only after a later [salt-basin.md](salt-basin.md) revision |
-| Shots | Coding runs; Grok 4.7 XH inspects | `./x shots` and `./x course-shots salt_basin` |
+| Shots | Coding runs; Grok 5 inspects | `./x shots` and `./x course-shots salt_basin` |
 
 Skip every wave in this table when v1 desert shots already read as
 salt.

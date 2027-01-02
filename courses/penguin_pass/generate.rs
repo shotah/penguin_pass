@@ -21,6 +21,7 @@ mod branches;
 mod elevation;
 mod features;
 mod landmarks;
+mod signs;
 mod zones;
 
 use std::env;
@@ -444,6 +445,7 @@ struct CourseExtras<'a> {
     crossings: &'a [Value],
     zones: &'a [Value],
     landmarks: &'a [Value],
+    signs: &'a [Value],
     named_segments: &'a [Value],
     galleries: &'a [Value],
     cliffs: &'a [Value],
@@ -478,6 +480,9 @@ fn course_json(
     }
     if !extras.landmarks.is_empty() {
         obj["landmarks"] = json!(extras.landmarks);
+    }
+    if !extras.signs.is_empty() {
+        obj["signs"] = json!(extras.signs);
     }
     if !extras.named_segments.is_empty() {
         obj["named_segments"] = json!(extras.named_segments);
@@ -915,6 +920,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let zones = zones::build_zones(&built, &spans, &rough_course, crest_at)?;
     let landmarks = landmarks::build_landmarks(&built, &spans, &rough_course, crest_at)?;
+    let signs = signs::build_signs(&built, &spans, &rough_course)?;
     let named_segments = build_named_segments(&built, &spans, &rough_course)?;
     let galleries = build_galleries(
         &built,
@@ -939,6 +945,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             crossings: &crossings,
             zones: &zones,
             landmarks: &landmarks,
+            signs: &signs,
             named_segments: &named_segments,
             galleries: &galleries,
             cliffs: &cliffs,

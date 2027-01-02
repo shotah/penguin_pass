@@ -15,8 +15,8 @@ the crate checks in `AGENTS.md` pass.
 
 | Lane | Who | When |
 | --- | --- | --- |
-| **Code now** | `composer-2.5-fast` for a small mechanical Rust, JSON, or test slice. `grok-4.7-xhigh` for a larger coding or investigation slice. | Ready. Gemini tokens are out. |
-| **Look later** | `gemini-4-neon-high` owns UI look, images, and 3D. | Parked until Gemini tokens return. While Gemini is unavailable, `grok-4.7-xhigh` may take a look slice only if the owner assigns it. |
+| **Code now** | `composer-2.5-fast` for a small mechanical Rust, JSON, or test slice. `grok-4.7-xhigh` for a larger coding or investigation slice. | Ready. |
+| **Look later** | `grok-5-beta-high` owns UI look, images, and 3D. | Start a slice when the owner picks one. Composer never takes look. |
 | **Owner** | A person on hardware, a second machine, or a store form. | Needs a ride, a listen, or a second device. |
 | **Later** | Product ideas the review named. | After Early Access polish. |
 
@@ -199,9 +199,8 @@ C23 are training-summary slices and can follow C10. C25 can follow C7.
 
 ## Look later
 
-Parked for `gemini-4-neon-high`. Do not start these on Composer. While
-Gemini tokens are out, assign a slice to `grok-4.7-xhigh` only when the
-owner asks for that fallback.
+Assign to `grok-5-beta-high` when the owner picks a slice. Do not start
+these on Composer.
 
 - [ ] **L1. Ground, mountains, trees.** Empty lawn, paper peaks, blob
   trees. One biome kit pass at a time.
@@ -288,8 +287,7 @@ code slice.
 ## How to pick the next slice
 
 1. Take the first open **Code now** item whose files are free.
-2. Leave **Look later** parked unless Gemini is back, or the owner
-   assigns Grok 4.7 XH as the fallback.
+2. Take **Look later** items when the owner assigns `grok-5-beta-high`.
 3. Leave **Owner** items until someone can ride, listen, or open a
    second machine.
 4. After a slice lands, tick the box here and update the topic doc.

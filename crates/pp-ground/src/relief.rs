@@ -182,7 +182,27 @@ pub(crate) fn relief_natural_y(
     } else {
         0.0
     };
-    anchor_y + side + bowl + far + detail
+    let Some(floor_y) = relief.valley_floor_m else {
+        return anchor_y + side + bowl + far + detail;
+    };
+    let mtn_t = smoothstep(
+        0.0,
+        relief.foothill_rise_m.max(20.0),
+        (anchor_y - floor_y).max(0.0),
+    );
+    let side_scale = if side < 0.0 {
+        0.06 + 0.94 * mtn_t
+    } else {
+        0.22 + 0.78 * mtn_t
+    };
+    let side = side * side_scale;
+    let bowl = bowl * (0.20 + 0.80 * mtn_t);
+    if far < 0.0 {
+        far *= mtn_t;
+    }
+    let detail = detail * (0.35 + 0.65 * mtn_t);
+    let raw_y = anchor_y + side + bowl + far + detail;
+    smooth_max(raw_y, floor_y, 4.0)
 }
 
 /// Extra vertical offset on a paved pose so tyres meet the concave trail tread.
@@ -243,6 +263,11 @@ fn warp(x: f32, z: f32, seed: u32) -> (f32, f32) {
     let wx = value_noise(x * scale, z * scale, seed.wrapping_add(3)) * 260.0;
     let wz = value_noise(x * scale + 30.0, z * scale, seed.wrapping_add(11)) * 260.0;
     (x + wx, z + wz)
+}
+
+fn smooth_max(a: f32, b: f32, k: f32) -> f32 {
+    let h = (k - (a - b).abs()).max(0.0) / k;
+    a.max(b) + h * h * k * 0.25
 }
 
 /// 0 at and below `edge0`, 1 at and above `edge1`.
@@ -550,6 +575,99 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn valley_floor_none_matches_legacy_relief_natural_y() {
+        let legacy = Relief::default();
+        let mut ignored_foothill = legacy.clone();
+        ignored_foothill.foothill_rise_m = 22.0;
+        ignored_foothill.valley_floor_m = None;
+        for iz in -6..=6 {
+            for ix in -6..=6 {
+                let x = ix as f32 * 137.0;
+                let z = iz as f32 * -93.0;
+                for dist in [65.0_f32, 150.0, 800.0, BASE_MAP_REFERENCE_DIST_M] {
+                    for anchor in [0.0_f32, 42.0, 180.0, 300.0] {
+                        for bias in [-0.65_f32, 0.0, 0.55] {
+                            let a = relief_natural_y(x, z, dist, anchor, &legacy, 7, bias, true);
+                            let b = relief_natural_y(
+                                x,
+                                z,
+                                dist,
+                                anchor,
+                                &ignored_foothill,
+                                7,
+                                bias,
+                                true,
+                            );
+                            assert_eq!(a.to_bits(), b.to_bits());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn alluvial_valley_floor_clamps_plain_and_preserves_mountain_relief() {
+        let valley = Relief {
+            valley_floor_m: Some(-1.5),
+            foothill_rise_m: 140.0,
+            ..Default::default()
+        };
+        let dist = BASE_MAP_REFERENCE_DIST_M;
+        let floor = -1.5_f32;
+        let mut min_y = f32::MAX;
+        let mut peak = f32::MIN;
+        for iz in -10..=10 {
+            for ix in -10..=10 {
+                let x = ix as f32 * 160.0;
+                let z = iz as f32 * 160.0;
+                for cut_bias in [0.0_f32, -0.65] {
+                    let y = relief_natural_y(x, z, dist, 0.0, &valley, 7, cut_bias, true);
+                    min_y = min_y.min(y);
+                    peak = peak.max(y);
+                }
+            }
+        }
+        assert!(
+            min_y >= floor - 1.0e-3,
+            "valley plain sank to {min_y:.3} m, below floor {floor}"
+        );
+        assert!(
+            peak > 8.0,
+            "distant positive ridges should frame the plain, peak was {peak:.2} m"
+        );
+
+        let x = 120.0_f32;
+        let z = -45.0_f32;
+        let dist_shoulder = 65.0_f32;
+        let anchor_high = 300.0_f32;
+        let with_floor = relief_natural_y(x, z, dist_shoulder, anchor_high, &valley, 7, 0.0, true);
+        let legacy = relief_natural_y(
+            x,
+            z,
+            dist_shoulder,
+            anchor_high,
+            &Relief::default(),
+            7,
+            0.0,
+            true,
+        );
+        assert!(
+            (with_floor - legacy).abs() < 0.25,
+            "mountain sidehill should stay full strength at high anchor: {with_floor:.2} vs {legacy:.2}"
+        );
+    }
+
+    #[test]
+    fn alluvial_valley_floor_keeps_bed_and_bank() {
+        let relief = Relief {
+            valley_floor_m: Some(-1.5),
+            ..Default::default()
+        };
+        assert_bed_and_bank(&Course::penguin_pass(), &relief);
     }
 
     #[test]

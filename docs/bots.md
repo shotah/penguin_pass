@@ -117,7 +117,9 @@ hide. Bot rows still append current watts after the signed gap; human
 rows stay gap-only. When the minimap is on, that chip sits below the
 map.
 
-Draw every rider in the slice, including ones hundreds of metres away.
+Draw other riders whose straight-line gap is within 380 m (appear inside
+350 m, hide beyond 380 m). Beyond 150 m the mesh still moves every frame
+but posing runs at 20 Hz.
 
 ## Config
 

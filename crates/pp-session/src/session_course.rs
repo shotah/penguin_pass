@@ -309,15 +309,97 @@ impl Session {
             .position(|row| row.generator_card)
     }
 
-    /// Replace the generator-card preview after a picker edit.
-    pub fn refresh_generator_catalog(&mut self, choice: CourseChoice) -> Option<&CourseOption> {
-        if self.catalog.is_none() {
-            self.catalog = Some(course_sel::shared_catalog());
+    /// Open generator preview editing from the current catalog row.
+    pub fn open_generator_preview(&mut self) {
+        self.generator_preview.close();
+        let _ = self.course_catalog();
+        if let Some(index) = self.generator_catalog_index()
+            && let Some(option) = self
+                .catalog
+                .as_ref()
+                .and_then(|rows| rows.get(index).cloned())
+        {
+            self.generator_preview.open(option);
         }
-        let index = self.generator_catalog_index()?;
-        let option = course_sel::refresh_generator_option(choice, &self.custom_routes).ok()?;
-        self.catalog.as_mut()?[index] = option;
-        self.catalog.as_ref()?.get(index)
+    }
+
+    /// Last successfully previewed generator row, when preview editing is open.
+    #[must_use]
+    pub fn generator_preview(&self) -> Option<&CourseOption> {
+        self.generator_preview.previewed()
+    }
+
+    /// Queue a background rebuild of `choice` for the picker preview.
+    ///
+    /// Does not block or change the catalog.
+    pub fn request_generator_preview(&mut self, choice: CourseChoice) {
+        self.generator_preview.request(choice, &self.custom_routes);
+    }
+
+    /// Non-blocking completion check for the latest preview request.
+    pub fn poll_generator_preview(&mut self) -> Option<Result<CourseChoice, String>> {
+        self.generator_preview.poll(&self.custom_routes)
+    }
+
+    /// Blocking completion wait for tests and debug scripts.
+    pub fn wait_generator_preview(&mut self) -> Option<Result<CourseChoice, String>> {
+        self.generator_preview.wait(&self.custom_routes)
+    }
+
+    /// Drop preview interest and clear the previewed row.
+    pub fn close_generator_preview(&mut self) {
+        self.generator_preview.close();
+    }
+
+    /// Write the previewed shape into the catalog when it matches `choice`, then close preview.
+    pub fn commit_generator_preview(&mut self, choice: &CourseChoice) {
+        if let Some(preview) = self.generator_preview.previewed().cloned()
+            && preview.choice.same_generator_shape(choice)
+            && let Some(index) = self.generator_catalog_index()
+        {
+            let option = preview.with_generator_choice(choice);
+            if let Some(rows) = self.catalog.as_mut() {
+                rows[index] = option;
+            }
+        }
+        self.generator_preview.close();
+    }
+
+    /// Replace the generator catalog row from prepared geometry without generating.
+    pub fn store_generator_road(&mut self, choice: &CourseChoice, road: &course_sel::PreparedRoad) {
+        let CourseChoice::Generated {
+            geometry: course_sel::GeneratedGeometry::Organic,
+            ..
+        } = choice
+        else {
+            return;
+        };
+        let Some(course) = road.course() else {
+            return;
+        };
+        let Some(index) = self.generator_catalog_index() else {
+            return;
+        };
+        let row_choice = self
+            .catalog
+            .as_ref()
+            .and_then(|rows| rows.get(index))
+            .map(|row| row.choice.clone());
+        let Some(row_choice) = row_choice else {
+            return;
+        };
+        if row_choice == *choice {
+            return;
+        }
+        let forward = if course.is_reversed() {
+            course.reversed()
+        } else {
+            course.clone()
+        };
+        let option = course_sel::option_from_course(choice.clone(), &forward, true);
+        if let Some(rows) = self.catalog.as_mut() {
+            rows[index] = option;
+        }
     }
 
     /// Build `choice`, swap it in, and reset the ride to zero.

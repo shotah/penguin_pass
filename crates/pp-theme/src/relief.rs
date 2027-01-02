@@ -21,6 +21,10 @@ pub struct Relief {
     pub rise_far_m: f32,
     /// Sidehill amplitude, metres. Tens of metres, wavelength of several hundred.
     pub side_m: f32,
+    /// Optional alluvial valley floor clamp (metres). `None` keeps legacy relief.
+    pub valley_floor_m: Option<f32>,
+    /// Vertical span from valley floor to full mountain relief, metres.
+    pub foothill_rise_m: f32,
 }
 
 impl Default for Relief {
@@ -35,6 +39,8 @@ impl Default for Relief {
             rise_near_m: 40.0,
             rise_far_m: 1_200.0,
             side_m: 32.0,
+            valley_floor_m: None,
+            foothill_rise_m: 140.0,
         }
     }
 }

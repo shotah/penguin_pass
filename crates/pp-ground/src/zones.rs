@@ -413,17 +413,72 @@ impl Field {
         let nx = self.nx.max(1);
         let nz = self.nz.max(1);
         let mut mask = vec![0.0_f32; (nx * nz) as usize];
+        let pn = poly.len();
+        if pn < 3 {
+            return mask;
+        }
+        let mut min_x = f32::INFINITY;
+        let mut max_x = f32::NEG_INFINITY;
+        let mut min_z = f32::INFINITY;
+        let mut max_z = f32::NEG_INFINITY;
+        for &(px, pz) in &poly {
+            min_x = min_x.min(px);
+            max_x = max_x.max(px);
+            min_z = min_z.min(pz);
+            max_z = max_z.max(pz);
+        }
+        let cell = self.cell;
+        let origin_x = self.origin_x;
+        let origin_z = self.origin_z;
+        let min_gx = ((min_x - origin_x) / cell).floor() as i32;
+        let max_gx = ((max_x - origin_x) / cell).ceil() as i32;
         for gz in 0..nz {
-            let z = self.origin_z + gz as f32 * self.cell;
+            let z = origin_z + gz as f32 * cell;
+            if z < min_z || z > max_z {
+                continue;
+            }
+            let mut crossings = Vec::new();
+            let mut j = pn - 1;
+            for i in 0..pn {
+                let (xi, zi) = poly[i];
+                let (xj, zj) = poly[j];
+                if (zi > z) != (zj > z) {
+                    let x_cross = (xj - xi) * (z - zi) / ((zj - zi) + 1.0e-12) + xi;
+                    crossings.push(x_cross);
+                }
+                j = i;
+            }
+            crossings.sort_by(|a, b| a.total_cmp(b));
             let row = (gz * nx) as usize;
+            let start_gx = min_gx.clamp(0, nx - 1);
+            let end_gx = max_gx.clamp(0, nx - 1);
+            let mut cross_idx = 0;
+            let mut inside = crossings.len() % 2 == 1;
             for gx in 0..nx {
-                let x = self.origin_x + gx as f32 * self.cell;
-                if point_in_closed_polygon(x, z, &poly) {
+                let x = origin_x + gx as f32 * cell;
+                while cross_idx < crossings.len() && crossings[cross_idx] <= x {
+                    inside = !inside;
+                    cross_idx += 1;
+                }
+                if gx > end_gx {
+                    break;
+                }
+                if gx >= start_gx && inside {
                     mask[row + gx as usize] = 1.0;
                 }
             }
         }
         mask
+    }
+
+    fn rebake_surface_if_already_baked(&mut self) {
+        if self.surface_nx > 1
+            && self.surface_nz > 1
+            && !self.surface.is_empty()
+            && let Some(reach_m) = self.baked_reach_m
+        {
+            self.bake_surface(reach_m);
+        }
     }
 
     fn sample_grid_mask(&self, grid: &[f32], x: f32, z: f32) -> f32 {
@@ -460,9 +515,7 @@ impl Field {
         }
         self.fjord_basin = self.rasterize_interior_mask(course);
         self.fjord_basin_water_y = Some(water_y);
-        if let Some(reach_m) = self.baked_reach_m {
-            self.bake_surface(reach_m);
-        }
+        self.rebake_surface_if_already_baked();
         self.refresh_branch_road_elevations();
     }
 
@@ -479,9 +532,7 @@ impl Field {
         }
         self.playa_basin = self.rasterize_interior_mask(course);
         self.playa_basin_y = Some(floor_y);
-        if let Some(reach_m) = self.baked_reach_m {
-            self.bake_surface(reach_m);
-        }
+        self.rebake_surface_if_already_baked();
         self.refresh_branch_road_elevations();
     }
 
@@ -499,9 +550,7 @@ impl Field {
         }
         self.harbour_basin = self.rasterize_interior_mask(course);
         self.harbour_basin_water_y = Some(water_y);
-        if let Some(reach_m) = self.baked_reach_m {
-            self.bake_surface(reach_m);
-        }
+        self.rebake_surface_if_already_baked();
         self.refresh_branch_road_elevations();
     }
 
@@ -675,26 +724,6 @@ impl Field {
         let b = self.cut_bias[row1] + (self.cut_bias[row1 + 1] - self.cut_bias[row1]) * tx;
         (a + (b - a) * tz).clamp(-1.0, 1.0)
     }
-}
-
-fn point_in_closed_polygon(x: f32, z: f32, poly: &[(f32, f32)]) -> bool {
-    let n = poly.len();
-    if n < 3 {
-        return false;
-    }
-    let mut inside = false;
-    let mut j = n - 1;
-    for i in 0..n {
-        let (xi, zi) = poly[i];
-        let (xj, zj) = poly[j];
-        let intersects =
-            ((zi > z) != (zj > z)) && (x < (xj - xi) * (z - zi) / ((zj - zi) + 1.0e-12) + xi);
-        if intersects {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
 }
 
 /// Build automatic bend-driven sidehill samples directly from a centerline polyline.

@@ -29,15 +29,13 @@ GDExtension loaded.
 | Raw fallback | Keep `GLTFDocument` / `Image.load` until the imported path is proven. A missing sidecar must still load. |
 | No mesh rebuild | Do not re-export `pp_*` glTF to paper over an importer bug. |
 | `.import` files | Generate sidecars in the project that will load them. Do not commit `godot/.godot/`. Leave `.import` untracked unless the owner asks. |
-| Shot PNGs | **Grok** or **Composer** captures **before** any **Gemini** look slice. Gemini inspects existing PNGs only. Grok and Composer do not judge PNGs. |
-| Gemini spend | Gemini briefs ask only for PNG judgement and look/import-setting notes. **Gemini must not** run typecheck, lint, smoke, build, shots, or leak hunts. |
+| Shot PNGs | **I5a** (coding) captures PNGs; **I5b** (**Grok 5**) inspects and may retune import settings. Coding workers do not judge PNGs. |
 | Pin | Use official Godot 4.8 from `tools/godot/current`. Never Flatpak. |
-| `pp-godot` checks | After `pp-godot` edits: Grok or Composer runs `./x typecheck`, `./x lint`, `./x smoke`. Do not run `CRATE=pp-godot ./x test`. Gemini never runs these. |
+| `pp-godot` checks | After `pp-godot` edits: the slice owner runs `./x typecheck`, `./x lint`, `./x smoke`. Do not run `CRATE=pp-godot ./x test`. **Grok 5** on I5b runs these when it edits Rust or import settings. |
 | Composer scope | Mechanical non-visual Rust, shell, JSON, docs ticks, shot capture. Composer never takes a look slice. |
 
 **Agents must refuse:** editing paths outside the brief allow list;
-judging PNGs on Grok/Composer lanes; running shots, typecheck, lint,
-smoke, or build on a Gemini lane; landing G12 streaming before I6;
+judging PNGs on a coding lane; landing G12 streaming before I6;
 switching `renderer/rendering_method`; rebuilding the mesh library.
 
 ---
@@ -46,12 +44,12 @@ switching `renderer/rendering_method`; rebuilding the mesh library.
 
 | Lane | Slug | Owns |
 | --- | --- | --- |
-| **Look** | `gemini-4-neon-high` | Shot match of imported vs raw look; name import settings that changed the picture |
+| **Look** | `grok-5-beta-high` | Shot match of imported vs raw look; name import settings that changed the picture |
 | **Code** | `grok-4.7-xhigh` | `--import` diagnosis, sidecar generator, loader, full-library import, export, streamed maps, G12 toggle |
 | **Mechanical** | `composer-2.5` (or `composer-2.5-fast` if listed) | Capture, rebuild, typecheck, lint, smoke, docs status ticks |
 | **Coordinator** | Parent agent | Launch, wait, review. Does not implement a visual slice. |
 
-If Gemini is unavailable, park I5b. Do not have Composer judge shots.
+Composer never judges shots.
 
 ---
 
@@ -109,8 +107,9 @@ Computer default is Forward+ with TAA; Android/iOS keep Mobile.
 4. On return: allow list only; fallback preserved; load contract kept.
 5. After `pp-godot` or export edits, Composer or Grok runs typecheck,
    lint, and `GODOT=tools/godot/current/Godot_v4.8-stable_linux.x86_64 ./x smoke`.
-6. After a look-affecting import change, capture shots, then Gemini
-   inspects. Gemini never captures and never runs checks.
+6. After a look-affecting import change, **I5a** captures shots, then **I5b**
+   (**Grok 5**) inspects and runs typecheck, lint, and smoke when it edits
+   import settings or Rust.
 7. I0 must finish before any default-loader switch.
 8. I7 stays skipped unless a GPU ride shows VRAM pressure.
 9. Git commit and push stay with the owner. Agents run `git status` only.
@@ -128,8 +127,8 @@ Start at I0 only. Do not rebuild Blender models. Do not switch the live
 loader. Do not enable mip streaming. Do not land Forward+.
 
 Launch I0 on grok-4.7-xhigh with the I0 brief from the agents doc.
-Wait, review, then continue waves in order. Gemini only inspects PNGs
-and never runs typecheck, lint, smoke, build, or shots.
+Wait, review, then continue waves in order. **I5b** (**Grok 5**) inspects PNGs
+and runs checks when its slice edits code or settings.
 ```
 
 ---
@@ -284,7 +283,7 @@ course tours for `penguin_pass`, `millbrook_crossing`,
 
 ### I5b (wave W5) — shot match
 
-**Model:** `gemini-4-neon-high`
+**Model:** `grok-5-beta-high`
 
 **Depends on:** I5a.
 
@@ -296,8 +295,9 @@ or sky. Do not rebuild meshes.
 mismatch; `docs/importer-migration.md` I5b status. No shader restyle
 unless a setting cannot restore the raw look.
 
-**Verify:** inspect existing PNGs only. Do **not** run typecheck, lint,
-smoke, build, or shots.
+**Verify:** Inspect I5a PNGs under `target/shots/verify/` and named
+course tours; `./x typecheck`, `./x lint`, `./x smoke`; recapture `./x shots`
+when this slice edits import settings or Rust, then judge the PNGs.
 
 **Return:** accept or retune list; files changed.
 
@@ -359,13 +359,13 @@ with and without the GDExtension. Do not switch the live library.
 Return: exit codes, log excerpts, whether G4 exit 134 still happens.
 ```
 
-### I5b (Gemini)
+### I5b (Grok 5)
 
 ```text
-Task generalPurpose model=gemini-4-neon-high
+Task generalPurpose model=grok-5-beta-high
 Goal: importer slice I5b — shot match imported vs raw look.
-Inspect existing PNGs under target/shots/verify/ and any named
-course-tour folders Composer captured. Do not run shots, typecheck,
-lint, smoke, or build.
+Inspect I5a PNGs under target/shots/verify/ and any named course-tour
+folders. Run ./x typecheck, ./x lint, ./x smoke; recapture ./x shots when
+this slice edits import settings or Rust, then judge the PNGs.
 Return: accept or the import settings to retune. No mesh rebuild.
 ```

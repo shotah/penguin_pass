@@ -23,20 +23,80 @@ the next cycle does not open on the track that just finished when there are
 at least two. A missing or unreadable file is skipped with one stderr line.
 An empty library is silent.
 
-Bundled ride tracks carry **song moods**: `still`, `void`, `open`, `whimsy`,
-`cruise`, and `chase`. They describe the arrangement, not the course. Each
-course still has a **course mood** (`energetic`, `cruising`, or `solitary`)
-that picks which bundled songs may play. A track joins the playlist when any
-of its song moods is allowed for that course mood:
+Bundled ride tracks carry **song moods**: granular arrangement tags on each
+`music.json` row. The nine buckets are `still`, `village`, `bright`,
+`whimsy`, `cruise`, `drive`, `heroic`, `chase`, and `void`. They describe
+the arrangement, not the course geometry.
+
+Each course still has a **course mood** (`energetic`, `cruising`, or
+`solitary`) that picks which bundled songs may play when nothing more specific
+is active. A track joins the playlist when any of its song moods is allowed
+for that course mood:
 
 | Course mood | Song moods allowed |
 | --- | --- |
-| solitary | still, void, open |
-| cruising | open, cruise, whimsy |
-| energetic | chase, cruise |
+| solitary | still, void |
+| cruising | village, bright, cruise |
+| energetic | drive, heroic, chase |
 
 An empty `moods` array on a manifest row still means every course mood. A
 rider folder ignores mood filtering and shuffles every playable file.
+
+### Area, segment, and altitude music
+
+During the ride, `ZoneMusicTracker` (`pp-view`) resolves a **palette** each
+frame. The bundled rotation or a custom folder still supplies the actual
+files; palettes only narrow or pin which bundled songs may play, unless the
+rider picked a folder.
+
+**Priority** (highest wins):
+
+1. Custom **user music folder** — when Settings points at a folder with at
+   least one playable file, the ride shuffles that folder and ignores palette
+   changes (area and segment specs do not swap tracks).
+2. Active **`NamedSegment.music`** on the segment the rider is inside — commits
+   immediately with a segment crossfade.
+3. **`CourseZone.music`** on the zone under the wheels — debounced zone change
+   (see transitions below).
+4. Automatic **`village-lane`** default — when the zone enclosure is
+   `village-lane` and the course mood is not `solitary`, palette `village`
+   (debounced like other zones).
+5. Route **`music_altitude`** bands on `route.json` — elevation windows with
+   optional `min_m` / `max_m` and a `music` spec each.
+6. Theme **`audio.music_altitude`** on the active theme JSON — same band shape,
+   skipped when the course mood is `solitary`.
+7. Course **`mood`** — fallback palette from the table above via
+   `MusicPalette::from_course_mood`.
+
+**Supported `music` values** on zones, named segments, and altitude bands:
+
+- Any granular mood id, or a comma-separated list (e.g. `"drive,heroic"`) —
+  union of those moods.
+- `"track:<file>"` — one dedicated bundled file by bare name (e.g.
+  `"track:town-theme-rpg.mp3"`).
+- `"silent"` — fade ride music out so ambience owns the moment.
+- Legacy course moods (`energetic`, `cruising`, `solitary`) — still parse as
+  palette shortcuts.
+
+**Transitions:**
+
+- **Zone changes** use a staggered S-curve: outgoing fade (~2 s), optional gap
+  (~1.2 s), then incoming fade (~2.2 s). `ZoneMusicTracker` also **dwells**
+  ~2 s on a pending palette before committing and enforces an ~8 s **cooldown**
+  between committed zone changes so short zone flicker does not constantly
+  restart music.
+- **Segment entry** uses a **prompt crossfade** (~1.1 s) and resets zone dwell
+  and cooldown.
+- **`silent`** zones and palettes fade out smoothly (~2.5 s) without starting
+  a replacement track until a non-silent palette wins again.
+- **Compatible-track hold** — when the new palette still allows the file that
+  is already playing, the director keeps the current stream (no unnecessary
+  crossfade).
+- **Altitude bands** use ~15 m **hysteresis** at band edges so elevation
+  flutter does not flip palettes every frame.
+
+See [course.md](course.md) for optional `music` on `zones` and
+`named_segments`, and `music_altitude` on the route root.
 
 Bundled rows may also carry **listen-context tags** (`tags` in `music.json`).
 They preserve how each track was heard when it was added. Tags do not change
@@ -129,7 +189,7 @@ swapping folders mid-ride. Keep the whole `godot/assets/music/` folder under
 1. Confirm CC0 on the track's own page. If the page is not CC0, do not add it.
 2. Save the original mp3 or ogg. Do not re-encode. Use a lowercase hyphenated file name.
 3. Keep the whole `godot/assets/music/` folder under 100 MB.
-4. Add a row to `music.json` (`file`, `title`, `artist`, `role` of `title` or `ride`, `duration_secs`, `source_page`, `download_url`, `licence`, `retrieved`, `sha256`, `moods` using only the six song words above, and optional `tags` from the allowed listen-context list in `pp-view`) and the same facts to `CREDITS.md`.
+4. Add a row to `music.json` (`file`, `title`, `artist`, `role` of `title` or `ride`, `duration_secs`, `source_page`, `download_url`, `licence`, `retrieved`, `sha256`, `moods` using only the nine granular song moods above, and optional `tags` from the allowed listen-context list in `pp-view`) and the same facts to `CREDITS.md`.
 5. `duration_secs` is Godot's `get_length()` for that file, not a guess.
 6. One `title` row. Extra title rows are ignored. `ride` rows join the shuffle.
 7. Run `godot/tests/music_check.sh`. It checks the manifest, that each file decodes, and that the rotation does not repeat inside a cycle.

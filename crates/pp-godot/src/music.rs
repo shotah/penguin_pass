@@ -15,15 +15,17 @@ use godot::classes::{
 };
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
-use pp_view::music::{self, Decision, Director, PlayRequest, TrackInfo};
-pub use pp_view::music::{CourseMood, FolderReport, MusicScene};
+use pp_view::music::{self, Decision, Director, FadeShape, PlayRequest, TrackInfo};
+pub use pp_view::music::{CourseMood, FolderReport, MusicPalette, MusicScene};
 
 /// Crossfade state. Plain numbers, so a frame does not allocate.
 struct Fade {
-    incoming: usize,
+    incoming: Option<usize>,
     outgoing: Option<usize>,
+    outgoing_start_amp: f32,
     elapsed: f32,
-    duration: f32,
+    shape: FadeShape,
+    incoming_started: bool,
 }
 
 /// Disk read for the next stream. Godot objects stay on the main thread.
@@ -43,6 +45,7 @@ pub struct MusicPlayer {
     base: Base<Node>,
     director: Director,
     players: [Option<Gd<AudioStreamPlayer>>; 2],
+    slot_amp: [f32; 2],
     live: Option<usize>,
     live_loops: bool,
     live_length: f32,
@@ -72,6 +75,7 @@ impl INode for MusicPlayer {
             base,
             director: Director::new(music::Library::default(), 1),
             players: [None, None],
+            slot_amp: [0.0, 0.0],
             live: None,
             live_loops: false,
             live_length: 0.0,
@@ -160,6 +164,14 @@ impl MusicPlayer {
     /// Course mood for bundled ride playlists.
     pub fn set_mood(&mut self, mood: CourseMood) {
         let decision = self.director.set_mood(mood);
+        if self.started {
+            self.apply(decision);
+        }
+    }
+
+    /// Area, altitude, or segment palette override for the ride rotation.
+    pub fn set_zone_palette(&mut self, palette: Option<MusicPalette>, prompt: bool) {
+        let decision = self.director.set_zone_palette(palette, prompt);
         if self.started {
             self.apply(decision);
         }
@@ -264,7 +276,40 @@ impl MusicPlayer {
             Decision::Hold => {}
             Decision::Stop => self.stop_all(),
             Decision::Play(request) => self.begin(request),
+            Decision::FadeOut { fade_secs } => self.begin_fade_out(fade_secs),
         }
+    }
+
+    fn begin_fade_out(&mut self, fade_secs: f32) {
+        self.queued = None;
+        if let Some(incoming) = self.incoming.take() {
+            self.retired.push(incoming.worker);
+        }
+        if !self.director.audible() || self.live.is_none() || fade_secs <= 0.0 {
+            self.stop_all();
+            return;
+        }
+        let outgoing = self.live.take().unwrap();
+        if let Some(old) = &self.fade
+            && let Some(old_out) = old.outgoing
+            && old_out == 1 - outgoing
+        {
+            self.silence_slot(1 - outgoing);
+        }
+        self.fade = Some(Fade {
+            incoming: None,
+            outgoing: Some(outgoing),
+            outgoing_start_amp: self.slot_amp[outgoing].max(0.0001),
+            elapsed: 0.0,
+            shape: FadeShape {
+                out_secs: fade_secs,
+                in_delay_secs: 0.0,
+                in_secs: 0.0,
+            },
+            incoming_started: true,
+        });
+        self.handoff = false;
+        self.heard = false;
     }
 
     fn begin(&mut self, request: PlayRequest) {
@@ -366,6 +411,7 @@ impl MusicPlayer {
             Decision::Play(next) => self.begin(next),
             Decision::Stop => self.stop_all(),
             Decision::Hold => {}
+            Decision::FadeOut { fade_secs } => self.begin_fade_out(fade_secs),
         }
     }
 
@@ -378,67 +424,143 @@ impl MusicPlayer {
     }
 
     fn arm(&mut self, request: PlayRequest, stream: Gd<AudioStream>, length: f32) {
-        let slot = match self.live {
-            Some(current) => 1 - current,
-            None => 0,
+        let slot = if let Some(current) = self.live {
+            1 - current
+        } else if let Some(fade) = &self.fade
+            && let Some(out) = fade.outgoing
+        {
+            1 - out
+        } else {
+            0
         };
-        let fade = request.fade_secs;
+        let outgoing = self
+            .live
+            .or_else(|| self.fade.as_ref().and_then(|f| f.outgoing))
+            .filter(|&o| o != slot);
+        let outgoing_start_amp = outgoing.map_or(0.0, |o| self.slot_amp[o]);
+        let shape = request.fade;
         self.ensure_player(slot);
-        if let Some(mut player) = self.players[slot].clone() {
-            player.set_stream(&stream);
-            player.set_volume_db(if fade <= 0.0 { 0.0 } else { -80.0 });
-            player.play();
-            if self.outputs_paused {
-                player.set_stream_paused(true);
+        if shape.total_secs() <= 0.0 {
+            if let Some(mut player) = self.players[slot].clone() {
+                player.set_stream(&stream);
+                player.set_volume_db(0.0);
+                player.play();
+                if self.outputs_paused {
+                    player.set_stream_paused(true);
+                }
             }
+            self.slot_amp[slot] = 1.0;
+            if let Some(prev) = outgoing {
+                self.silence_slot(prev);
+            }
+            self.live = Some(slot);
+            self.fade = None;
+        } else {
+            let incoming_started = if shape.in_delay_secs <= 0.0 {
+                if let Some(mut player) = self.players[slot].clone() {
+                    player.set_stream(&stream);
+                    player.set_volume_db(-80.0);
+                    player.play();
+                    if self.outputs_paused {
+                        player.set_stream_paused(true);
+                    }
+                }
+                true
+            } else {
+                if let Some(mut player) = self.players[slot].clone() {
+                    player.set_stream(&stream);
+                    player.set_volume_db(-80.0);
+                }
+                false
+            };
+            self.slot_amp[slot] = 0.0;
+            self.fade = Some(Fade {
+                incoming: Some(slot),
+                outgoing,
+                outgoing_start_amp,
+                elapsed: 0.0,
+                shape,
+                incoming_started,
+            });
+            self.live = Some(slot);
         }
         self.live_loops = request.looping;
         self.live_length = length;
         self.heard = false;
         self.handoff = false;
         self.load_attempts = 0;
-        if fade <= 0.0 {
-            if let Some(previous) = self.live
-                && previous != slot
-            {
-                self.silence_slot(previous);
-            }
-            self.live = Some(slot);
-            self.fade = None;
-            return;
-        }
-        self.fade = Some(Fade {
-            incoming: slot,
-            outgoing: self.live,
-            elapsed: 0.0,
-            duration: fade,
-        });
-        self.live = Some(slot);
     }
 
     fn pump_fade(&mut self, delta: f32) {
-        let Some(fade) = &self.fade else {
+        let Some(mut fade) = self.fade.take() else {
             return;
         };
+        fade.elapsed += delta;
+        let elapsed = fade.elapsed;
+        let shape = fade.shape;
+        let outgoing_start_amp = fade.outgoing_start_amp;
         let incoming = fade.incoming;
         let outgoing = fade.outgoing;
-        let elapsed = fade.elapsed + delta;
-        let duration = fade.duration.max(0.001);
-        let t = (elapsed / duration).clamp(0.0, 1.0);
-        let done = elapsed >= duration;
-        if let Some(fade) = self.fade.as_mut() {
-            fade.elapsed = elapsed;
+        let equal_power = incoming.is_some()
+            && outgoing.is_some()
+            && shape.in_delay_secs <= 0.0
+            && (shape.out_secs - shape.in_secs).abs() < 1e-4
+            && shape.in_secs > 0.0;
+        if equal_power {
+            let t = (elapsed / shape.in_secs).clamp(0.0, 1.0);
+            let angle = t * std::f32::consts::FRAC_PI_2;
+            if let Some(inc) = incoming {
+                self.set_slot_amp(inc, angle.sin());
+            }
+            if let Some(out) = outgoing {
+                self.set_slot_amp(out, outgoing_start_amp * angle.cos());
+            }
+        } else {
+            if let Some(out) = outgoing {
+                let out_amp = if shape.out_secs <= 0.0 {
+                    0.0
+                } else {
+                    outgoing_start_amp * (1.0 - smooth(elapsed / shape.out_secs))
+                };
+                self.set_slot_amp(out, out_amp);
+                if elapsed >= shape.out_secs {
+                    self.silence_slot(out);
+                    fade.outgoing = None;
+                }
+            }
+            if let Some(inc) = incoming {
+                let in_amp = if elapsed < shape.in_delay_secs {
+                    0.0
+                } else {
+                    if !fade.incoming_started {
+                        if let Some(mut player) = self.players[inc].clone() {
+                            player.play();
+                            if self.outputs_paused {
+                                player.set_stream_paused(true);
+                            }
+                        }
+                        fade.incoming_started = true;
+                    }
+                    let in_t = if shape.in_secs <= 0.0 {
+                        1.0
+                    } else {
+                        ((elapsed - shape.in_delay_secs) / shape.in_secs).clamp(0.0, 1.0)
+                    };
+                    smooth(in_t)
+                };
+                self.set_slot_amp(inc, in_amp);
+            }
         }
-        let angle = t * std::f32::consts::FRAC_PI_2;
-        self.set_slot_db(incoming, gain_db(angle.sin()));
-        if let Some(outgoing) = outgoing {
-            self.set_slot_db(outgoing, gain_db(angle.cos()));
-        }
-        if done {
-            if let Some(outgoing) = outgoing {
-                self.silence_slot(outgoing);
+        if elapsed >= shape.total_secs() {
+            if let Some(out) = fade.outgoing {
+                self.silence_slot(out);
+            }
+            if let Some(inc) = fade.incoming {
+                self.set_slot_amp(inc, 1.0);
             }
             self.fade = None;
+        } else {
+            self.fade = Some(fade);
         }
     }
 
@@ -485,7 +607,13 @@ impl MusicPlayer {
 
     /// Drop the player node. Clearing the stream in place leaks the Ogg
     /// playback; freeing the node releases it while the audio server is up.
+    fn set_slot_amp(&mut self, slot: usize, amp: f32) {
+        self.slot_amp[slot] = amp;
+        self.set_slot_db(slot, gain_db(amp));
+    }
+
     fn silence_slot(&mut self, slot: usize) {
+        self.slot_amp[slot] = 0.0;
         let Some(mut player) = self.players[slot].take() else {
             return;
         };
@@ -617,6 +745,18 @@ impl MusicPlayer {
     #[func(rename = next_track)]
     fn gd_next_track(&mut self) {
         self.next_track();
+    }
+
+    /// Override the ride music palette (`""` clears to course default; `"silent"`, `"village"`, `"track:..."`, etc.).
+    #[func(rename = set_zone_music)]
+    fn gd_set_zone_music(&mut self, spec: GString) {
+        let text = spec.to_string();
+        let palette = if text.trim().is_empty() {
+            None
+        } else {
+            MusicPalette::parse(&text)
+        };
+        self.set_zone_palette(palette, false);
     }
 
     /// Current display name, or empty when silent.
@@ -804,6 +944,11 @@ fn file_len(path: &str) -> u64 {
     std::fs::metadata(global.to_string())
         .map(|meta| meta.len())
         .unwrap_or(0)
+}
+
+fn smooth(u: f32) -> f32 {
+    let u = u.clamp(0.0, 1.0);
+    0.5 - 0.5 * (u * std::f32::consts::PI).cos()
 }
 
 fn gain_db(amplitude: f32) -> f32 {

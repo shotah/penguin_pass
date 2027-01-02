@@ -10,7 +10,8 @@
 > landed: optional `cliffs` in course JSON, parse, reverse, and
 > `closed_course_field` calls `set_cliffs` after gallery fill. A draft
 > face sits on Penguin Pass `cliff-cut-traverse`. **Open:** visual
-> review of that face.
+> review of that face. For large natural cliffs, prefer an authored
+> [trough](trough.md) ([section 1.5](#15-authored-troughs)).
 > Course load stays non-blocking. `Field::height` stays the ground
 > authority.
 
@@ -21,14 +22,17 @@ road-keep radius, and in one case a private mesh hole. That is why a
 river can read as a raised strip, and why a rock tunnel needed a mound,
 a portal hole, a 1 m subdivider, and a roadbed sample mask.
 
-Godot 4.7 does not ship a course terrain sculptor. Godot draws the mesh
+Godot does not ship a course terrain sculptor. Godot draws the mesh
 that `pp-world-mesh` bakes from `Field::height`. Earth mapping stays in
 `pp-ground`. Water pixels can move toward Godot later; the cut that
 exposes that water stays here.
 
 Related specs:
 
+- [world-pipeline.md](world-pipeline.md) — overview of the whole build
 - [world.md](world.md) — `Field::height`, rivers, galleries, chunks
+- [trough.md](trough.md) — landforms authored before the road
+- [bridges.md](bridges.md) — bridge sizes and the cuts under them
 - [course-height.md](course-height.md) — stored `[x, y, z]` centreline and derived ride grade
 - [course-lessons.md](course-lessons.md) — water tables, tunnels, notches
 - [godot-adoption.md](godot-adoption.md) — what Godot can own
@@ -36,7 +40,7 @@ Related specs:
 - [world-building.md](world-building.md) — crate owners
 
 Look of banks, portal mouths, and shorelines is visual work and waits
-for `gemini-4-neon-high`. This plan is the height, tunnel, cliff, and
+for `grok-5-beta-high`. This plan is the height, tunnel, cliff, and
 hole contract.
 
 ---
@@ -53,22 +57,37 @@ detail level is supposed to call that same function.
 
 ```text
 relief + road bed + directed cut_bias + village terrace
-  -> fade to the 48 m bake
+  -> fjord, playa, or harbour basin
+  -> fade to the 48 m bake (96–192 m from the road)
   -> landmark pads
   -> rivers / water table
   -> bridge notches / viaduct gorges
   -> gallery mounds (rock tunnel roof, avalanche cliff)
   -> cliff faces (course JSON)
   -> slope faces (optional tests / future `slopes`)
+  -> portal collar cap
   -> branch roads
 ```
+
+Courses with a `trough` use the separate stack in
+[section 1.5](#15-authored-troughs).
 
 **Pre-road base map (M2).** [`relief::base_map_height`](../crates/pp-ground/src/relief.rs)
 and [`Field::base_map_height`](../crates/pp-ground/src/heightfield.rs) use the same
 sidehill, bowl, ridged far relief, terrace, and detail stack as road relief, anchored at
 [`relief::BASE_MAP_DATUM_M`](../crates/pp-ground/src/relief.rs) instead of centreline Y.
 Earth operators above stay on live `Field::height`. Ride elevation and grade
-come from the stored centreline ([course-height.md](course-height.md)).
+come from the stored centreline ([course-height.md](course-height.md)). No
+shipped generator reads the base map.
+
+**Alluvial valley floor (theme relief).** When `godot/themes/<stem>.json`
+sets optional `relief.valley_floor_m`, both live relief and
+[`relief::base_map_height`](../crates/pp-ground/src/relief.rs)
+clamp low ground to a flat plain near that elevation and fade bowl, sidehill,
+and far ridged relief back in with `relief.foothill_rise_m` metres of vertical
+rise above the floor. Near the floor reads as meadow alluvium; mid rise reads as
+rolling foothills; full mountain stack returns farther uphill. Biomes without
+`valley_floor_m` keep the legacy bowl-and-sidehill stack unchanged.
 
 `bake_surface` now stores pre-feature relief only. `height_exact`
 applies pads, rivers, notches, gallery mounds, cliff faces, and branch
@@ -84,6 +103,7 @@ out `height` uses the fade; `height_exact` stays on the exact formula.
 | Trail sink | `relief.rs` | Drop the bed under the ribbon | 1 m split near the tread |
 | Directed cut / fill | `zones.rs`, `relief.rs` | Raise a hillside or open a valley | None |
 | Village terrace | `village.rs` | Level a shelf off the carriageway | None |
+| Basins | `zones.rs` | Sink the loop interior for fjord, playa, and harbour themes | None |
 | Landmark pads | `village.rs` | Flatten a disk; keep the road | None |
 | Rivers | `hydro.rs` | Carve a U-channel; optional water-table basin | None. Water is a separate mesh |
 | Bridge notches | `hydro.rs` | Cut under the deck; wide spans become gorges | None |
@@ -91,6 +111,7 @@ out `height` uses the fade; `height_exact` stays on the exact formula.
 | Avalanche gallery | `gallery.rs` | Fill an uphill cliff; keep the roadway | None |
 | Cliff face | `cliff.rs` | Authored face via `Field::cliff`: slope limit, toe, crest | Authored `pp_cliff_*` crease meshes |
 | Slope face | `slope.rs` | Designed face via `Field::slope`; shares rise math with cliff | None today |
+| Portal collar cap | `gallery.rs` | Trim overhanging ground above tunnel portals | None |
 | Branch roads | `field_branch.rs` | Grade a side road into the carved ground | Separate ribbon |
 
 Tunnels and rivers are opposite earth jobs. A tunnel **adds** ground
@@ -148,11 +169,14 @@ nearest-segment road height so a Gaussian blend cannot leap the interior
 gap and raise the open portal approach. Approach and gallery road-keeps
 stay on `protect.rs`. The tube itself is still the authored
 `pp_rock_tunnel_*` mesh. The heightfield cannot be that tube: one Y
-per XZ cannot be both roof and floor. Continuity around the portal
-masonry, with the fill meeting the wing-walls, is still open (E9).
+per XZ cannot be both roof and floor. E9 closed the gaps around the
+portal masonry with exact portal frames and a collar cap.
 
-**Cliffs.** A heightfield cliff is a steep slope. Sharp `pp_cliff_*`
-meshes stay the authored crease. `Field::cliff` names the face: slope
+**Cliffs.** A heightfield cliff is a steep slope. The `cliffs` operator
+suits a short rock cutting beside the road. Rows of `pp_cliff_*` meshes
+read as props over any real distance, so build large cliffs as terrain
+with a [trough](trough.md) ([course-lessons.md](course-lessons.md)
+section 26). `Field::cliff` names the face: slope
 limit, toe, and crest, applied after gallery mound fill. `Field::slope` owns the same toe-to-crest rise for designed slopes without course JSON. The face
 follows the local road, fill stays outside the toe, and terrain quads
 beside the face split to 1 m so a coarse triangle cannot climb onto
@@ -174,6 +198,22 @@ owns river road-carve weight, pad road-keep, water-table road-keep,
 viaduct road-keep, avalanche gallery road-keeps, and branch main-road
 protect. Tunnel mound fill still uses its own approach clearance.
 
+### 1.5 Authored troughs
+
+A route with a `trough` object replaces this stack. The landform is
+described in world space first, as channels carved from a highland, and
+the road is fitted into it. `Field::height` remains the authority.
+
+```text
+landform -> broad grading toward the road -> tunnel spurs -> road bed
+  -> bridge openings -> prop pads -> stream gullies
+  -> limited tunnel mounds -> portal collar cap -> branch roads
+```
+
+`trough.rs` owns the landform and `trough_road.rs` works the road into
+it. Zone `cut_side`, village terraces, basins, and `cliffs` have no
+effect there. See [trough.md](trough.md).
+
 ---
 
 ## 2. Target contract
@@ -188,7 +228,7 @@ One height function. One hole function. Named earth actions.
 | **Cut** | Lower ground; never raise it | River channel, water-table basin, bridge notch, gorge |
 | **Fill** | Raise ground; never bury a protected corridor | Tunnel roof, avalanche cliff |
 | **Tunnel** | Continuous tube: roof, walls, floor. Fill the mountain over the road. Terrain stays continuous around the portal masonry and meets the wing-walls. The heightfield cannot hold roof and floor at the same XZ; the tube interior is the authored `pp_rock_tunnel_*` mesh | Rock tunnel |
-| **Cliff** | Named face: slope limit, toe, crest. A heightfield cliff is a steep slope. Sharp `pp_cliff_*` meshes stay the authored crease | Cut hillside, avalanche gallery cliff |
+| **Cliff** | Named face: slope limit, toe, crest. A heightfield cliff is a steep slope. `pp_cliff_*` meshes dress short cuttings; large cliffs belong in the landform | Cut hillside, avalanche gallery cliff |
 | **Hole** | Leftover: omit terrain triangles only where a heightfield cannot express the opening | Road tread, tunnel doorway the heightfield cannot close, later a river channel if the cut alone cannot expose water |
 | **Protect** | A corridor that later actions may not break | Carriageway, tunnel approach, bridge deck |
 
@@ -229,8 +269,8 @@ cannot express it.
 7. Course pick still bakes on a worker and uploads under the frame
    budget. Earth shaping must not add a blocking load.
 8. A cliff is a named `pp-ground` face: slope limit, toe, and crest.
-   A heightfield cliff is a steep slope. Sharp `pp_cliff_*` meshes stay
-   the authored crease.
+   A heightfield cliff is a steep slope. Keep `pp_cliff_*` meshes to
+   short cuttings and shape large cliffs in the landform.
 
 ### 2.3 What stays out of this plan
 
@@ -247,7 +287,7 @@ cannot express it.
 ## 3. Slices
 
 One concern per slice. Shared `Field` files run in order. Visual bank
-and portal look waits for Gemini after the height contract is true.
+and portal look waits for Grok 5 after the height contract is true.
 
 | Id | Slice | Result | Review |
 | --- | --- | --- | --- |
@@ -260,12 +300,11 @@ and portal look waits for Gemini after the height contract is true.
 | **E7** | Cross features | **Done.** Height stack agreement, pad beside creek, river under a bridge notch, tunnel over a lower road, and branch road across a river bank have tests. Interior tunnel samples stay out of the roadbed so the upper road stays clear. The main road stays protected while a branch grades into carved bank ground. | `CRATE=pp-ground ./x test` |
 | **E8** | World-length rivers and crevasses | **Partial.** River planforms in built-in `route.json` are re-authored as world-length, downhill centrelines through each crossing. **Open:** crevasse/gorge world length (viaduct notches that still open and close around the abutments). | Course and world docs; crevasse carve work; bridge left/right aerials |
 | **E9** | Tunnel continuity | **Done.** `pp_rock_tunnel_bay` and `pp_rock_tunnel_portal` carry a solid weathered-stone floor deck and front threshold apron beneath the alpha-faded road shoulder (`±2.97..3.95 m`). `GalleryMound` stores exact per-portal `TunnelPortal` facade frames; `with_portal_collar_cap` runs after cliffs/slopes so overhanging hills cannot hover above the portal masonry and expose sky; `in_tunnel_portal_subdivide_zone` spans `±10.5 m` across the full wing-walls; overburden fill uses an organic dome instead of a flat `14 m` loaf. | Tunnel shots from outside and inside; gallery tests |
-| **E10** | Cliff and slope face | **Partial.** Wiring done: optional `cliffs` on course JSON, parse and reverse in `pp-course`, `cliffs_for_course` and `set_cliffs` in `closed_course_field` after gallery fill. `Field::cliff` names the authored face inside a span band (no distant `base_y` fallback). `Field::slope` and `slope.rs` own the shared S-curve rise. Sharp `pp_cliff_*` meshes stay the authored crease. A draft face sits on Penguin Pass `cliff-cut-traverse`. **Open:** visual review of that face. | Cliff shots; ground tests |
+| **E10** | Cliff and slope face | **Partial.** Wiring done: optional `cliffs` on course JSON, parse and reverse in `pp-course`, `cliffs_for_course` and `set_cliffs` in `closed_course_field` after gallery fill. `Field::cliff` names the authored face inside a span band (no distant `base_y` fallback). `Field::slope` and `slope.rs` own the shared S-curve rise. `pp_cliff_*` meshes dress the face. A draft face sits on Penguin Pass `cliff-cut-traverse`. **Open:** visual review of that face. | Cliff shots; ground tests |
 
 Suggested remaining order: **E8** crevasse/gorge length (river planforms
-are in `route.json`), then **E9** tunnel continuity, then **E10**
-route placement for an authored cliff, then **E6** only if shots still show dirt
-over water. Hole stays leftover.
+are in `route.json`), then **E10** review of the authored cliff, then
+**E6** only if shots still show dirt over water. Hole stays leftover.
 
 Do not start E8 by treating a bridge stub as the river. If a shipped
 `water_y` sits above the land, the engine clamps or the cut deepens.
@@ -278,7 +317,7 @@ Do not start E8 by treating a bridge stub as the river. If a shipped
 | --- | --- |
 | Height, cut, fill, tunnel, cliff, protect, hole queries | `pp-ground` |
 | Chunk mesh, portal/road/channel skip | `pp-world-mesh` |
-| Water mesh and shader, if E4 lands | `pp-godot` |
+| Water mesh and shader | `pp-godot` |
 | Upload under the frame budget | `pp-godot` loader |
 
 Workers still emit `Send` data. Godot nodes still build on the main

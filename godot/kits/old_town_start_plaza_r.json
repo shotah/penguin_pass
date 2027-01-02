@@ -1,0 +1,40 @@
+{
+  "id": "old_town_start_plaza_r",
+  "skip_terrain_pad": true,
+  "ops": [
+    {
+      "op": "street",
+      "paving": [
+        {"from": -44.0, "to": 45.347, "inner": 2.4, "outer": 3.15, "surface": "paving_granite"},
+        {"from": -44.0, "to": 45.347, "inner": 3.0, "outer": 15.0, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]}
+      ],
+      "props": [
+        {"name": "House10", "id": "pp_house_1", "along": -36.535, "out": 9.54},
+        {"name": "Arcade0", "id": "pp_oldtown_arcade", "along": -28.295, "out": 10.45, "footprint": [4.0, 4.5]},
+        {"name": "ShopBike0", "id": "pp_shop_bike", "along": -20.42, "out": 9.84},
+        {"name": "TerraceA0", "id": "pp_oldtown_terrace_a", "along": -13.548, "out": 10.15, "footprint": [3.0, 4.3]},
+        {"name": "House20", "id": "pp_house_2", "along": -7.138, "out": 10.43},
+        {"name": "PlazettaRow0", "id": "pp_house_2", "along": 8.347, "out": 11.8},
+        {"name": "ArchBackdrop0", "id": "pp_house_3", "along": 21.347, "out": 12.8, "turn_deg": 180.0},
+        {"name": "LaunchHouse0", "id": "pp_house_1", "along": 32.347, "out": 10.6},
+        {"name": "LaunchHouse1", "id": "pp_house_2", "along": 40.147, "out": 10.1},
+        {"name": "Bench0", "id": "pp_bench_planter", "along": -6.0, "out": 4.9},
+        {"name": "Bench1", "id": "pp_bench_planter", "along": 34.347, "out": 4.8},
+        {"name": "Lamp0", "id": "pp_street_lamp", "along": -40.0, "out": 3.55},
+        {"name": "Lamp1", "id": "pp_street_lamp", "along": -12.0, "out": 3.55},
+        {"name": "Lamp2", "id": "pp_street_lamp", "along": 31.347, "out": 3.55}
+      ],
+      "fans": [
+        [-32.0, 4.3],
+        [-28.0, 4.6],
+        [-18.0, 4.3],
+        [-14.0, 4.6],
+        [-2.0, 4.4],
+        [5.347, 4.6],
+        [9.347, 4.3],
+        [29.347, 4.5],
+        [40.347, 4.6]
+      ]
+    }
+  ]
+}

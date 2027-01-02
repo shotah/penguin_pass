@@ -73,6 +73,18 @@ pub fn advertisement_matches_query(query: &str, row: &Advertisement) -> bool {
     advertisement_matches_query_parts(query, &row.address, &row.name)
 }
 
+/// True when a connect or service-discovery failure likely collided with BLE scan.
+pub fn is_scan_collision_error(reason: &str) -> bool {
+    let lower = reason.to_ascii_lowercase();
+    if lower.contains("connection timed out") {
+        return false;
+    }
+    lower.contains("le-connection-abort")
+        || lower.contains("service discovery timed out")
+        || lower.contains("operation already in progress")
+        || lower.contains("in progress")
+}
+
 /// Sorts rows strongest RSSI first. Missing RSSI sorts below any measured value.
 pub fn sort_advertisements_by_rssi(rows: &mut [Advertisement]) {
     rows.sort_by_key(|row| std::cmp::Reverse(row.rssi_dbm.unwrap_or(i16::MIN)));
@@ -134,6 +146,7 @@ pub struct BleScanner {
 struct Inner {
     table: Mutex<AdvertisementTable>,
     scan_need: AtomicUsize,
+    scan_pause: AtomicUsize,
     cmd_tx: Mutex<Option<UnboundedSender<WorkerCmd>>>,
     worker: Mutex<Option<JoinHandle<()>>>,
     shutting_down: AtomicBool,
@@ -145,6 +158,9 @@ struct Inner {
 enum WorkerCmd {
     Shutdown,
     ScanNeedChanged,
+    PauseScan {
+        reply: tokio::sync::oneshot::Sender<()>,
+    },
     LookupPeripheral {
         address: String,
         reply: tokio::sync::oneshot::Sender<Option<Peripheral>>,
@@ -159,6 +175,17 @@ pub struct ScanNeedGuard {
 impl Drop for ScanNeedGuard {
     fn drop(&mut self) {
         self.scanner.release_scan_need();
+    }
+}
+
+/// Temporarily pauses discovery for a GATT connect attempt. Drops resume scanning.
+pub struct ScanPauseGuard {
+    scanner: Arc<BleScanner>,
+}
+
+impl Drop for ScanPauseGuard {
+    fn drop(&mut self) {
+        self.scanner.release_scan_pause();
     }
 }
 
@@ -261,6 +288,45 @@ impl BleScanner {
         self.inner.release_scan_need();
     }
 
+    /// Pauses discovery across `connect` and `discover_services`. Does not start the worker.
+    pub async fn pause_discovery_for_connect(self: &Arc<Self>) -> ScanPauseGuard {
+        self.inner.scan_pause.fetch_add(1, Ordering::AcqRel);
+        let guard = ScanPauseGuard {
+            scanner: Arc::clone(self),
+        };
+        let tx = lock(&self.inner.cmd_tx).clone();
+        if let Some(tx) = tx {
+            let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
+            let cmd = WorkerCmd::PauseScan { reply: reply_tx };
+            if tx.send(cmd).is_ok() {
+                let _ = tokio::time::timeout(Duration::from_secs(2), reply_rx).await;
+            }
+        }
+        guard
+    }
+
+    pub(crate) fn release_scan_pause(self: &Arc<Self>) {
+        self.inner.release_scan_pause();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn scan_wanted_for_test(&self) -> bool {
+        self.inner.scan_wanted()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bump_scan_need_for_test(self: &Arc<Self>) {
+        self.inner.scan_need.fetch_add(1, Ordering::AcqRel);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn acquire_scan_pause_for_test(self: &Arc<Self>) -> ScanPauseGuard {
+        self.inner.scan_pause.fetch_add(1, Ordering::AcqRel);
+        ScanPauseGuard {
+            scanner: Arc::clone(self),
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn table_for_test(&self) -> std::sync::MutexGuard<'_, AdvertisementTable> {
         lock(&self.inner.table)
@@ -271,6 +337,7 @@ impl BleScanner {
             inner: Arc::new(Inner {
                 table: Mutex::new(AdvertisementTable::default()),
                 scan_need: AtomicUsize::new(0),
+                scan_pause: AtomicUsize::new(0),
                 cmd_tx: Mutex::new(None),
                 worker: Mutex::new(None),
                 shutting_down: AtomicBool::new(false),
@@ -491,7 +558,14 @@ impl Inner {
     }
 
     fn scan_wanted(&self) -> bool {
-        self.scan_need.load(Ordering::Acquire) > 0
+        self.scan_need.load(Ordering::Acquire) > 0 && self.scan_pause.load(Ordering::Acquire) == 0
+    }
+
+    fn release_scan_pause(self: &Arc<Self>) {
+        let previous = self.scan_pause.fetch_sub(1, Ordering::AcqRel);
+        if previous == 1 {
+            self.signal_scan_need();
+        }
     }
 }
 
@@ -531,6 +605,10 @@ async fn run_scanner(inner: Arc<Inner>, mut cmd_rx: UnboundedReceiver<WorkerCmd>
                 Some(WorkerCmd::Shutdown) => break,
                 Some(WorkerCmd::ScanNeedChanged) => {
                     sync_discovery(&adapter, &inner, &filter, &mut events).await;
+                }
+                Some(WorkerCmd::PauseScan { reply }) => {
+                    sync_discovery(&adapter, &inner, &filter, &mut events).await;
+                    let _ = reply.send(());
                 }
                 Some(WorkerCmd::LookupPeripheral { address, reply }) => {
                     let peripheral = peripheral_for_address(&adapter, &address).await;

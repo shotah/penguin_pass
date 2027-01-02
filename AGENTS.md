@@ -10,7 +10,7 @@ The game is Godot 4.8. The only authored scene is [`godot/main.tscn`](godot/main
 
 ## Rules
 
-1. Use the tables below, then the matching doc. When the table names a crate and you still need a symbol, search inside that crate. Search the whole repo only for a name this file does not mention.
+1. Use the tables below, then the matching doc. Read only what the current pass needs. When the table names a crate and you still need a symbol, search inside that crate. Search the whole repo only for a name this file does not mention.
 2. Keep the change in the crate that already owns the behavior. [`pp-view`](crates/pp-view) decides strings, menus, colours, and layout numbers. [`pp-theme`](crates/pp-theme), [`pp-atmosphere`](crates/pp-atmosphere), [`pp-ground`](crates/pp-ground), [`pp-scatter`](crates/pp-scatter), [`pp-place`](crates/pp-place), and [`pp-world-mesh`](crates/pp-world-mesh) own Godot-free theme and world planning. [`pp-world`](crates/pp-world) owns chunk streaming and re-exports ground and placement APIs. [`pp-godot`](crates/pp-godot) draws and holds every Godot handle. [`pp-session`](crates/pp-session) ticks the ride. [`pp-courses`](courses/) owns built-in course generators under `courses/`. [`pp-course`](crates/pp-course) owns centerline, parse, lint, and bike integration. [`pp-ftms`](crates/pp-ftms) is byte codecs. [`pp-trainer`](crates/pp-trainer) and [`pp-controllers`](crates/pp-controllers) own the radio.
 3. The frame loop returns immediately. `Session::tick`, `Trainer::latest_sample`, and `Trainer::send` do not wait. Bluetooth, the companion dashboard, Strava, and controller I/O stay on background threads.
 4. Tests use `--no-bluetooth` and `--fake-trainer`. A test does not open BlueZ or the public network. Strava tests talk to a local mock. Headless play is `./x play -- --no-bluetooth --fake-trainer --audio-driver Dummy`.
@@ -18,19 +18,19 @@ The game is Godot 4.8. The only authored scene is [`godot/main.tscn`](godot/main
 6. A behavior change updates the matching file under [`docs/`](docs/) in the same change. Update [`README.md`](README.md) when the player-facing summary changes.
 7. Trust the code when a doc still says the session does not call it yet. FIT recording is already wired on `Session` ([`session_tick.rs`](crates/pp-session/src/session_tick.rs) `record_sample` / `save_ride`, [`session_play.rs`](crates/pp-session/src/session_play.rs) `end_ride`, [`session_files.rs`](crates/pp-session/src/session_files.rs) on restart; [`session.rs`](crates/pp-session/src/session.rs) still flushes on `Drop`). Strava is already in [`group.rs`](crates/pp-session/src/group.rs). [`docs/multiplayer.md`](docs/multiplayer.md) is ride-together design and status. The protocol and room are in [`pp-net`](crates/pp-net); the session owns lobby and room; Godot paints the hub and HUD. Steam matchmaking is in [`pp-steam`](crates/pp-steam) behind `STEAM=1 ./x build` and has not been run against a live Steam client.
 8. A generated route is a byte-for-byte promise. The same `RouteSpec` keeps producing the same JSON. Read [`docs/route-generator.md`](docs/route-generator.md) before editing [`pp-routegen`](crates/pp-routegen).
-9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Gemini-baked coach voice clips ship only after [`docs/assets.md`](docs/assets.md) records that licence class; see [`docs/voice.md`](docs/voice.md). Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifests/`](godot/assets/manifests/) (sorted family JSON files merged by [`assets.rs`](crates/pp-godot/src/assets.rs)). Contributor entry points: [`docs/contribute-courses.md`](docs/contribute-courses.md) and [`docs/contribute-models.md`](docs/contribute-models.md). A mesh authored in Blender follows [`docs/blender-assets.md`](docs/blender-assets.md). A new or revised course follows [`docs/course-design.md`](docs/course-design.md) and [`docs/course-lessons.md`](docs/course-lessons.md). A missing engine primitive needs an engine slice (C1–C8 or world X/W) before course-pack Rust edits; reviewers follow [docs/course-isolation.md](docs/course-isolation.md) C9. **Only `gemini-4-neon-high` may take UI look, images, or 3D.** That includes layout, colour, type, HUD and menu appearance, mockups, shot inspection, Blender (`tools/models/*.py`), meshes, textures, shaders, terrain and world aesthetics, landmarks, and course-layout design. Grok, Composer (`composer-2.5` / `composer-2.5-fast`), and every other model hand that work to `gemini-4-neon-high`. Mechanical wiring that reuses existing layout numbers and strings may stay on a coding agent. See [`.cursor/rules/visual-gemini-only.mdc`](.cursor/rules/visual-gemini-only.mdc).
-10. Units are plain numbers. The field name carries the unit, in [`crates/pp-core`](crates/pp-core/src/lib.rs). The world is right-handed, Y up, X east, Z north. The bike faces -Z. The rider's left is -X.
+9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Gemini-baked coach voice clips ship only after [`docs/assets.md`](docs/assets.md) records that licence class; see [`docs/voice.md`](docs/voice.md). Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifests/`](godot/assets/manifests/) (sorted family JSON files merged by [`assets.rs`](crates/pp-godot/src/assets.rs)). Contributor entry points: [`docs/contribute-courses.md`](docs/contribute-courses.md) and [`docs/contribute-models.md`](docs/contribute-models.md). A mesh authored in Blender follows [`docs/blender-assets.md`](docs/blender-assets.md). A new or revised course follows [`docs/course-design.md`](docs/course-design.md) and [`docs/course-lessons.md`](docs/course-lessons.md). A missing engine primitive needs an engine slice (C1–C8 or world X/W) before course-pack Rust edits; reviewers follow [docs/course-isolation.md](docs/course-isolation.md) C9. **Visual work** goes to `grok-5-beta-high`: UI look, images, layout, colour, type, HUD and menu appearance, mockups, shot inspection, Blender (`tools/models/*.py`), meshes, textures, shaders, terrain and world aesthetics, buildings, landmarks, course-layout design, rider and bike look (`pp-rider`, `pp_rider_*`, `pp_bike_*`, `pp_riders.py`, rider preview), and human and crowd figure look (`pp_fan_*`, `pp_people_base.py`, `pp_fans_base.py`). Composer (`composer-2.5` / `composer-2.5-fast`) and every other model that is not the assigned one hand visual slices to the assigned slug. Mechanical wiring that reuses existing layout numbers and strings may stay on a coding agent. See [`.cursor/rules/visual-work-models.mdc`](.cursor/rules/visual-work-models.mdc).
+10. Units are plain numbers. The field name carries the unit, in [`crates/pp-core`](crates/pp-core/src/lib.rs). The world is right-handed, Y up. A positive arc angle turns the rider right. Older text calls X east and Z north, which mirrors some maps; see [`docs/coordinates.md`](docs/coordinates.md). The bike faces -Z. The rider's left is -X.
 11. Make the smallest change that solves the task. The workspace is `crates/*` and [`courses`](courses/) ([`Cargo.toml`](Cargo.toml)), edition 2024. Add a new crate only when none of the ones below already own the job.
-12. **One focused task per subagent.** Never bundle multiple unrelated features, fixes, or multiple 3D models/passes into a single worker prompt (for example, do not combine water-table physics, tunnel portal holes, and 3D sidewalk placement in one agent). Split work into small, single-concern slices — one feature/fix or one 3D model and one pass per worker. When two slices touch the same file, run them sequentially as separate single-purpose workers rather than merging them into one mega-prompt. Keep `composer-2.5-fast` strictly for small, mechanical, non-visual Rust, JSON, or test slices. UI look, images, and 3D always use `gemini-4-neon-high`, never Composer and never Grok. Gemini, Fable, Opus, and other expensive paid slugs do only the slice they are needed for. Composer captures shots and runs lint, tests, and typecheck. See [`.cursor/rules/paid-models-limited.mdc`](.cursor/rules/paid-models-limited.mdc).
+12. **Short passes, then discuss.** For work whose look or design is open, build a first pass in a few minutes, look once, and show the user before polishing or running the full checks. See [`.cursor/rules/do-the-work.mdc`](.cursor/rules/do-the-work.mdc). An agent on Grok 5 does visual passes itself. When you do hand work off, give each subagent one focused task and do not bundle unrelated features or fixes (for example water-table physics, tunnel portal holes, and 3D sidewalk placement). A family of related models may share one pass. When two slices touch the same file, run them one after another. Keep `composer-2.5-fast` strictly for small, mechanical, non-visual Rust, JSON, or test slices. All visual work uses `grok-5-beta-high`—never Composer for those slices. Fable, Opus, and other expensive paid slugs do only the slice they are needed for. Composer captures shots and runs lint, tests, and typecheck for those slugs; Grok 5 may run them itself. See [`.cursor/rules/paid-models-limited.mdc`](.cursor/rules/paid-models-limited.mdc).
 13. **Module layout.** A long inline test module moves to a sibling `*_tests.rs`. A production file that holds two jobs splits when a change opens it. Do not merge `slope_at` copies, shell/menu/together row types, or the trainer, heart-rate, and controller GATT connection loops (notify, writes, reconnect backoff, and drops). Those are separate Bluetooth sessions. Discovery is one process-wide scanner in [`ble_scan.rs`](crates/pp-trainer/src/ble_scan.rs); links read the advertisement table and must not add per-link `start_scan` or `stop_scan`. `pp-routegen` keeps ChaCha12. Do not delete `pp-net`, `pp-steam`, the session room, or `Together`.
 
 ## Where to change it
 
 | Task | Doc | Code |
 | --- | --- | --- |
-| Frame loop, scene tree, what a ride shows | [game.md](docs/game.md) | [`pp-godot/src/game.rs`](crates/pp-godot/src/game.rs), [`godot/main.tscn`](godot/main.tscn) |
+| Frame loop, scene tree, what a ride shows | [game.md](docs/game.md) | [`pp-godot/src/game/`](crates/pp-godot/src/game/), [`godot/main.tscn`](godot/main.tscn) |
 | HUD numbers and the bottom console | [ui.md](docs/ui.md) | [`pp-view/src/hud.rs`](crates/pp-view/src/hud.rs), [`pp-view/src/console.rs`](crates/pp-view/src/console.rs), [`pp-godot/src/hud/`](crates/pp-godot/src/hud/) |
-| Ride minimap | [minimap.md](docs/minimap.md), [ui.md](docs/ui.md) | [`pp-view/src/minimap.rs`](crates/pp-view/src/minimap.rs), [`pp-godot/src/hud_minimap.rs`](crates/pp-godot/src/hud_minimap.rs). Visual restyle on `gemini-4-neon-high`. |
+| Ride minimap | [minimap.md](docs/minimap.md), [ui.md](docs/ui.md) | [`pp-view/src/minimap.rs`](crates/pp-view/src/minimap.rs), [`pp-godot/src/hud_minimap.rs`](crates/pp-godot/src/hud_minimap.rs). Visual restyle on `grok-5-beta-high`. |
 | Title, pause, summary, course list | [ui.md](docs/ui.md) | [`pp-view/src/shell/`](crates/pp-view/src/shell/), [`pp-godot/src/screens/`](crates/pp-godot/src/screens/) |
 | Settings menu and pairing screen | [ui.md](docs/ui.md), [session.md](docs/session.md) | [`pp-view/src/menu/`](crates/pp-view/src/menu/), [`pp-godot/src/menu.rs`](crates/pp-godot/src/menu.rs) |
 | Menu layout tiers, ordering, focus, scroll | [menu_style_guide.md](docs/menu_style_guide.md) | [`pp-view/src/shell/`](crates/pp-view/src/shell/), [`pp-view/src/menu/`](crates/pp-view/src/menu/), [`pp-godot/src/screens/`](crates/pp-godot/src/screens/), [`pp-godot/src/menu.rs`](crates/pp-godot/src/menu.rs) |
@@ -43,6 +43,7 @@ The game is Godot 4.8. The only authored scene is [`godot/main.tscn`](godot/main
 | Settings file | [session.md](docs/session.md) | [`pp-session/src/settings.rs`](crates/pp-session/src/settings.rs) |
 | Power zones | [session.md](docs/session.md) | [`pp-session/src/zones.rs`](crates/pp-session/src/zones.rs) |
 | Course list, reverse, generated presets | [course.md](docs/course.md), [route-generator.md](docs/route-generator.md) | [`pp-session/src/course_sel.rs`](crates/pp-session/src/course_sel.rs) |
+| Axes, left and right, yaw | [coordinates.md](docs/coordinates.md) | [`pp-course/src/course.rs`](crates/pp-course/src/course.rs) |
 | Road geometry and bike physics | [course.md](docs/course.md) | [`pp-course/src/course.rs`](crates/pp-course/src/course.rs), [`physics.rs`](crates/pp-course/src/physics.rs), [`ride.rs`](crates/pp-course/src/ride.rs) |
 | Ride speed and distance | [speed-and-distance.md](docs/speed-and-distance.md) | [`pp-course/src/centerline.rs`](crates/pp-course/src/centerline.rs), [`physics.rs`](crates/pp-course/src/physics.rs), [`ride.rs`](crates/pp-course/src/ride.rs), [`pp-session/src/session_tick.rs`](crates/pp-session/src/session_tick.rs), [`pp-core/src/lib.rs`](crates/pp-core/src/lib.rs) |
 | Built-in course generators | [course.md](docs/course.md), [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md), [course-isolation.md](docs/course-isolation.md) | [`courses/<id>/generate.rs`](courses/penguin_pass/generate.rs), [`courses/<id>/*.rs`](courses/penguin_pass/zones.rs) |
@@ -50,11 +51,16 @@ The game is Godot 4.8. The only authored scene is [`godot/main.tscn`](godot/main
 | Course design rules, sightlines, linter | [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md) | [`pp-course/src/lint.rs`](crates/pp-course/src/lint.rs), [`pp-course/src/bin/pp-course-check.rs`](crates/pp-course/src/bin/pp-course-check.rs), [`pp-world-mesh/src/occupancy.rs`](crates/pp-world-mesh/src/occupancy.rs), [`pp-world-mesh/src/bin/pp-world-check.rs`](crates/pp-world-mesh/src/bin/pp-world-check.rs) |
 | Course road height and ride grade | [course-height.md](docs/course-height.md), [course.md](docs/course.md) | Route stores `[x, y, z]` `centerline`; ride grade is derived from those points. Bake with `./x route-centerline` (`pp-route-centerline`). |
 | Seeded route generator | [route-generator.md](docs/route-generator.md), [course-design.md](docs/course-design.md) | [`pp-routegen/src/`](crates/pp-routegen/src) |
+| Overview of how a world is built and what an author controls | [world-pipeline.md](docs/world-pipeline.md) | [`pp-world-mesh/src/bake.rs`](crates/pp-world-mesh/src/bake.rs) |
 | Which world chunks exist | [world-chunks.md](docs/world-chunks.md) | [`pp-world/src/`](crates/pp-world/src) |
+| Load time, streaming, view distance, sightlines, per-frame cost | [performance-decisions.md](docs/performance-decisions.md) | [`pp-world/src/planner.rs`](crates/pp-world/src/planner.rs), [`pp-world-mesh/src/bake.rs`](crates/pp-world-mesh/src/bake.rs), [`pp-godot/src/world/stream.rs`](crates/pp-godot/src/world/stream.rs) |
 | Terrain draw, sky, scenery | [world.md](docs/world.md), [world-chunks.md](docs/world-chunks.md) | [`pp-godot/src/world/`](crates/pp-godot/src/world) |
 | Ground relief, roadbed, field | [world.md](docs/world.md) | [`pp-ground/src/`](crates/pp-ground/src) |
+| Authored landforms (fjords, valleys) | [trough.md](docs/trough.md) | [`pp-course/src/trough.rs`](crates/pp-course/src/trough.rs), [`pp-ground/src/trough.rs`](crates/pp-ground/src/trough.rs), [`pp-world-mesh/src/trough/`](crates/pp-world-mesh/src/trough/), [`pp-godot/src/world/trough.rs`](crates/pp-godot/src/world/trough.rs) |
+| Bridges | [bridges.md](docs/bridges.md) | [`pp-course/src/bridge_span.rs`](crates/pp-course/src/bridge_span.rs), [`pp-world-mesh/src/bridges.rs`](crates/pp-world-mesh/src/bridges.rs) |
 | Scatter placement | [world.md](docs/world.md) | [`pp-scatter/src/`](crates/pp-scatter/src) |
-| Landmark placement, herds, crowds, climb cues | [world.md](docs/world.md), [assets.md](docs/assets.md) | [`pp-place/src/`](crates/pp-place/src), [`godot/kits/`](godot/kits) |
+| Landmark placement, herds, crowds, climb cues | [world.md](docs/world.md), [assets.md](docs/assets.md) | [`pp-place/src/`](crates/pp-place/src), [`godot/kits/`](godot/kits). Crowd/fan figure look on `grok-5-beta-high`. |
+| Pasture animals: models, rig, herd behaviour | [animals.md](docs/animals.md) | [`tools/models/pp_animals_base.py`](tools/models/pp_animals_base.py), `tools/models/pp_animal_<kind>.py`, [`pp-place/src/animals.rs`](crates/pp-place/src/animals.rs), [`animal_rig.rs`](crates/pp-place/src/animal_rig.rs), [`pp-godot/src/world/animals.rs`](crates/pp-godot/src/world/animals.rs) |
 | Landmark kit spawn and upload | [world.md](docs/world.md), [assets.md](docs/assets.md) | [`pp-godot/src/world/landmarks/`](crates/pp-godot/src/world/landmarks) |
 | Godot-free mesh bake, road runs, horizons | [world.md](docs/world.md) | [`pp-world-mesh/src/`](crates/pp-world-mesh/src) |
 | Visual style, palettes, silhouette rules | [art-direction.md](docs/art-direction.md) | [`godot/themes/`](godot/themes), [`tools/models/`](tools/models) |
@@ -62,8 +68,8 @@ The game is Godot 4.8. The only authored scene is [`godot/main.tscn`](godot/main
 | Road mesh | [world.md](docs/world.md) | [`pp-godot/src/road.rs`](crates/pp-godot/src/road.rs) |
 | Camera | [game.md](docs/game.md) | [`pp-view/src/camera.rs`](crates/pp-view/src/camera.rs), [`pp-godot/src/camera.rs`](crates/pp-godot/src/camera.rs) |
 | README / gh-pages ride screenshots | [hero-shots.md](docs/hero-shots.md) | `godot/tests/shot.gd`, checked-in PNGs under `docs/img/shots/` |
-| Rider mesh, pose, kits | [rider.md](docs/rider.md) | [`pp-rider/src/`](crates/pp-rider/src), [`pp-godot/src/rider.rs`](crates/pp-godot/src/rider.rs) |
-| Rider preview (no game library) | [rider.md](docs/rider.md) | [`tools/rider-preview/`](tools/rider-preview) |
+| Rider mesh, pose, kits | [rider.md](docs/rider.md) | [`pp-rider/src/`](crates/pp-rider/src), [`pp-godot/src/rider.rs`](crates/pp-godot/src/rider.rs). Rider look on `grok-5-beta-high`. |
+| Rider preview (no game library) | [rider.md](docs/rider.md) | [`tools/rider-preview/`](tools/rider-preview). Rider preview look on `grok-5-beta-high`. |
 | Lateral paved lanes | [game.md](docs/game.md) | [`pp-view/src/lane.rs`](crates/pp-view/src/lane.rs) |
 | Smart trainer protocols | [trainers.md](docs/trainers.md), [bluetooth.md](docs/bluetooth.md) | [`pp-ftms/src/`](crates/pp-ftms/src), [`pp-trainer/src/ble.rs`](crates/pp-trainer/src/ble.rs), [`pp-trainer/src/ble_scan.rs`](crates/pp-trainer/src/ble_scan.rs) |
 | Simulated trainer | [bluetooth.md](docs/bluetooth.md) | [`pp-trainer/src/sim.rs`](crates/pp-trainer/src/sim.rs), [`pp-godot/src/fake_trainer.rs`](crates/pp-godot/src/fake_trainer.rs) |
@@ -71,7 +77,7 @@ The game is Godot 4.8. The only authored scene is [`godot/main.tscn`](godot/main
 | Heart-rate strap | [bluetooth.md](docs/bluetooth.md) | [`pp-trainer/src/heart.rs`](crates/pp-trainer/src/heart.rs), [`heart_ble.rs`](crates/pp-trainer/src/heart_ble.rs), [`pp-session/src/heart.rs`](crates/pp-session/src/heart.rs) |
 | Hardware traces | [session.md](docs/session.md) (`ride.csv`), [bluetooth.md](docs/bluetooth.md) (`ble.csv`) | [`pp-trainer/src/trace.rs`](crates/pp-trainer/src/trace.rs), [`pp-session/src/trace.rs`](crates/pp-session/src/trace.rs) |
 | Zwift Click, Play, Ride | [controllers.md](docs/controllers.md) | [`pp-controllers/src/`](crates/pp-controllers/src), [`pp-view/src/controllers.rs`](crates/pp-view/src/controllers.rs) |
-| OpenBikeControl remotes | [controllers.md](docs/controllers.md), [openbikecontrol-implementation.md](docs/openbikecontrol-implementation.md) | [`pp-controllers`](crates/pp-controllers), [`pp-view/src/controllers.rs`](crates/pp-view/src/controllers.rs), [`pp-godot/src/game.rs`](crates/pp-godot/src/game.rs) |
+| OpenBikeControl remotes | [controllers.md](docs/controllers.md), [openbikecontrol-implementation.md](docs/openbikecontrol-implementation.md) | [`pp-controllers`](crates/pp-controllers), [`pp-view/src/controllers.rs`](crates/pp-view/src/controllers.rs), [`pp-godot/src/game/`](crates/pp-godot/src/game/) |
 | Controller scan binary | [controllers.md](docs/controllers.md) | [`pp-controllers/src/bin/pp-controller-scan.rs`](crates/pp-controllers/src/bin/pp-controller-scan.rs) (`./x controllers`) |
 | Cast, draft, and lanes | [bots.md](docs/bots.md), [bot-cast.md](docs/bot-cast.md) | [`pp-bots/src/`](crates/pp-bots/src), [`pp-session/src/group.rs`](crates/pp-session/src/group.rs), [`pp-godot/src/bots.rs`](crates/pp-godot/src/bots.rs) |
 | Fish, powerups, badges | [arcade.md](docs/arcade.md) | [`pp-arcade/src/`](crates/pp-arcade/src), [`pp-session/src/play.rs`](crates/pp-session/src/play.rs), [`pp-view/src/arcade.rs`](crates/pp-view/src/arcade.rs), [`pp-godot/src/fish.rs`](crates/pp-godot/src/fish.rs) |
@@ -186,7 +192,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 
 | File | Draws |
 | --- | --- |
-| [`game.rs`](crates/pp-godot/src/game.rs) | The `Game` node. Owns the world, rider, camera, HUD, and menu. |
+| [`game/`](crates/pp-godot/src/game/) | The `Game` node. Owns the world, rider, camera, HUD, and menu. |
 | [`launch.rs`](crates/pp-godot/src/launch.rs) | Turns process flags into a session. Default settings path is `user://settings.toml`. |
 | [`hud/`](crates/pp-godot/src/hud/) | Bottom ride console. |
 | [`hud_minimap.rs`](crates/pp-godot/src/hud_minimap.rs) | Corner ride minimap on `ConsoleBoard`. |
@@ -264,7 +270,7 @@ On a normal `./x play`, Godot resolves `user://` to the project user directory. 
 | [`tools/steam/`](tools/steam) | SteamPipe upload templates. Placeholders. |
 | [`packaging/flatpak/`](packaging/flatpak) | Manifest, metainfo, install scripts. |
 | [`packaging/steam/assets/`](packaging/steam/assets) | Store capsules. [`render-assets.sh`](packaging/steam/render-assets.sh) rebuilds them. |
-| [`lefthook.yml`](lefthook.yml) | `pre-commit` runs `./x fmt` and `./x clippy`. `pre-push` runs `./x typecheck`, then `./x test`. |
+| [`lefthook.yml`](lefthook.yml) | `pre-commit` runs the staged rustfmt fixer, the whitespace fixer, then `./x clippy`. `pre-push` runs `./x typecheck`, then `./x test`. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | `lint`, `typecheck`, `test`, `smoke` on Ubuntu, with `PP_NATIVE=1`. |
 | [`.github/workflows/flatpak.yml`](.github/workflows/flatpak.yml) | Flatpak bundle. |
 | [`.github/workflows/desktop-player.yml`](.github/workflows/desktop-player.yml) | Desktop player export. |
@@ -279,7 +285,7 @@ Play and the screen:
 - [game-review.md](docs/game-review.md) — harsh product review of the trainer, judged for a real workout
 - [game-review-work.md](docs/game-review-work.md) — review todos split into code-now, look-later, owner, and later lanes
 - [ui.md](docs/ui.md) — interface design, colours, type, and the 1280×800 frame
-- [minimap.md](docs/minimap.md) — ride minimap: landed coding, draft HUD widget, remaining Gemini restyle and overlays
+- [minimap.md](docs/minimap.md) — ride minimap: landed coding, draft HUD widget, remaining Grok 5 restyle and overlays
 - [hero-shots.md](docs/hero-shots.md) — planned README and GitHub Pages marketing stands per built-in course
 - [menu_style_guide.md](docs/menu_style_guide.md) — menu layout tiers, ordering, focus, scrolling, and the review gate
 - [session.md](docs/session.md) — what `Session::tick` does, difficulty, connect, and reconnect
@@ -296,13 +302,19 @@ The ride:
 - [speed-and-distance.md](docs/speed-and-distance.md) — HUD km and km/h, centreline odometer, trainer wheel speed, verification gaps
 - [course-design.md](docs/course-design.md) — course-building rules, anti-robot track shapes, cyclist sightlines, and `./x course-check` review gate
 - [course-lessons.md](docs/course-lessons.md) — hard-won course-building lessons learned (water tables vs. rivers, Figure-8 rock tunnels, shell winding, startup perf, Godot shot checks)
-- [course-isolation.md](docs/course-isolation.md) — migration plan to register courses from route packs instead of Rust enum arms
+- [course-isolation.md](docs/course-isolation.md) — how courses register from route packs, and the migration that got there
 - [course-isolation-agents.md](docs/course-isolation-agents.md) — Grok handoffs, waves, and exclusive file locks for that migration
-- [course-height.md](docs/course-height.md) — plan: map owns height and grade; course JSON is planform only; optional derived `grade` verified before check-in
+- [coordinates.md](docs/coordinates.md) — axes, turn direction, yaw, and which maps are mirrored
+- [course-height.md](docs/course-height.md) — the stored `[x, y, z]` centreline owns height; ride grade is derived from it
 - [`docs/courses/`](docs/courses/) — course plans and the jungle kit
 - [route-generator.md](docs/route-generator.md) — seeded routes and the stable JSON
+- [world-pipeline.md](docs/world-pipeline.md) — start here: how a world is built, step by step, and what an author controls
+- [world-transition.md](docs/world-transition.md) — draft steps for merging the world pipelines and preparing longer routes
+- [trough.md](docs/trough.md) — landforms authored in world space before the road
+- [bridges.md](docs/bridges.md) — bridge lengths, depths, and arch positions
 - [world.md](docs/world.md) — ground, themes, kits, time of day, weather
 - [world-chunks.md](docs/world-chunks.md) — which chunks load around the rider
+- [performance-decisions.md](docs/performance-decisions.md) — how loading, streaming, and per-frame work are meant to behave, the sightlines that must stay built, the shadow rule, and the plan for closing remaining gaps
 - [world-building.md](docs/world-building.md) — world stack, biome kit proposal, generated-world gaps, and migration slices
 - [godot-adoption.md](docs/godot-adoption.md) — plan to take on more Godot 4.7 and 4.8 features the Mobile ride can use, without blocking course load
 - [godot-adoption-agents.md](docs/godot-adoption-agents.md) — adoption slice handoffs, waves, file locks, and agent lanes (G1–G12)
@@ -310,6 +322,8 @@ The ride:
 - [importer-migration-agents.md](docs/importer-migration-agents.md) — importer slice handoffs, waves, file locks, and agent lanes (I0–I7)
 - [earth-shaping.md](docs/earth-shaping.md) — plan for one Field height stack, cuts, fills, holes, and protected corridors
 - [rider.md](docs/rider.md) — procedural bike and rider
+- [people-style.md](docs/people-style.md) — look, build contract, and order of work for organic crowd people and riders
+- [animals.md](docs/animals.md) — pasture animals: rebuilding the models, adding a breed or species, and herd behaviour
 - [rider-direction.md](docs/rider-direction.md) — future rider cast, unlockable characters, and bike frame variants
 - [bots.md](docs/bots.md) — pace riders and the draft
 - [arcade.md](docs/arcade.md) — fish, powerups, badges
@@ -324,6 +338,7 @@ The ride:
 - [assets.md](docs/assets.md) — packs, landmark kits, licences, credits
 - [art-direction.md](docs/art-direction.md) — visual style, biome palettes, material rules, and asset review gate
 - [alpine-village.md](docs/alpine-village.md) — modular valley village architecture kit (`pp_start_arch`, houses, church, farmhouse, winery, walls, fountain)
+- [signs.md](docs/signs.md) — design spec for biome-matched roadside welcome and distance signs (`route.json` `signs`, blank glTF variants, shaded `Label3D`)
 - [blender-assets.md](docs/blender-assets.md) — authoring a static mesh in Blender and loading the glTF
 
 Hardware:
@@ -356,12 +371,12 @@ Pictures live under [`docs/img/`](docs/img). UI mockups are SVG under `docs/img/
 
 ## Commands
 
-`./x` usage: `toolbox`, `build`, `test`, `test-unit`, `test-integration`, `fmt`, `clippy`, `lint`, `typecheck`, `course-check`, `route-centerline`, `course-shots`, `smoke`, `shots`, `trailer`, `run`, `scan`, `controllers`, `fetch`, `play`, `export`, `package`, `licenses`, `release`.
+`./x` usage: `toolbox`, `build`, `test`, `test-unit`, `test-integration`, `fmt`, `fmt fix`, `clippy`, `lint`, `typecheck`, `course-check`, `route-centerline`, `course-shots`, `smoke`, `shots`, `trailer`, `run`, `scan`, `controllers`, `fetch`, `play`, `export`, `package`, `licenses`, `release`.
 
 | Check | Command |
 | --- | --- |
 | One crate | `CRATE=pp-view ./x test` |
-| Format and clippy | `./x lint` |
+| Format and clippy | `./x lint` (`./x fmt` checks; `./x fmt fix` rewrites) |
 | Typecheck | `./x typecheck` |
 | Course quality linter & review sheet | `./x course-check [--report-dir <dir>] <route.json>` or `./x course-check --built-in` (geometry in `pp-course-check`, then road occupancy in `pp-world-check`) |
 | Bake `[x, y, z]` centreline and drop stored `grade` | `./x route-centerline [--write] [--built-in] [<route.json\|id>...]` (`pp-route-centerline`) |
@@ -372,4 +387,4 @@ Pictures live under [`docs/img/`](docs/img). UI mockups are SVG under `docs/img/
 | Fast unit tests | `./x test-unit` |
 | Integration tests | `./x test-integration` |
 
-After a Rust change, run `./x typecheck` and `./x lint`, then the tests for the crate you touched. `./x test` is the full suite. `./x smoke` after a change that affects loading the extension or the scene. Run `./x shots` after visual, world, terrain, shader, or UI changes and inspect the PNGs in `target/shots/verify/`. Delete `target/` scratch when the job ends; under `target/shots/` only `verify/`, `menus/`, and `course-tour/` may remain. See [`.cursor/rules/target-cleanup.mdc`](.cursor/rules/target-cleanup.mdc) and [dev-workflow.md](docs/dev-workflow.md).
+Before calling a Rust change finished, run `./x typecheck` and `./x lint`, then the tests for the crate you touched. A draft shown for discussion can skip these (rule 12). `./x test` is the full suite. `./x smoke` after a change that affects loading the extension or the scene. Run `./x shots` after visual, world, terrain, shader, or UI changes and inspect the PNGs in `target/shots/verify/`. Delete `target/` scratch when the job ends; under `target/shots/` only `verify/`, `menus/`, and `course-tour/` may remain. See [`.cursor/rules/target-cleanup.mdc`](.cursor/rules/target-cleanup.mdc) and [dev-workflow.md](docs/dev-workflow.md).

@@ -5,8 +5,10 @@ use pp_course::Course;
 use pp_world::Field;
 
 use crate::geom::{vec3_len, vec3_sub};
+use crate::road::gutter_cover::{RoadGutterCoverage, fill_cobble_brick_gutter_kerb_colors};
 use crate::road::ribbon::{
     build_branch_road_ribbon_data, build_road_ribbon_data, build_trail_ribbon_data,
+    densify_banked_samples,
 };
 use crate::road::{RIBBON_WIDTH_M, SAMPLE_GAP_M, TRAIL_WIDTH_M};
 use crate::types::{CenterPoint, PreparedRoadRun, RoadRunKind};
@@ -46,10 +48,12 @@ fn center_point_at(course: &Course, distance_m: f64, y_offset_m: f32) -> CenterP
 
 fn flush_road_run(
     runs: &mut Vec<PreparedRoadRun>,
+    rings: &mut Vec<Vec<CenterPoint>>,
     run_points: &mut Vec<CenterPoint>,
     run_kind: RoadRunKind,
     road_index: &mut usize,
     course: &Course,
+    gutters: &RoadGutterCoverage,
 ) {
     if run_points.len() >= 2 {
         let bank_course = if matches!(run_kind, RoadRunKind::Asphalt) {
@@ -57,12 +61,27 @@ fn flush_road_run(
         } else {
             None
         };
+        let mut mesh = build_road_ribbon_data(run_points, RIBBON_WIDTH_M, bank_course);
+        if matches!(run_kind, RoadRunKind::Cobble | RoadRunKind::Brick) {
+            fill_cobble_brick_gutter_kerb_colors(&mut mesh, run_points, course, gutters);
+        }
+        let travel_start_m = run_points.first().expect("len >= 2").distance_m;
+        let travel_end_m = run_points.last().expect("len >= 2").distance_m;
+        let ring_samples = if bank_course.is_some() {
+            densify_banked_samples(run_points, course)
+        } else {
+            run_points.clone()
+        };
         runs.push(PreparedRoadRun {
             kind: run_kind,
-            mesh: build_road_ribbon_data(run_points, RIBBON_WIDTH_M, bank_course),
+            mesh,
+            far_mesh: crate::types::MeshData::default(),
             index: *road_index,
             is_branch: false,
+            travel_start_m,
+            travel_end_m,
         });
+        rings.push(ring_samples);
         *road_index += 1;
     }
     run_points.clear();
@@ -153,11 +172,26 @@ pub fn plan_road_runs(
     course: &Course,
     samples: &[CenterPoint],
     crossing_spans: &[(f64, f64)],
+    gutters: &RoadGutterCoverage,
 ) -> Vec<PreparedRoadRun> {
+    plan_road_runs_with_rings(course, samples, crossing_spans, gutters)
+        .into_iter()
+        .map(|(run, _)| run)
+        .collect()
+}
+
+/// Main-road runs plus the densified ring samples the ribbon builder used.
+pub(crate) fn plan_road_runs_with_rings(
+    course: &Course,
+    samples: &[CenterPoint],
+    crossing_spans: &[(f64, f64)],
+    gutters: &RoadGutterCoverage,
+) -> Vec<(PreparedRoadRun, Vec<CenterPoint>)> {
     if samples.len() < 2 {
         return Vec::new();
     }
     let mut runs = Vec::new();
+    let mut rings = Vec::new();
     if course.is_trail() {
         let mut run_start = 0usize;
         let mut run_bed = trail_bed(course, samples[0].distance_m);
@@ -172,9 +206,13 @@ pub fn plan_road_runs(
                     runs.push(PreparedRoadRun {
                         kind: trail_bed_kind(run_bed),
                         mesh: build_trail_ribbon_data(slice, TRAIL_WIDTH_M),
+                        far_mesh: crate::types::MeshData::default(),
                         index: trail_index,
                         is_branch: false,
+                        travel_start_m: slice.first().expect("len >= 2").distance_m,
+                        travel_end_m: slice.last().expect("len >= 2").distance_m,
                     });
+                    rings.push(slice.to_vec());
                     trail_index += 1;
                 }
                 run_start = index;
@@ -186,11 +224,15 @@ pub fn plan_road_runs(
             runs.push(PreparedRoadRun {
                 kind: trail_bed_kind(run_bed),
                 mesh: build_trail_ribbon_data(slice, TRAIL_WIDTH_M),
+                far_mesh: crate::types::MeshData::default(),
                 index: trail_index,
                 is_branch: false,
+                travel_start_m: slice.first().expect("len >= 2").distance_m,
+                travel_end_m: slice.last().expect("len >= 2").distance_m,
             });
+            rings.push(slice.to_vec());
         }
-        return runs;
+        return runs.into_iter().zip(rings).collect();
     }
     let mut run_points: Vec<CenterPoint> = Vec::new();
     let mut run_kind = RoadRunKind::Asphalt;
@@ -202,10 +244,12 @@ pub fn plan_road_runs(
                 append_crossing_entry_cap(course, &mut run_points, span);
                 flush_road_run(
                     &mut runs,
+                    &mut rings,
                     &mut run_points,
                     run_kind,
                     &mut road_index,
                     course,
+                    gutters,
                 );
             }
             active_crossing = Some(span);
@@ -218,10 +262,12 @@ pub fn plan_road_runs(
             append_crossing_entry_cap(course, &mut run_points, span);
             flush_road_run(
                 &mut runs,
+                &mut rings,
                 &mut run_points,
                 run_kind,
                 &mut road_index,
                 course,
+                gutters,
             );
             active_crossing = Some(span);
         }
@@ -235,10 +281,12 @@ pub fn plan_road_runs(
         {
             flush_road_run(
                 &mut runs,
+                &mut rings,
                 &mut run_points,
                 run_kind,
                 &mut road_index,
                 course,
+                gutters,
             );
             run_points.push(sample);
             run_kind = road_surface_kind(course, sample.distance_m);
@@ -252,10 +300,12 @@ pub fn plan_road_runs(
             run_points.push(sample);
             flush_road_run(
                 &mut runs,
+                &mut rings,
                 &mut run_points,
                 run_kind,
                 &mut road_index,
                 course,
+                gutters,
             );
             run_points.push(sample);
             run_kind = kind;
@@ -265,12 +315,14 @@ pub fn plan_road_runs(
     }
     flush_road_run(
         &mut runs,
+        &mut rings,
         &mut run_points,
         run_kind,
         &mut road_index,
         course,
+        gutters,
     );
-    runs
+    runs.into_iter().zip(rings).collect()
 }
 
 pub(crate) fn branch_road_run_kind(surface: RoadSurface) -> RoadRunKind {
@@ -302,11 +354,15 @@ pub fn plan_branch_road_runs(
         if mesh.positions.len() < 3 {
             continue;
         }
+        let at_m = polyline.branch.at_m;
         runs.push(PreparedRoadRun {
             kind: branch_road_run_kind(polyline.branch.surface),
             mesh,
+            far_mesh: crate::types::MeshData::default(),
             index,
             is_branch: true,
+            travel_start_m: at_m,
+            travel_end_m: at_m,
         });
         index += 1;
     }

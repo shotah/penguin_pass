@@ -42,6 +42,8 @@ pub(crate) use session_util::*;
 
 pub use crate::dash::DashboardRun;
 
+#[path = "generator_preview.rs"]
+mod generator_preview;
 #[path = "session_course.rs"]
 mod session_course;
 #[path = "session_dash.rs"]
@@ -292,6 +294,7 @@ pub struct Session {
     choice: CourseChoice,
     custom_routes: Vec<RouteEntry>,
     catalog: Option<Vec<CourseOption>>,
+    generator_preview: generator_preview::GeneratorPreview,
     trace: RideTrace,
     last_grade_sent: Option<f32>,
     /// Lap distance at the last road-feel send; `None` until the first send.
@@ -553,3 +556,7 @@ mod tests;
 #[cfg(test)]
 #[path = "session_start_gate_tests.rs"]
 mod session_start_gate_tests;
+
+#[cfg(test)]
+#[path = "session_generator_preview_tests.rs"]
+mod session_generator_preview_tests;

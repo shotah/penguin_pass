@@ -1,21 +1,15 @@
 //! Animated cheering roadside fan crowds driven by [`pp_world::Crowd`].
 
-use std::f32::consts::TAU;
-
-use godot::classes::{INode3D, MeshInstance3D, Node3D};
+use godot::classes::animation_mixer::AnimationCallbackModeProcess;
+use godot::classes::{AnimationPlayer, Node, Node3D, PackedScene, Skeleton3D};
 use godot::obj::Gd;
 use godot::prelude::*;
-use pp_course::{Course, CrowdDensity};
-use pp_world::{
-    ClimbCueKind, Crowd, CrowdClimate, FanPlacement, FanPose, FanVariant, GroundPlan,
-    PlacedLandmark, fan_spot_is_dry, plan_climb_cues, roadside_fan_spot, sustained_climb_spans,
-};
+use pp_world::{Crowd, CrowdClimate, FanClip, FanPlacement, FanPose, FanVariant, PavingSurfaces};
+use pp_world_mesh::scenery::{CrowdRng, FAN_SOLE_SINK_M, PreparedCrowd, make_fan_placement};
 
-use super::terrain::{Field, drawn_terrain_y};
+use super::terrain::drawn_terrain_y;
 
-use crate::assets::{Catalog, NamedPart, PartProp};
-use crate::theme::Theme;
-use crate::world::terrain::crossing_travel_spans;
+use crate::assets::Catalog;
 
 /// Maximum camera distance (metres) at which a crowd group ticks its animation.
 const CROWD_TICK_DISTANCE_M: f32 = 165.0;
@@ -23,31 +17,25 @@ const CROWD_TICK_DISTANCE_M: f32 = 165.0;
 /// Maximum group-local distance (metres) for rider excitement and head tracking.
 const RIDER_AWARENESS_DISTANCE_M: f32 = 65.0;
 
-/// Maximum number of roadside cheer pockets per course (climb moments + sprinkled).
-const MAX_ROADSIDE_POCKETS: usize = 18;
+const CLIP_BLEND_S: f64 = 0.35;
 
-/// Minimum separation between two roadside cheer pockets, in metres.
-const MIN_POCKET_SEPARATION_M: f64 = 220.0;
-
-/// Sink fan soles slightly into the drawn terrain mesh.
-const FAN_SOLE_SINK_M: f32 = 0.03;
-
-/// Cached 7-part articulated glTF meshes for all [`FanVariant`] archetypes.
+/// Cached skinned glTF scenes for all [`FanVariant`] archetypes.
+#[derive(Clone, Debug)]
 pub(crate) struct FanMeshSet {
-    parts: [Option<PartProp>; FanVariant::ALL.len()],
+    scenes: [Option<Gd<PackedScene>>; FanVariant::ALL.len()],
 }
 
 impl FanMeshSet {
     /// Load every fan variant once from `catalog`.
     pub(crate) fn from_catalog(catalog: &Catalog) -> Self {
         Self {
-            parts: FanVariant::ALL.map(|v| catalog.part_prop(v.manifest_id())),
+            scenes: FanVariant::ALL.map(|v| catalog.skinned_scene(v.manifest_id())),
         }
     }
 
-    /// Borrow the loaded articulated prop for `variant`, if available.
-    pub(crate) fn get(&self, variant: FanVariant) -> Option<&PartProp> {
-        self.parts[variant_index(variant)].as_ref()
+    /// Borrow the loaded scene for `variant`, if available.
+    pub(crate) fn get(&self, variant: FanVariant) -> Option<&Gd<PackedScene>> {
+        self.scenes[variant_index(variant)].as_ref()
     }
 }
 
@@ -67,19 +55,18 @@ const fn variant_index(variant: FanVariant) -> usize {
         FanVariant::DesertLocal => 11,
         FanVariant::SummerDress => 12,
         FanVariant::SummerRunner => 13,
+        FanVariant::CheerA => 14,
     }
 }
 
 struct FanActor {
     pose_index: usize,
     root: Gd<Node3D>,
-    legs: Option<(Gd<MeshInstance3D>, Vector3)>,
-    torso: Option<(Gd<MeshInstance3D>, Vector3)>,
-    head: Option<(Gd<MeshInstance3D>, Vector3)>,
-    upper_arm_l: Option<(Gd<MeshInstance3D>, Vector3)>,
-    forearm_l: Option<(Gd<MeshInstance3D>, Vector3)>,
-    upper_arm_r: Option<(Gd<MeshInstance3D>, Vector3)>,
-    forearm_r: Option<(Gd<MeshInstance3D>, Vector3)>,
+    skeleton: Gd<Skeleton3D>,
+    head_bone: i32,
+    torso_bone: i32,
+    player: Gd<AnimationPlayer>,
+    current_clip: FanClip,
 }
 
 /// One animated cluster of roadside cheering fans.
@@ -89,6 +76,7 @@ pub struct CrowdGroup {
     base: Base<Node3D>,
     crowd: Option<Crowd>,
     actors: Vec<FanActor>,
+    lod_accum_s: f32,
 }
 
 #[godot_api]
@@ -98,6 +86,7 @@ impl INode3D for CrowdGroup {
             base,
             crowd: None,
             actors: Vec::new(),
+            lod_accum_s: 0.0,
         }
     }
 
@@ -113,122 +102,230 @@ impl INode3D for CrowdGroup {
         else {
             return;
         };
-        if cam_pos.distance_squared_to(self.base().get_global_position())
-            > CROWD_TICK_DISTANCE_M * CROWD_TICK_DISTANCE_M
-        {
+        let dist_sq = cam_pos.distance_squared_to(self.base().get_global_position());
+        if dist_sq > CROWD_TICK_DISTANCE_M * CROWD_TICK_DISTANCE_M {
             return;
         }
+        let mut step_dt = if delta.is_finite() { delta as f32 } else { 0.0 };
+        if step_dt.is_finite() {
+            step_dt = step_dt.clamp(0.0, 0.25);
+        } else {
+            step_dt = 0.0;
+        }
+        if step_dt <= 0.0 {
+            return;
+        }
+        let awareness_sq = RIDER_AWARENESS_DISTANCE_M * RIDER_AWARENESS_DISTANCE_M;
+        let step_dt = if dist_sq > awareness_sq {
+            self.lod_accum_s += step_dt;
+            if self.lod_accum_s < 0.05 {
+                return;
+            }
+            std::mem::take(&mut self.lod_accum_s)
+        } else {
+            step_dt + std::mem::take(&mut self.lod_accum_s)
+        };
         let local_cam = self.base().to_local(cam_pos);
         let rider_local = (local_cam.x * local_cam.x + local_cam.z * local_cam.z
             <= RIDER_AWARENESS_DISTANCE_M * RIDER_AWARENESS_DISTANCE_M)
             .then_some((local_cam.x, local_cam.z));
         if let Some(crowd) = self.crowd.as_mut() {
-            crowd.tick(delta as f32, rider_local);
-            apply_fan_poses(&mut self.actors, crowd.poses());
+            crowd.tick(step_dt, rider_local);
+            apply_fan_poses(&mut self.actors, crowd.poses(), step_dt);
         }
     }
 }
 
-fn apply_fan_poses(actors: &mut [FanActor], poses: &[FanPose]) {
+fn yaw_about_y(rad: f32) -> Quaternion {
+    Quaternion::from_euler(Vector3::new(0.0, rad, 0.0))
+}
+
+fn apply_bone_tracking_yaws(actor: &mut FanActor, pose: &FanPose) {
+    if actor.torso_bone >= 0 {
+        let bone = actor.torso_bone;
+        let rot = actor.skeleton.get_bone_pose_rotation(bone);
+        actor
+            .skeleton
+            .set_bone_pose_rotation(bone, yaw_about_y(pose.torso_yaw_rad) * rot);
+    }
+    if actor.head_bone >= 0 {
+        let bone = actor.head_bone;
+        let head_yaw = pose.head_yaw_rad - pose.torso_yaw_rad;
+        let rot = actor.skeleton.get_bone_pose_rotation(bone);
+        actor
+            .skeleton
+            .set_bone_pose_rotation(bone, yaw_about_y(head_yaw) * rot);
+    }
+}
+
+fn clip_length_s(player: &Gd<AnimationPlayer>, clip: FanClip) -> f64 {
+    crate::assets::fan_animation_length(player, clip.clip_name()).unwrap_or(match clip {
+        FanClip::Idle => 4.0,
+        FanClip::Wave => 2.0,
+        FanClip::Cheer => 1.5,
+    })
+}
+
+fn start_fan_clip(player: &mut Gd<AnimationPlayer>, clip: FanClip, phase: f32) {
+    let name = clip.clip_name();
+    player
+        .play_ex()
+        .name(name)
+        .custom_blend(CLIP_BLEND_S)
+        .done();
+    let length = clip_length_s(player, clip);
+    let seek_t = (phase as f64).clamp(0.0, 1.0) * length;
+    player.seek_ex(seek_t).update(true).done();
+    player.advance(0.0);
+}
+
+fn compose_transform_to_ancestor(node: &Gd<Node3D>, stop: &Gd<Node3D>) -> Transform3D {
+    let mut xform = node.get_transform();
+    let mut parent = node.get_parent();
+    while let Some(p) = parent {
+        let Ok(parent_3d) = p.clone().try_cast::<Node3D>() else {
+            break;
+        };
+        if parent_3d == *stop {
+            break;
+        }
+        xform = parent_3d.get_transform() * xform;
+        parent = parent_3d.get_parent();
+    }
+    xform
+}
+
+fn yaw_from_basis(basis: &Basis) -> f32 {
+    let col = basis.col_c();
+    col.x.atan2(col.z)
+}
+
+/// Re-seat every [`CrowdGroup`] under `scope`, using `ancestor` as the world root.
+pub(crate) fn seat_crowd_groups_under(
+    scope: &mut Gd<Node3D>,
+    paving: &PavingSurfaces,
+    ancestor: &Gd<Node3D>,
+) {
+    for child in scope.get_children().iter_shared() {
+        let Ok(child_3d) = child.try_cast::<Node3D>() else {
+            continue;
+        };
+        if let Ok(mut group) = child_3d.clone().try_cast::<CrowdGroup>() {
+            let group_node: Gd<Node3D> = group.clone().upcast();
+            let xform = compose_transform_to_ancestor(&group_node, ancestor);
+            let origin = xform.origin;
+            let yaw = yaw_from_basis(&xform.basis);
+            let origin_xyz = [origin.x, origin.y, origin.z];
+            let poses = {
+                let mut bound = group.bind_mut();
+                let Some(crowd) = bound.crowd.as_mut() else {
+                    continue;
+                };
+                if !crowd.seat_on_paving(paving, origin_xyz, yaw) {
+                    continue;
+                }
+                crowd.poses().to_vec()
+            };
+            let mut bound = group.bind_mut();
+            apply_fan_poses(&mut bound.actors, &poses, 0.0);
+        } else {
+            let mut nested = child_3d;
+            seat_crowd_groups_under(&mut nested, paving, ancestor);
+        }
+    }
+}
+
+fn apply_fan_poses(actors: &mut [FanActor], poses: &[FanPose], dt_s: f32) {
     for actor in actors {
         let Some(pose) = poses.get(actor.pose_index) else {
             continue;
         };
         actor
             .root
-            .set_position(Vector3::new(pose.x, pose.y + pose.hop_y_m, pose.z));
+            .set_position(Vector3::new(pose.x, pose.y, pose.z));
         actor.root.set_basis(Basis::from_euler(
             EulerOrder::YXZ,
             Vector3::new(0.0, pose.yaw_rad, 0.0),
         ));
         actor.root.set_scale(Vector3::splat(pose.scale));
 
-        if let Some((node, rest)) = actor.legs.as_mut() {
-            node.set_position(*rest);
-            node.set_basis(Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(pose.legs_pitch_rad, 0.0, 0.0),
-            ));
+        if pose.clip != actor.current_clip {
+            start_fan_clip(&mut actor.player, pose.clip, pose.phase);
+            actor.current_clip = pose.clip;
         }
-        if let Some((node, rest)) = actor.torso.as_mut() {
-            node.set_position(*rest);
-            node.set_basis(Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(
-                    pose.torso_pitch_rad,
-                    pose.torso_yaw_rad,
-                    pose.torso_roll_rad,
-                ),
-            ));
+
+        let advance = (dt_s * pose.tempo).max(0.0) as f64;
+        if advance > 0.0 {
+            actor.player.advance(advance);
         }
-        if let Some((node, rest)) = actor.head.as_mut() {
-            node.set_position(*rest);
-            node.set_basis(Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(
-                    pose.head_pitch_rad,
-                    pose.head_yaw_rad - pose.torso_yaw_rad,
-                    pose.head_roll_rad,
-                ),
-            ));
-        }
-        if let Some((node, rest)) = actor.upper_arm_l.as_mut() {
-            node.set_position(*rest);
-            node.set_basis(Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(
-                    pose.arm_l_pitch_rad,
-                    pose.arm_l_yaw_rad,
-                    pose.arm_l_roll_rad,
-                ),
-            ));
-        }
-        if let Some((node, rest)) = actor.forearm_l.as_mut() {
-            node.set_position(*rest);
-            node.set_basis(Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(pose.forearm_l_pitch_rad, pose.forearm_l_yaw_rad, 0.0),
-            ));
-        }
-        if let Some((node, rest)) = actor.upper_arm_r.as_mut() {
-            node.set_position(*rest);
-            node.set_basis(Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(
-                    pose.arm_r_pitch_rad,
-                    pose.arm_r_yaw_rad,
-                    pose.arm_r_roll_rad,
-                ),
-            ));
-        }
-        if let Some((node, rest)) = actor.forearm_r.as_mut() {
-            node.set_position(*rest);
-            node.set_basis(Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(pose.forearm_r_pitch_rad, pose.forearm_r_yaw_rad, 0.0),
-            ));
-        }
+        apply_bone_tracking_yaws(actor, pose);
     }
 }
 
-fn fan_part<'a>(parts: &'a [NamedPart], name: &str) -> Option<&'a NamedPart> {
-    parts.iter().find(|p| p.name == name)
+fn bind_fan_actor(
+    pose_index: usize,
+    mut fan_root: Gd<Node3D>,
+    instance: Gd<Node>,
+    initial_pose: &FanPose,
+) -> Option<FanActor> {
+    let Some(skel_node) = find_skeleton(&instance) else {
+        instance.free();
+        return None;
+    };
+    let Ok(skeleton) = skel_node.try_cast::<Skeleton3D>() else {
+        instance.free();
+        return None;
+    };
+    let Some(player_node) = find_animation_player(&instance) else {
+        instance.free();
+        return None;
+    };
+    let Ok(mut player) = player_node.try_cast::<AnimationPlayer>() else {
+        instance.free();
+        return None;
+    };
+    let head_bone = skeleton.find_bone("Head");
+    let torso_bone = skeleton.find_bone("Torso");
+    fan_root.add_child(&instance);
+    player.set_callback_mode_process(AnimationCallbackModeProcess::MANUAL);
+    let current_clip = initial_pose.clip;
+    start_fan_clip(&mut player, current_clip, initial_pose.phase);
+    Some(FanActor {
+        pose_index,
+        root: fan_root,
+        skeleton,
+        head_bone,
+        torso_bone,
+        player,
+        current_clip,
+    })
 }
 
-fn attach_fan_part(
-    parent: &mut Gd<Node3D>,
-    part: &NamedPart,
-    local: Vector3,
-) -> Gd<MeshInstance3D> {
-    let mut mesh_node = MeshInstance3D::new_alloc();
-    mesh_node.set_name(&part.name);
-    mesh_node.set_mesh(&part.mesh);
-    mesh_node.set_position(local);
-    parent.add_child(&mesh_node);
-    mesh_node
+pub(super) fn find_skeleton(node: &Gd<Node>) -> Option<Gd<Node>> {
+    if node.clone().try_cast::<Skeleton3D>().is_ok() {
+        return Some(node.clone());
+    }
+    for child in node.get_children().iter_shared() {
+        if let Some(found) = find_skeleton(&child) {
+            return Some(found);
+        }
+    }
+    None
 }
 
-fn spawn_crowd_group(
+fn find_animation_player(node: &Gd<Node>) -> Option<Gd<Node>> {
+    if node.clone().try_cast::<AnimationPlayer>().is_ok() {
+        return Some(node.clone());
+    }
+    for child in node.get_children().iter_shared() {
+        if let Some(found) = find_animation_player(&child) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+pub(crate) fn spawn_crowd_group(
     parent: &mut Gd<Node3D>,
     name: &str,
     origin: Vector3,
@@ -247,103 +344,19 @@ fn spawn_crowd_group(
 
     let mut actors = Vec::with_capacity(crowd.len());
     for (idx, pose) in crowd.poses().iter().enumerate() {
-        let Some(prop) = meshes.get(pose.variant) else {
+        let Some(packed) = meshes.get(pose.variant) else {
+            continue;
+        };
+        let Some(instance) = packed.instantiate() else {
             continue;
         };
         let mut fan_root = Node3D::new_alloc();
         fan_root.set_name(&format!("Fan_{idx}"));
-
-        let legs_p = fan_part(&prop.parts, "Legs");
-        let torso_p = fan_part(&prop.parts, "Torso");
-        let head_p = fan_part(&prop.parts, "Head");
-        let uarm_l_p = fan_part(&prop.parts, "UpperArmL");
-        let farm_l_p = fan_part(&prop.parts, "ForearmL");
-        let uarm_r_p = fan_part(&prop.parts, "UpperArmR");
-        let farm_r_p = fan_part(&prop.parts, "ForearmR");
-
-        let torso_rest = torso_p.map(|p| p.rest_offset).unwrap_or(Vector3::ZERO);
-        let uarm_l_rest = uarm_l_p.map(|p| p.rest_offset).unwrap_or(Vector3::ZERO);
-        let uarm_r_rest = uarm_r_p.map(|p| p.rest_offset).unwrap_or(Vector3::ZERO);
-
-        let mut actor = FanActor {
-            pose_index: idx,
-            root: fan_root.clone(),
-            legs: None,
-            torso: None,
-            head: None,
-            upper_arm_l: None,
-            forearm_l: None,
-            upper_arm_r: None,
-            forearm_r: None,
-        };
-
-        let mut torso_mesh: Option<Gd<Node3D>> = None;
-        let mut uarm_l_mesh: Option<Gd<Node3D>> = None;
-        let mut uarm_r_mesh: Option<Gd<Node3D>> = None;
-
-        if let Some(part) = legs_p {
-            let mesh_node = attach_fan_part(&mut fan_root, part, part.rest_offset);
-            actor.legs = Some((mesh_node, part.rest_offset));
-        }
-        if let Some(part) = torso_p {
-            let mesh_node = attach_fan_part(&mut fan_root, part, part.rest_offset);
-            torso_mesh = Some(mesh_node.clone().upcast());
-            actor.torso = Some((mesh_node, part.rest_offset));
-        }
-        if let Some(part) = head_p {
-            let local = part.rest_offset - torso_rest;
-            let mesh_node = if let Some(torso) = torso_mesh.as_mut() {
-                attach_fan_part(torso, part, local)
-            } else {
-                attach_fan_part(&mut fan_root, part, local)
-            };
-            actor.head = Some((mesh_node, local));
-        }
-        if let Some(part) = uarm_l_p {
-            let local = part.rest_offset - torso_rest;
-            let mesh_node = if let Some(torso) = torso_mesh.as_mut() {
-                attach_fan_part(torso, part, local)
-            } else {
-                attach_fan_part(&mut fan_root, part, local)
-            };
-            uarm_l_mesh = Some(mesh_node.clone().upcast());
-            actor.upper_arm_l = Some((mesh_node, local));
-        }
-        if let Some(part) = farm_l_p {
-            let local = part.rest_offset - uarm_l_rest;
-            let mesh_node = if let Some(uarm) = uarm_l_mesh.as_mut() {
-                attach_fan_part(uarm, part, local)
-            } else if let Some(torso) = torso_mesh.as_mut() {
-                attach_fan_part(torso, part, local)
-            } else {
-                attach_fan_part(&mut fan_root, part, local)
-            };
-            actor.forearm_l = Some((mesh_node, local));
-        }
-        if let Some(part) = uarm_r_p {
-            let local = part.rest_offset - torso_rest;
-            let mesh_node = if let Some(torso) = torso_mesh.as_mut() {
-                attach_fan_part(torso, part, local)
-            } else {
-                attach_fan_part(&mut fan_root, part, local)
-            };
-            uarm_r_mesh = Some(mesh_node.clone().upcast());
-            actor.upper_arm_r = Some((mesh_node, local));
-        }
-        if let Some(part) = farm_r_p {
-            let local = part.rest_offset - uarm_r_rest;
-            let mesh_node = if let Some(uarm) = uarm_r_mesh.as_mut() {
-                attach_fan_part(uarm, part, local)
-            } else if let Some(torso) = torso_mesh.as_mut() {
-                attach_fan_part(torso, part, local)
-            } else {
-                attach_fan_part(&mut fan_root, part, local)
-            };
-            actor.forearm_r = Some((mesh_node, local));
-        }
-
         group.add_child(&fan_root);
-        actors.push(actor);
+        match bind_fan_actor(idx, fan_root.clone(), instance, pose) {
+            Some(actor) => actors.push(actor),
+            None => fan_root.free(),
+        }
     }
 
     if actors.is_empty() {
@@ -352,361 +365,82 @@ fn spawn_crowd_group(
     }
 
     let count = actors.len();
-    apply_fan_poses(&mut actors, crowd.poses());
+    apply_fan_poses(&mut actors, crowd.poses(), 0.0);
     {
         let mut bound = group.bind_mut();
         bound.crowd = Some(crowd);
         bound.actors = actors;
     }
     parent.add_child(&group);
+    let mut local_bounds = pp_world::ShadowBounds {
+        min_x: f32::INFINITY,
+        min_z: f32::INFINITY,
+        max_x: f32::NEG_INFINITY,
+        max_z: f32::NEG_INFINITY,
+    };
+    for pose in crowd_placements_for_bounds(&group) {
+        local_bounds.min_x = local_bounds.min_x.min(pose.0);
+        local_bounds.min_z = local_bounds.min_z.min(pose.1);
+        local_bounds.max_x = local_bounds.max_x.max(pose.0);
+        local_bounds.max_z = local_bounds.max_z.max(pose.1);
+    }
+    if local_bounds.min_x.is_finite() {
+        local_bounds.min_x -= 1.5;
+        local_bounds.min_z -= 1.5;
+        local_bounds.max_x += 1.5;
+        local_bounds.max_z += 1.5;
+        crate::world::shadows::register_group(&group.clone().upcast::<Node3D>(), local_bounds);
+    }
     count
 }
 
-/// Spawn the Start/Finish festival crowd and sprinkled roadside cheer pockets
-/// along a closed course.
-pub(crate) fn spawn_course_crowds(
-    parent: &mut Gd<Node3D>,
-    course: &Course,
-    field: &Field,
-    ground_plan: &GroundPlan,
-    theme: &Theme,
-    catalog: &Catalog,
-) {
-    let meshes = FanMeshSet::from_catalog(catalog);
+fn crowd_placements_for_bounds(group: &Gd<CrowdGroup>) -> Vec<(f32, f32)> {
+    group
+        .bind()
+        .crowd
+        .as_ref()
+        .map(|crowd| crowd.poses().iter().map(|pose| (pose.x, pose.z)).collect())
+        .unwrap_or_default()
+}
+
+fn ensure_crowds_parent(scenery_parent: &mut Gd<Node3D>) -> Gd<Node3D> {
+    if let Some(node) = scenery_parent.try_get_node_as::<Node3D>("Crowds") {
+        return node;
+    }
     let mut root = Node3D::new_alloc();
     root.set_name("Crowds");
-
-    let crossings = crossing_travel_spans(course);
-    let trail = course.is_trail();
-    let theme_seed = u64::from(theme.seed);
-    let mut rng = CrowdRng::new(theme_seed ^ 0x4352_4F57_4453_0001);
-    let mut pockets = 0usize;
-    let mut total_fans = 0usize;
-
-    // A) Start / Finish festival crowd flanking the start arch (unless zone disables crowds).
-    if crowd_density_at(course, 18.0) != CrowdDensity::None {
-        let start_pos = course.position_at(18.0);
-        let start_origin = Vector3::new(start_pos[0], start_pos[1], start_pos[2]);
-        let mut start_placements = Vec::new();
-        let (distances, lat_front, lat_back, min_road_dist): (&[f64], (f32, f32), (f32, f32), f32) =
-            if trail {
-                (&[10.0, 14.5, 19.5, 25.0], (3.6, 4.1), (4.2, 4.9), 3.8)
-            } else {
-                (
-                    &[5.0, 8.5, 12.0, 24.0, 27.5, 31.5, 35.5, 40.0],
-                    (4.2, 4.7),
-                    (5.0, 5.7),
-                    4.0,
-                )
-            };
-
-        for (row_idx, &base_dist) in distances.iter().enumerate() {
-            for (side_idx, &side) in [-1.0_f32, 1.0_f32].iter().enumerate() {
-                let dist = (base_dist + f64::from(rng.range_f32(-0.9, 0.9))).max(1.5);
-                if dist >= course.length_m() - 1.0 || in_crossing(dist, &crossings) {
-                    continue;
-                }
-                let (lat_lo, lat_hi) = if (row_idx + side_idx).is_multiple_of(2) {
-                    lat_front
-                } else {
-                    lat_back
-                };
-                let lateral = rng.range_f32(lat_lo, lat_hi);
-                if let Some(p) = try_roadside_fan(
-                    course,
-                    field,
-                    ground_plan,
-                    trail,
-                    theme,
-                    start_origin,
-                    dist,
-                    side,
-                    lateral,
-                    min_road_dist,
-                    0.58,
-                    &mut rng,
-                ) {
-                    start_placements.push(p);
-                }
-            }
-        }
-
-        if !trail {
-            const SECOND_ROW: [(f64, f32); 4] =
-                [(9.5, -1.0), (13.5, 1.0), (25.5, -1.0), (33.0, 1.0)];
-            for &(base_dist, side) in &SECOND_ROW {
-                let dist = (base_dist + f64::from(rng.range_f32(-0.8, 0.8))).max(1.5);
-                if dist >= course.length_m() - 1.0 || in_crossing(dist, &crossings) {
-                    continue;
-                }
-                let lateral = rng.range_f32(5.3, 6.1);
-                if let Some(p) = try_roadside_fan(
-                    course,
-                    field,
-                    ground_plan,
-                    trail,
-                    theme,
-                    start_origin,
-                    dist,
-                    side,
-                    lateral,
-                    min_road_dist,
-                    0.58,
-                    &mut rng,
-                ) {
-                    start_placements.push(p);
-                }
-            }
-        }
-
-        let start_count = spawn_crowd_group(
-            &mut root,
-            "StartFinishCrowd",
-            start_origin,
-            theme_seed ^ 0x5354_4152_5443_5257,
-            start_placements,
-            &meshes,
-        );
-        if start_count > 0 {
-            pockets += 1;
-            total_fans += start_count;
-        }
-    }
-
-    // B) High-value climb moments (steep kicks, hairpin exits, summit approaches)
-    // and sprinkled roadside cheer pockets, all respecting zone crowd density.
-    let length_m = course.length_m();
-    if length_m > 600.0 {
-        let mut pocket_idx = 0usize;
-        let mut placed_dists: Vec<f64> = Vec::new();
-        let min_road_dist = if trail { 3.8 } else { 4.0 };
-        let (lat_lo, lat_hi) = if trail { (3.4, 4.5) } else { (4.3, 5.8) };
-
-        let climb_spans = sustained_climb_spans(course);
-        let cues = plan_climb_cues(course, &climb_spans);
-        for cue in &cues {
-            if pocket_idx >= MAX_ROADSIDE_POCKETS {
-                break;
-            }
-            let candidate_dist = match cue.kind {
-                ClimbCueKind::KickCheer => cue.distance_m,
-                // Hairpin signs sit 25 m before the apex; fans cheer at the exit.
-                ClimbCueKind::Hairpin { .. } => cue.distance_m + 35.0,
-                ClimbCueKind::SummitCountdown { .. } => continue,
-            };
-            if candidate_dist < 220.0 || candidate_dist > length_m - 200.0 {
-                continue;
-            }
-            if too_close_to_existing(candidate_dist, &placed_dists) {
-                continue;
-            }
-            let spawned = spawn_roadside_pocket(
-                &mut root,
-                course,
-                field,
-                ground_plan,
-                trail,
-                theme,
-                &crossings,
-                &meshes,
-                candidate_dist,
-                pocket_idx,
-                theme_seed,
-                min_road_dist,
-                (lat_lo, lat_hi),
-                true,
-                &mut rng,
-            );
-            if spawned > 0 {
-                placed_dists.push(candidate_dist);
-                pocket_idx += 1;
-                pockets += 1;
-                total_fans += spawned;
-            }
-        }
-
-        let mut cursor = 280.0;
-        let max_dist = length_m - 220.0;
-        while cursor <= max_dist && pocket_idx < MAX_ROADSIDE_POCKETS {
-            let jittered =
-                (cursor + f64::from(rng.range_f32(-180.0, 180.0))).clamp(240.0, length_m - 200.0);
-            let center_dist = nudge_toward_climb(course, jittered, 120.0);
-            cursor += 900.0;
-
-            if too_close_to_existing(center_dist, &placed_dists) {
-                continue;
-            }
-
-            let spawned = spawn_roadside_pocket(
-                &mut root,
-                course,
-                field,
-                ground_plan,
-                trail,
-                theme,
-                &crossings,
-                &meshes,
-                center_dist,
-                pocket_idx,
-                theme_seed,
-                min_road_dist,
-                (lat_lo, lat_hi),
-                false,
-                &mut rng,
-            );
-            if spawned > 0 {
-                placed_dists.push(center_dist);
-                pocket_idx += 1;
-                pockets += 1;
-                total_fans += spawned;
-            }
-        }
-    }
-
-    godot_print!("PENGUIN_PASS_CROWDS pockets={pockets} fans={total_fans}");
-    parent.add_child(&root);
+    scenery_parent.add_child(&root);
+    root
 }
 
-#[allow(clippy::too_many_arguments)]
-fn spawn_roadside_pocket(
-    root: &mut Gd<Node3D>,
-    course: &Course,
-    field: &Field,
-    ground_plan: &GroundPlan,
-    trail: bool,
-    theme: &Theme,
-    crossings: &[(f64, f64)],
+/// Spawn one baked [`PreparedCrowd`] under the permanent `Crowds` parent.
+pub(crate) fn spawn_prepared_crowd(
+    scenery_parent: &mut Gd<Node3D>,
+    prepared: &PreparedCrowd,
     meshes: &FanMeshSet,
-    center_dist: f64,
-    pocket_idx: usize,
-    theme_seed: u64,
-    min_road_dist: f32,
-    lateral_range: (f32, f32),
-    climb_highlight: bool,
-    rng: &mut CrowdRng,
-) -> usize {
-    if in_crossing(center_dist, crossings) {
-        return 0;
+) -> bool {
+    if prepared.fans.is_empty() {
+        return false;
     }
-    let density = crowd_density_at(course, center_dist);
-    let base_count = if climb_highlight || rng.next_u32().is_multiple_of(2) {
-        5
-    } else {
-        4
-    };
-    let fan_count = scaled_fan_count(base_count, density);
-    if fan_count == 0 {
-        return 0;
-    }
-
-    let length_m = course.length_m();
-    let cpos = course.position_at(center_dist);
-    let origin = Vector3::new(cpos[0], cpos[1], cpos[2]);
-    let both_sides =
-        density == CrowdDensity::High || climb_highlight || !rng.next_u32().is_multiple_of(3);
-    let primary_side = if rng.next_u32().is_multiple_of(2) {
-        1.0_f32
-    } else {
-        -1.0_f32
-    };
-    let half_spread = if density == CrowdDensity::High {
-        7.5_f32
-    } else {
-        6.0_f32
-    };
-
-    let mut placements = Vec::with_capacity(fan_count);
-    for i in 0..fan_count {
-        let spread = if fan_count > 1 {
-            let frac = i as f32 / (fan_count - 1) as f32;
-            -half_spread + frac * (half_spread * 2.0) + rng.range_f32(-0.8, 0.8)
-        } else {
-            0.0
-        };
-        let dist = (center_dist + f64::from(spread)).clamp(200.0, length_m - 180.0);
-        if in_crossing(dist, crossings) || crowd_density_at(course, dist) == CrowdDensity::None {
-            continue;
-        }
-        let side = if both_sides && i % 2 == 1 {
-            -primary_side
-        } else {
-            primary_side
-        };
-        let lateral = rng.range_f32(lateral_range.0, lateral_range.1);
-        let fan = try_roadside_fan(
-            course,
-            field,
-            ground_plan,
-            trail,
-            theme,
-            origin,
-            dist,
-            side,
-            lateral,
-            min_road_dist,
-            0.55,
-            rng,
-        )
-        .or_else(|| {
-            try_roadside_fan(
-                course,
-                field,
-                ground_plan,
-                trail,
-                theme,
-                origin,
-                dist,
-                -side,
-                lateral,
-                min_road_dist,
-                0.55,
-                rng,
-            )
-        });
-        if let Some(p) = fan {
-            placements.push(p);
-        }
-    }
-
+    let mut crowds = ensure_crowds_parent(scenery_parent);
     spawn_crowd_group(
-        root,
-        &format!("Pocket_{pocket_idx}"),
-        origin,
-        theme_seed ^ (0x504F_434B_4554_0000_u64 + pocket_idx as u64),
-        placements,
+        &mut crowds,
+        &prepared.name,
+        Vector3::new(prepared.origin[0], prepared.origin[1], prepared.origin[2]),
+        prepared.seed,
+        prepared.fans.clone(),
         meshes,
-    )
-}
-
-fn crowd_density_at(course: &Course, distance_m: f64) -> CrowdDensity {
-    course
-        .zone_at(distance_m)
-        .map_or(CrowdDensity::Normal, |zone| zone.crowds)
-}
-
-fn scaled_fan_count(base: usize, density: CrowdDensity) -> usize {
-    match density {
-        CrowdDensity::None => 0,
-        CrowdDensity::Low => (base / 2).max(2),
-        CrowdDensity::Normal => base,
-        CrowdDensity::High => (base.saturating_mul(3) / 2).clamp(6, 8),
-    }
-}
-
-fn too_close_to_existing(dist: f64, placed: &[f64]) -> bool {
-    placed
-        .iter()
-        .any(|&other| (dist - other).abs() < MIN_POCKET_SEPARATION_M)
+    ) > 0
 }
 
 /// Spawn cheerful villagers along a village landmark's central lane beside the fountain.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_village_crowd(
     parent: &mut Gd<Node3D>,
-    field: &Field,
-    ground_plan: &GroundPlan,
+    field: &pp_world::Field,
+    ground_plan: &pp_world::GroundPlan,
     trail: bool,
-    site: &PlacedLandmark,
+    site: &pp_world::PlacedLandmark,
     catalog: &Catalog,
     climate: CrowdClimate,
     seed: u64,
@@ -729,11 +463,10 @@ pub(crate) fn spawn_village_crowd(
             continue;
         }
         let ground_y = drawn_terrain_y(field, ground_plan, wx, wz, trail);
-        if !fan_spot_is_dry(field, wx, wz, ground_y) {
+        if !pp_world::fan_spot_is_dry(field, wx, wz, ground_y) {
             continue;
         }
         let ly = ground_y - FAN_SOLE_SINK_M - site.ground_y;
-        // Face inward toward the central lane and fountain at (0, 4).
         let target_z = lz * 0.5 + 2.0;
         let dx = -lx;
         let dz = target_z - lz;
@@ -751,12 +484,45 @@ pub(crate) fn spawn_village_crowd(
     );
 }
 
+/// Spectators from a resolved `street` kit op, in site-local space on paving tops.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn spawn_street_crowd(
+    parent: &mut Gd<Node3D>,
+    site: &pp_world::PlacedLandmark,
+    catalog: &Catalog,
+    climate: CrowdClimate,
+    seed: u64,
+    fans: &[pp_world::street::ResolvedStreetFan],
+) {
+    if fans.is_empty() {
+        return;
+    }
+    let meshes = FanMeshSet::from_catalog(catalog);
+    let mut rng = CrowdRng::new(seed ^ 0x5354_5245_4554_0001);
+    let mut placements = Vec::with_capacity(fans.len());
+    for fan in fans {
+        let [wx, wy, wz] = fan.position;
+        let (lx, lz) = super::landmarks::world_to_site_local_xz(site, wx, wz);
+        let ly = wy - site.ground_y;
+        let yaw = fan.yaw - site.yaw + rng.range_f32(-0.24, 0.24);
+        placements.push(make_fan_placement(lx, ly, lz, yaw, climate, &mut rng));
+    }
+    spawn_crowd_group(
+        parent,
+        "StreetCrowd",
+        Vector3::ZERO,
+        seed,
+        placements,
+        &meshes,
+    );
+}
+
 /// Spawn four cheering spectators flanking a segment finish gantry in arch-local space.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_finish_arch_crowd(
     parent: &mut Gd<Node3D>,
-    field: &Field,
-    ground_plan: &GroundPlan,
+    field: &pp_world::Field,
+    ground_plan: &pp_world::GroundPlan,
     trail: bool,
     arch_origin: Vector3,
     arch_right: Vector3,
@@ -774,7 +540,7 @@ pub(crate) fn spawn_finish_arch_crowd(
         let wx = arch_origin.x + arch_right.x * lx - arch_forward.x * lz;
         let wz = arch_origin.z + arch_right.z * lx - arch_forward.z * lz;
         let ground_y = drawn_terrain_y(field, ground_plan, wx, wz, trail);
-        if !fan_spot_is_dry(field, wx, wz, ground_y) {
+        if !pp_world::fan_spot_is_dry(field, wx, wz, ground_y) {
             continue;
         }
         let world_y = ground_y - FAN_SOLE_SINK_M;
@@ -793,153 +559,4 @@ pub(crate) fn spawn_finish_arch_crowd(
         placements,
         meshes,
     );
-}
-
-#[allow(clippy::too_many_arguments)]
-fn try_roadside_fan(
-    course: &Course,
-    field: &Field,
-    ground_plan: &GroundPlan,
-    trail: bool,
-    theme: &Theme,
-    origin: Vector3,
-    dist: f64,
-    side: f32,
-    lateral: f32,
-    min_road_dist: f32,
-    max_slope: f32,
-    rng: &mut CrowdRng,
-) -> Option<FanPlacement> {
-    let fan_side = if side < 0.0 {
-        pp_course::LandmarkSide::Left
-    } else {
-        pp_course::LandmarkSide::Right
-    };
-    // Never place spectators inside roadside walls/fences, inside galleries/tunnels,
-    // or in the middle of an intersecting branch road.
-    if super::bake::zone_has_barrier_on_side(course, dist, fan_side) {
-        return None;
-    }
-
-    let [wx, ground_y, wz] = roadside_fan_spot(
-        course,
-        field,
-        dist,
-        side,
-        lateral,
-        min_road_dist,
-        max_slope,
-        |x, z| drawn_terrain_y(field, ground_plan, x, z, trail),
-    )?;
-
-    let pos = course.position_at(dist);
-    let wy = ground_y - FAN_SOLE_SINK_M;
-    let climate = CrowdClimate::for_theme(theme, ground_y);
-    let dx = pos[0] - wx;
-    let dz = pos[2] - wz;
-    let base_yaw_rad = (-dx).atan2(-dz) + rng.range_f32(-0.22, 0.22);
-
-    Some(make_fan_placement(
-        wx - origin.x,
-        wy - origin.y,
-        wz - origin.z,
-        base_yaw_rad,
-        climate,
-        rng,
-    ))
-}
-
-fn make_fan_placement(
-    x: f32,
-    y: f32,
-    z: f32,
-    base_yaw_rad: f32,
-    climate: CrowdClimate,
-    rng: &mut CrowdRng,
-) -> FanPlacement {
-    let pool = FanVariant::for_climate(climate);
-    let variant = pool[(rng.next_u32() as usize) % pool.len()];
-    let style = variant.default_style(rng.next_u32());
-    let scale = rng.range_f32(0.94, 1.06);
-    let phase_offset = rng.range_f32(0.0, TAU);
-    FanPlacement {
-        x,
-        y,
-        z,
-        base_yaw_rad,
-        variant,
-        scale,
-        style,
-        phase_offset,
-    }
-}
-
-fn in_crossing(dist: f64, spans: &[(f64, f64)]) -> bool {
-    const MARGIN_M: f64 = 12.0;
-    spans
-        .iter()
-        .any(|&(start, end)| dist >= start - MARGIN_M && dist <= end + MARGIN_M)
-}
-
-fn nudge_toward_climb(course: &Course, base_dist: f64, window_m: f64) -> f64 {
-    let length_m = course.length_m();
-    let mut best_dist = base_dist;
-    let mut best_grade = course.grade_pct_at(base_dist);
-    let mut offset = -window_m;
-    while offset <= window_m {
-        let d = (base_dist + offset).clamp(220.0, length_m - 200.0);
-        let grade = course.grade_pct_at(d);
-        if grade > best_grade {
-            best_grade = grade;
-            best_dist = d;
-        }
-        offset += 20.0;
-    }
-    if best_grade >= 3.5 {
-        best_dist
-    } else {
-        base_dist
-    }
-}
-
-struct CrowdRng {
-    state: u64,
-}
-
-impl CrowdRng {
-    fn new(seed: u64) -> Self {
-        let mut z = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        let state = z ^ (z >> 31);
-        Self {
-            state: if state == 0 {
-                0xA5A5_A5A5_A5A5_A5A5
-            } else {
-                state
-            },
-        }
-    }
-
-    fn next_u64(&mut self) -> u64 {
-        let mut x = self.state;
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        self.state = x;
-        x
-    }
-
-    fn next_u32(&mut self) -> u32 {
-        (self.next_u64() >> 32) as u32
-    }
-
-    fn unit(&mut self) -> f32 {
-        let bits = self.next_u64() >> 40;
-        (bits as f32) * (1.0 / ((1_u32 << 24) as f32))
-    }
-
-    fn range_f32(&mut self, lo: f32, hi: f32) -> f32 {
-        lo + (hi - lo) * self.unit()
-    }
 }

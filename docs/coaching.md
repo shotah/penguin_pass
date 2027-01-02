@@ -165,7 +165,7 @@ Each finished ride appends one entry to `recent_rides` in `coach.toml`. The vect
 
 After a strap ride, the ride summary keeps **Avg heart rate** and **Max heart rate** and adds **HR time in zone**. **Trends** recent-ride lines show average and max heart rate when both were logged, and **Last HR zones** when the latest strap ride stored zone time. **Metrics** Physiology shows the same last-ride zone time. Rides without a strap omit those heart-rate lines.
 
-`compute_trends` in `pp-session` walks the last rides and compares the recent half-window to the one before it on average power, TSS, EF, and heart rate. The result is a [`TrendDirection`](crates/pp-session/src/coach.rs) (`Building`, `Steady`, `Easing`, or `NeedMoreRides`), a one-line headline, and rolling volume totals. `Session::coach_snapshot()` exposes that summary together with `recent_rides` for the title **Trends** screen and the bar chart in `pp-godot`.
+`compute_trends` in `pp-session` walks the last rides and compares the recent half-window to the one before it on average power, TSS, EF, and heart rate. The result is a [`TrendDirection`](../crates/pp-session/src/coach.rs) (`Building`, `Steady`, `Easing`, or `NeedMoreRides`), a one-line headline, and rolling volume totals. `Session::coach_snapshot()` exposes that summary together with `recent_rides` for the title **Trends** screen and the bar chart in `pp-godot`.
 
 ## Multi-week training plans and live coaching cues
 

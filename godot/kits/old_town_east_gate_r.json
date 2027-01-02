@@ -1,0 +1,28 @@
+{
+  "id": "old_town_east_gate_r",
+  "skip_terrain_pad": true,
+  "ops": [
+    {
+      "op": "street",
+      "paving": [
+        {"from": -19.0, "to": 6.2, "inner": 2.4, "outer": 3.15, "surface": "paving_granite"},
+        {"from": -19.0, "to": 2.8, "inner": 3.0, "outer": 13.8, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]},
+        {"from": 2.8, "to": 6.2, "inner": 3.0, "outer": 4.15, "lift": 0.12, "surface": "paving_granite", "tint": [0.81, 0.78, 0.72]},
+        {"from": 6.2, "to": 9.4, "inner": 2.4, "outer": 3.0, "surface": "paving_granite"},
+        {"from": 6.2, "to": 9.4, "inner": 3.0, "outer": 3.34, "lift": 0.12, "lift_end": 0.0, "surface": "paving_granite"},
+        {"from": 9.4, "to": 16.0, "inner": 2.4, "outer": 3.34, "outer_end": 2.4, "surface": "paving_granite"}
+      ],
+      "props": [
+        {"name": "GateCottage0", "id": "pp_house_2", "along": -11.5, "out": 10.1},
+        {"name": "EastCurtain0", "id": "pp_stone_wall", "along": 3.0, "out": 10.8, "turn_deg": 90.0},
+        {"name": "EastWing0", "id": "pp_stone_wall_mossy", "along": 3.0, "out": 16.4, "turn_deg": 90.0},
+        {"name": "OrchardTree0", "id": "pp_harbour_lime_1", "along": 10.5, "out": 14.5, "turn_deg": -15.0, "footprint": [0.7, 0.7]},
+        {"name": "OrchardTree1", "id": "pp_broadleaf_1", "along": 15.5, "out": 19.5, "turn_deg": 20.0, "footprint": [0.7, 0.7]},
+        {"name": "Lamp0", "id": "pp_street_lamp", "along": -8.5, "out": 3.55}
+      ],
+      "fans": [
+        [-4.5, 4.4]
+      ]
+    }
+  ]
+}

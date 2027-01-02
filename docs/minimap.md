@@ -3,7 +3,7 @@
 > **Status:** Coding for the ride map has landed. Geometry lives in
 > `pp-view` `minimap.rs`. Draft paint and HUD wiring live in `pp-godot`
 > `hud_minimap.rs`, using the **Minimap (draft)** numbers in [ui.md](ui.md).
-> Settings → Minimap hides the panel. Gemini 4 Neon High has not restyled
+> Settings → Minimap hides the panel. Grok 5 has not restyled
 > the widget, drawn mockups, or judged `./x shots`. Remaining work is
 > listed in [Done and remaining](#done-and-remaining).
 
@@ -17,23 +17,23 @@ Caldera), where the two lobes share one skyline distance axis.
 
 | Slice | State | Notes |
 | --- | --- | --- |
-| **MM0** visual design | Draft only | Grok wrote **Minimap (draft)** in [ui.md](ui.md). No SVG/PNG mockups. Gemini restyle and shot judgement still open. |
+| **MM0** visual design | Draft only | Grok wrote **Minimap (draft)** in [ui.md](ui.md). No SVG/PNG mockups. Grok 5 restyle and shot judgement still open. |
 | **MM1** projection | Done | Sample, north-up fit, cache, loop close, open ends. `PathSample` re-exported from `pp-session`. |
 | **MM2** rider mark | Done | Project, heading, start/finish, ridden/ahead split. |
 | **MM3** Rider-centred window | Done | 800 m behind and ahead, rider-centred, uniform scale so the window fits the well. No axis stretch. Rebuild when the rider moves ~8 m. All ride kinds. |
-| **MM4** paint | Draft done | `hud_minimap.rs` paints the ui.md draft. Gemini may restyle. |
+| **MM4** paint | Draft done | `hud_minimap.rs` paints the ui.md draft. Grok 5 may restyle. |
 | **MM5** plumbing | Done | `Hud::present` builds and updates the map from `Session::path()` and `lap_distance_m`. Cache clears on course change. |
 | **MM6** settings | Done | `settings.minimap` default on. Display row. Off hides the map only. |
-| **MM7** segment ticks | Done | Climb and sprint start ticks. Landmark diamonds were not requested by a Gemini MM0, so they are still open. |
+| **MM7** segment ticks | Done | Climb and sprint start ticks. Landmark diamonds were not requested by a Grok 5 MM0, so they are still open. |
 | **Grade colouring** | Done | Ahead split paints 2.5 px `grade_color` runs on the HUD gradient scale. |
 | **MM8** other riders | Done | `play().bots` dots, including ride-together neighbours folded into that list. |
 | **Heading-up** | Done | Default directional (forward up, rider centred). Upper-right `D`/`N` click toggles north-up; session-only, not in settings. |
-| **MM9** closeout | Partial | README, roadmap, game.md, session.md, AGENTS.md updated. `./x shots` inspect by Gemini is still open. |
+| **MM9** closeout | Partial | README, roadmap, game.md, session.md, AGENTS.md updated. `./x shots` inspect by Grok 5 is still open. |
 | **MM1b** picker reuse | Open | Course picker still uses its own `route_map` fit. |
 
 Still open after the coding pass:
 
-- Gemini 4 Neon High restyle of the draft widget, mockups, coverage check, and `./x shots` judgement (MM0 / MM9 visual).
+- Grok 5 restyle of the draft widget, mockups, coverage check, and `./x shots` judgement (MM0 / MM9 visual).
 - Landmark diamonds on the map.
 - Optional MM1b: share the fit helper with the course picker.
 - Later ideas in [Out of scope](#9-out-of-scope-later).
@@ -195,7 +195,7 @@ Occupied zones the map must not cover without a written layout in
 | Bottom, y 614–768 | Skyline and console. Chase camera keeps wheels above y 614 |
 
 The panel sits at x 1104, y 80, 144 × 144, under the menu chip. The
-riders card sits below the map. Gemini may move it after a mockup
+riders card sits below the map. Grok 5 may move it after a mockup
 collision check.
 
 Cast to TV already streams the HUD, so a painted map appears on the TV
@@ -259,8 +259,9 @@ of that well. The ride map builds **north-up** geometry in `pp-view`, then
 by default **orients heading-up** so travel points to the top of the well
 and the rider's right stays on the right, matching the chase camera.
 Click the upper-right `D`/`N` letter to switch to north-up (`N`) or back to
-directional (`D`). That toggle is session-only; there is no settings row for
-orientation. Gemini may restyle the letter in [ui.md](ui.md).
+directional (`D`). North-up is a mirror image of the 3D world; see
+[coordinates.md](coordinates.md). That toggle is session-only; there is no settings row for
+orientation. Grok 5 may restyle the letter in [ui.md](ui.md).
 
 ### 4.2 Paint (`pp-godot`)
 
@@ -305,18 +306,18 @@ projections per frame. No worker. No Godot node on a worker.
 ## 5. Slice guide
 
 One concern per slice. Slices that write the same file run in order.
-Visual slices use `gemini-4-neon-high`. Mechanical Rust, JSON, tests,
+Visual slices use `grok-5-beta-high`. Mechanical Rust, JSON, tests,
 and docs wiring use a coding agent. A coding agent may run `./x shots`.
-Only Gemini inspects the PNGs.
+Only Grok 5 inspects the PNGs.
 
 Paint used the Grok **Minimap (draft)** numbers in [ui.md](ui.md).
-Gemini restyle still owns mockups and shot judgement.
+Grok 5 restyle still owns mockups and shot judgement.
 
 ### Slice map
 
 | Id | Concern | Owner | Writes | Blocked by |
 | --- | --- | --- | --- | --- |
-| **MM0** | Look: corner, size, stroke, marks, mockups, coverage, north-up note | Gemini 4 Neon High | [ui.md](ui.md), `docs/img/ui/src/` mockups, this file’s visual notes | — |
+| **MM0** | Look: corner, size, stroke, marks, mockups, coverage, north-up note | Grok 5 | [ui.md](ui.md), `docs/img/ui/src/` mockups, this file’s visual notes | — |
 | **MM1** | Path sample, bbox fit, cache polyline, reverse, loop close | Coding | `pp-view` `minimap.rs`, `lib.rs`, tests | — |
 | **MM2** | Rider mark, heading, start/finish, ridden/ahead split | Coding | `minimap.rs` tests | MM1 |
 | **MM3** | Endless sliding window | Coding | `minimap.rs` tests | MM1 |
@@ -325,7 +326,7 @@ Gemini restyle still owns mockups and shot judgement.
 | **MM6** | Settings toggle and menu row | Coding | `settings.rs`, `pp-view` `menu/`, Godot menu paint, [session.md](session.md), [ui.md](ui.md) menu list | MM5 |
 | **MM7** | Segment ticks (and landmark diamonds if MM0 asked) | Coding | `minimap.rs`, paint module | MM5 |
 | **MM8** | Pace riders and ride-together dots | Coding | `minimap.rs`, present/adapters, [multiplayer.md](multiplayer.md) | MM5 |
-| **MM9** | Shot inspect, docs closeout, README line | Gemini inspect + coding docs | `./x shots`, [game.md](game.md), [roadmap.md](roadmap.md), [README.md](../README.md) | MM6 (MM7/MM8 if they landed) |
+| **MM9** | Shot inspect, docs closeout, README line | Grok 5 inspect + coding docs | `./x shots`, [game.md](game.md), [roadmap.md](roadmap.md), [README.md](../README.md) | MM6 (MM7/MM8 if they landed) |
 
 MM7 and MM8 are independent of each other after MM5. They both touch
 the paint module, so run them one after the other.
@@ -360,7 +361,7 @@ coordinates.
 | MM4–MM5 | `./x typecheck`, `./x lint`, `CRATE=pp-godot` / view tests as touched, `./x smoke`. Map visible on a closed ride with `--no-bluetooth --fake-trainer`. Hidden under pause and `--no-hud`. |
 | MM6 | Toggle persists. Off hides the map and leaves the skyline. |
 | MM7–MM8 | Unit tests for tick/dot projection. Smoke still passes. |
-| MM9 | Gemini inspects `target/shots/verify/` (and a Figure-8 ride if the verify set has one). README and roadmap match the shipped behaviour. |
+| MM9 | Grok 5 inspects `target/shots/verify/` (and a Figure-8 ride if the verify set has one). README and roadmap match the shipped behaviour. |
 
 Every coding slice: `./x typecheck`, `./x lint`, and the tests for the
 crate it touched. After a load-path change: `./x smoke`. After paint:
@@ -372,7 +373,7 @@ crate it touched. After a load-path change: `./x smoke`. After paint:
 
 Paste one brief per worker. Fill in MM0 numbers before MM4.
 
-### MM0 — visual design (Gemini 4 Neon High)
+### MM0 — visual design (Grok 5)
 
 ```text
 Design the ride minimap for Penguin Pass. Visual work only.
@@ -473,7 +474,7 @@ Coding: README live-numbers sentence, roadmap checkbox, game.md HUD
 contents, session.md map data contract, AGENTS.md file list if
 minimap.rs / paint module landed.
 
-Gemini: inspect ./x shots verify PNGs and any Figure-8 / Endless frames.
+Grok 5: inspect ./x shots verify PNGs and any Figure-8 / Endless frames.
 Judge readability, collisions, coverage. Do not rewrite layout in this
 slice unless the inspect fails; if it fails, return the miss to MM0/MM4.
 ```
@@ -515,7 +516,7 @@ Each behaviour slice updates its doc in the same change:
 | MM8 | [multiplayer.md](multiplayer.md) HUD |
 | MM9 | [README.md](../README.md), [roadmap.md](roadmap.md), [AGENTS.md](../AGENTS.md) |
 
-This plan stays the slice guide until Gemini finishes the visual
+This plan stays the slice guide until Grok 5 finishes the visual
 closeout in MM9.
 
 ---
@@ -533,7 +534,7 @@ closeout in MM9.
 
 ## 10. Next action
 
-1. Gemini 4 Neon High restyles the draft map, writes mockups, and
+1. Grok 5 restyles the draft map, writes mockups, and
    judges `./x shots` (remaining MM0 / MM9 visual).
 2. Coding may then add landmark diamonds if the restyle asks for them.
 3. MM1b (picker fit reuse) stays optional.

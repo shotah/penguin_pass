@@ -35,13 +35,17 @@ rules), [sound.md](../sound.md).
 
 | Role | Who | Owns |
 | --- | --- | --- |
-| Meshes, Blender scripts, textures, concept art, shader look, terrain look, amphitheatre horizon colours, art-direction palette tables and concept stills, `./x shots` judgement | `gemini-4-neon-high` only | `tools/models/*.py`, glTF, pack licences; visual slices on `bake.rs` (amphitheatre colours), `terrain.rs` / `terrain.gdshader`; jungle tables and stills in `art-direction.md` |
+| Meshes, Blender scripts, textures, concept art, shader look, terrain look, amphitheatre horizon colours, art-direction palette tables and concept stills, `./x shots` judgement | `grok-5-beta-high` only | `tools/models/*.py`, glTF, pack licences; visual slices on `bake.rs` (amphitheatre colours), `terrain.rs` / `terrain.gdshader`; jungle tables and stills in `art-direction.md` |
 | Mechanical JSON, manifest, kit wiring, dock-tree pair plumbing, tropical audio profile plumbing, tests | Coding workers | `godot/assets/manifests/*.json`, `godot/themes/jungle.json`, `godot/kits/*.json`; `upload.rs`, `loader.rs`, `theme.rs`, `kit_ops.rs`, `sound.rs` data paths |
-| Docs | Matching slice owner | This file, `world.md`, `sound.md`, `assets.md` (coding); palette embed in `art-direction.md` (Gemini Wave 0b) |
+| Docs | Matching slice owner | This file, `world.md`, `sound.md`, `assets.md` (coding); palette embed in `art-direction.md` (Wave 0b, visual worker) |
 
 Rules:
 
-- One model and one pass per Gemini worker. Do not bundle two mesh ids in one agent.
+> The per-model worker splits in this plan are historical. Current practice
+> allows a related family in one pass and shows the user a draft first
+> ([`.cursor/rules/do-the-work.mdc`](../../.cursor/rules/do-the-work.mdc)).
+
+- One model or related family per pass; keep draft and final apart.
 - Two workers never edit the same script path in the same wave. Each new mesh id owns one `tools/models/<id>.py` (Wave 1 is the exception: sequential edits to shared `tools/models/pp_jungle.py`). Rebuilds keep the adopted script path (`pp_jungle_clumps.py`, `pp_cliff_moss.py`, `pp_massif_jungle.py`, `pp_jungle_dock.py` for `dock_1` only).
 - A later mesh worker may **import** helpers from an earlier sibling script read-only; it must **not** rewrite that sibling file.
 - Wave 1 tree revisions are **complete** on `tools/models/pp_jungle.py`: `pp_jungle_1`–`pp_jungle_4` **accepted** (sequential, one id per worker). Wave 2 clump rebuilds may start.
@@ -51,7 +55,7 @@ Rules:
 
 ## Adopted catalogue ids
 
-Gemini visual review wired draft ids already present in
+Visual review wired draft ids already present in
 `godot/themes/jungle.json`, `godot/kits/*.json`, and
 `godot/assets/manifests/*.json`. Rebuild failed exports **in place** (same id,
 same manifest row); author only the missing pair mates. Do not edit manifests in
@@ -148,7 +152,7 @@ Golden hour:
 
 Wave 0 delivers concept stills `docs/img/art/concept-jungle-day.jpg` and
 `concept-jungle-golden.jpg` (both **PASS** on independent re-review). Wave 0b
-(Gemini) writes the jungle palette tables and embeds those stills in
+(visual worker) writes the jungle palette tables and embeds those stills in
 [art-direction.md](../art-direction.md).
 Coding does not author palettes.
 
@@ -357,20 +361,20 @@ touch the same path.
 
 ### 1. Horizon hero and massif plan + upload; amphitheatre colours (sequential)
 
-Hero and massif **planning** lives in `bake.rs`, so coding and Gemini cannot
+Hero and massif **planning** lives in `bake.rs`, so coding workers and Grok 5 cannot
 edit that file in parallel.
 
 | Step | Worker | Exclusive writable | Notes |
 | --- | --- | --- | --- |
 | 1a | Coding | `crates/pp-world-mesh/src/bake.rs`, `crates/pp-godot/src/world/upload.rs`, `crates/pp-godot/src/world/loader.rs` | Generalize any non-empty `hero_id` and `massif_ids` plan and upload. Keep current alpine `amphitheatre` colours. |
-| 1b | Gemini | `crates/pp-world-mesh/src/bake.rs` | Retune `amphitheatre` colour and snow-line look from theme ground colours and `theme.relief.snow_line_m`. |
-| 1c | Gemini | `docs/world.md` | Once per slice: document data-driven hero/massif behaviour and the snow-free colour rule. |
+| 1b | Grok 5 | `crates/pp-world-mesh/src/bake.rs` | Retune `amphitheatre` colour and snow-line look from theme ground colours and `theme.relief.snow_line_m`. |
+| 1c | Grok 5 | `docs/world.md` | Once per slice: document data-driven hero/massif behaviour and the snow-free colour rule. |
 
 ### 2. `ground_style` `jungle_canopy` (sequential; after step 1c)
 
 | Step | Worker | Exclusive writable | Notes |
 | --- | --- | --- | --- |
-| 2a | Gemini | `crates/pp-godot/src/world/shaders/terrain.gdshader`, `crates/pp-godot/src/world/terrain.rs` | Author `jungle_canopy` look (accents / uniforms + shader). |
+| 2a | Grok 5 | `godot/shaders/terrain.gdshader`, `crates/pp-godot/src/world/terrain.rs` | Author `jungle_canopy` look (accents / uniforms + shader). |
 | 2b | Coding | `crates/pp-godot/src/world/terrain.rs` | Leftover `ground_style` string plumbing and tests. |
 | 2c | Coding | `docs/world.md` | `jungle_canopy` section only after step **1c** has landed. |
 
@@ -404,26 +408,26 @@ Safe early `jungle.json` edits:
 
 ## Wave plan
 
-One mesh id per agent. Exclusive writable is that id’s script path only.
+Exclusive writable is that id’s script path only.
 Parallel waves run different paths at the same time; sequential waves gate
 on the listed dependency.
 
 | Wave | Worker | Exclusive writable (one path per agent) | Depends on |
 | --- | --- | --- | --- |
-| 0 | Gemini | Concept JPGs under `docs/img/art/` | — |
-| 0b | Gemini | `art-direction.md` jungle palette tables + concept still embed | Wave 0 |
-| 1 | Gemini sequential | Shared `tools/models/pp_jungle.py`, one tree id per agent | **Complete** — `pp_jungle_1`–`_4` accepted |
-| 2 | Gemini parallel | `tools/models/pp_jungle_clumps.py` (**rebuild `pp_jungle_clump_a` in place**), `tools/models/pp_jungle_clump_b.py` | **May start** (Wave 1 complete) |
-| 3 | Gemini sequential | `tools/models/pp_cliff_moss.py` (**rebuild `pp_cliff_moss_a`; authors `stone_karst_mossy.png`**), then `tools/models/pp_cliff_moss_b.py` | — |
-| 4 | Gemini parallel | `tools/models/pp_jungle_fern_giant.py`, `tools/models/pp_jungle_shrub_bloom.py`, `tools/models/pp_jungle_log_mossy.py` | — |
-| 5 | Gemini | `tools/models/pp_jungle_dock_2.py` (`pp_jungle_dock_1` **KEEP** — no rebuild wave) | — |
-| 6 | Gemini parallel | `tools/models/pp_massif_jungle.py` (**rebuild `pp_massif_jungle_ridge` in place**), `tools/models/pp_massif_jungle_spire.py`, `tools/models/pp_jungle_hero_peak.py` | `stone_karst_mossy.png` |
-| 7 | Gemini | **`tools/models/pp_jungle_stilt_house.py` first** (timber / thatch / cane textures), then `tools/models/pp_jungle_palapa.py` and `tools/models/pp_jungle_canopy_tower.py` in parallel | Textures from stilt house |
-| 8 | Gemini | **`tools/models/pp_jungle_ruin_temple.py` first** (`stone_ruin_carved.png`), then `tools/models/pp_jungle_ruin_arch.py` and `tools/models/pp_jungle_ruin_pillar.py` in parallel | — |
+| 0 | Visual worker | Concept JPGs under `docs/img/art/` | — |
+| 0b | Visual worker | `art-direction.md` jungle palette tables + concept still embed | Wave 0 |
+| 1 | Visual worker sequential | Shared `tools/models/pp_jungle.py`, one tree id per agent | **Complete** — `pp_jungle_1`–`_4` accepted |
+| 2 | Grok 5 parallel | `tools/models/pp_jungle_clumps.py` (**rebuild `pp_jungle_clump_a` in place**), `tools/models/pp_jungle_clump_b.py` | **May start** (Wave 1 complete) |
+| 3 | Grok 5 sequential | `tools/models/pp_cliff_moss.py` (**rebuild `pp_cliff_moss_a`; authors `stone_karst_mossy.png`**), then `tools/models/pp_cliff_moss_b.py` | — |
+| 4 | Grok 5 parallel | `tools/models/pp_jungle_fern_giant.py`, `tools/models/pp_jungle_shrub_bloom.py`, `tools/models/pp_jungle_log_mossy.py` | — |
+| 5 | Grok 5 | `tools/models/pp_jungle_dock_2.py` (`pp_jungle_dock_1` **KEEP** — no rebuild wave) | — |
+| 6 | Grok 5 parallel | `tools/models/pp_massif_jungle.py` (**rebuild `pp_massif_jungle_ridge` in place**), `tools/models/pp_massif_jungle_spire.py`, `tools/models/pp_jungle_hero_peak.py` | `stone_karst_mossy.png` |
+| 7 | Grok 5 | **`tools/models/pp_jungle_stilt_house.py` first** (timber / thatch / cane textures), then `tools/models/pp_jungle_palapa.py` and `tools/models/pp_jungle_canopy_tower.py` in parallel | Textures from stilt house |
+| 8 | Grok 5 | **`tools/models/pp_jungle_ruin_temple.py` first** (`stone_ruin_carved.png`), then `tools/models/pp_jungle_ruin_arch.py` and `tools/models/pp_jungle_ruin_pillar.py` in parallel | — |
 | Engine 1a | Coding | `bake.rs`, `upload.rs`, `loader.rs` (hero / massif plan) | — |
-| Engine 1b | Gemini | `bake.rs` (`amphitheatre` look) | Engine 1a |
-| Engine 1c | Gemini | `docs/world.md` (horizon + snow-free colour) | Engine 1b |
-| Engine 2a | Gemini | `terrain.gdshader`, `terrain.rs` (`jungle_canopy` look) | Engine 1c |
+| Engine 1b | Grok 5 | `bake.rs` (`amphitheatre` look) | Engine 1a |
+| Engine 1c | Grok 5 | `docs/world.md` (horizon + snow-free colour) | Engine 1b |
+| Engine 2a | Grok 5 | `terrain.gdshader`, `terrain.rs` (`jungle_canopy` look) | Engine 1c |
 | Engine 2b | Coding | `terrain.rs` (plumbing + tests) | Engine 2a |
 | Engine 2c | Coding | `docs/world.md` (`jungle_canopy`) | Engine 2b |
 | Engine 3 | Coding | `theme.rs`, `kit_ops.rs`, `docs/world.md` (dock pair) | Engine 2c |
@@ -431,7 +435,7 @@ on the listed dependency.
 | Manifest | Coding after each accepted mesh | `godot/assets/manifests/trees.json`, `rocks.json`, or massif family in `rocks.json`; `docs/assets.md` | Mesh export; mesh workers do not edit manifests |
 | Kits | Coding | One `godot/kits/<id>.json` per kit when props exist | Meshes |
 | Theme | Coding last among data wiring | `godot/themes/jungle.json` full target | Meshes, slices, audio clips |
-| Shots | Gemini | Inspect `./x shots` with `PENGUIN_PASS_THEME=jungle` | Theme + meshes |
+| Shots | Grok 5 | Inspect `./x shots` with `PENGUIN_PASS_THEME=jungle` | Theme + meshes |
 
 ## Tests and docs each wiring slice must update
 
@@ -445,7 +449,7 @@ wiring slice, in the **same change** as the behaviour change:
 | `crates/pp-godot/src/world/landmarks/tests.rs` | Empty jungle landmarks → kit ids |
 | `crates/pp-view/src/sound/` | Jungle **Tropical** bed profile |
 
-Docs: `art-direction.md` jungle checklist (Gemini Wave 0b + later Gemini
+Docs: `art-direction.md` jungle checklist (Wave 0b visual worker + later Grok 5
 visual slices), `assets.md` per mesh,
 `world.md` per engine slice, `sound.md` for Tropical bed, this file when
 milestones land.
@@ -489,5 +493,5 @@ After look changes:
 PENGUIN_PASS_THEME=jungle ./x shots
 ```
 
-Gemini inspects PNGs under `target/shots/verify/`. Course-shot review
+Grok 5 inspects PNGs under `target/shots/verify/`. Course-shot review
 of Welcome to the Jungle remains open.

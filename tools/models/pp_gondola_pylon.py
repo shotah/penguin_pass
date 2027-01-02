@@ -781,8 +781,9 @@ def add_pylon_number_plaque(
     col,
     y_face: float,
     z_center: float,
+    numeral: str = "4",
 ) -> None:
-    """Bold matte sun-yellow & forged-iron alpine pylon number plaque ('4') on the -Y face."""
+    """Bold matte sun-yellow & forged-iron alpine pylon number plaque ('4' or '2') on the -Y face."""
     pw, ph = 0.44, 0.50
     # Forged-iron mounting backing plate
     add_box(
@@ -798,29 +799,45 @@ def add_pylon_number_plaque(
         z_center - ph, z_center + ph,
         MAT_CABIN_YELLOW, ao_col(0.90), ao_col(1.00, 0.0, 0.02),
     )
-    # Crisp raised forged-iron graphic numeral "4" (3 clean bars, readable from the saddle!)
+    # Crisp raised forged-iron graphic numeral (readable from the saddle!)
     y_num0, y_num1 = y_face - 0.185, y_face - 0.13
-    # Right vertical stem of "4"
-    add_box(
-        bm, uv, col,
-        0.06, 0.21, y_num0, y_num1,
-        z_center - 0.34, z_center + 0.34,
-        MAT_IRON, ao_col(0.82, 0.04), ao_col(0.94),
-    )
-    # Horizontal crossbar of "4"
-    add_box(
-        bm, uv, col,
-        -0.25, 0.28, y_num0, y_num1,
-        z_center - 0.11, z_center + 0.03,
-        MAT_IRON, ao_col(0.82, 0.04), ao_col(0.94),
-    )
-    # Left upper vertical/angled leg of "4"
-    add_box(
-        bm, uv, col,
-        -0.24, -0.10, y_num0, y_num1,
-        z_center - 0.02, z_center + 0.34,
-        MAT_IRON, ao_col(0.82, 0.04), ao_col(0.94),
-    )
+    if numeral == "2":
+        # Top bar, upper-right stem, middle bar, lower-left stem, bottom bar
+        for bx0, bx1, bz0, bz1 in (
+            (-0.24, 0.24, 0.23, 0.34),
+            (0.12, 0.24, -0.05, 0.25),
+            (-0.24, 0.24, -0.055, 0.055),
+            (-0.24, -0.12, -0.25, 0.05),
+            (-0.24, 0.24, -0.34, -0.23),
+        ):
+            add_box(
+                bm, uv, col,
+                bx0, bx1, y_num0, y_num1,
+                z_center + bz0, z_center + bz1,
+                MAT_IRON, ao_col(0.82, 0.04), ao_col(0.94),
+            )
+    else:
+        # Right vertical stem of "4"
+        add_box(
+            bm, uv, col,
+            0.06, 0.21, y_num0, y_num1,
+            z_center - 0.34, z_center + 0.34,
+            MAT_IRON, ao_col(0.82, 0.04), ao_col(0.94),
+        )
+        # Horizontal crossbar of "4"
+        add_box(
+            bm, uv, col,
+            -0.25, 0.28, y_num0, y_num1,
+            z_center - 0.11, z_center + 0.03,
+            MAT_IRON, ao_col(0.82, 0.04), ao_col(0.94),
+        )
+        # Left upper vertical/angled leg of "4"
+        add_box(
+            bm, uv, col,
+            -0.24, -0.10, y_num0, y_num1,
+            z_center - 0.02, z_center + 0.34,
+            MAT_IRON, ao_col(0.82, 0.04), ao_col(0.94),
+        )
 
 
 def add_gondola_cabin(
@@ -998,7 +1015,13 @@ def add_gondola_cabin(
 # ---------------------------------------------------------------------------
 
 
-def build_gondola_pylon(mats: list[bpy.types.Material]) -> bpy.types.Object:
+def build_gondola_pylon(
+    mats: list[bpy.types.Material],
+    *,
+    asset_id: str = ASSET_ID,
+    with_cabin: bool = True,
+    plaque_numeral: str = "4",
+) -> bpy.types.Object:
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     col = bm.loops.layers.color.new("Col")
@@ -1142,9 +1165,11 @@ def build_gondola_pylon(mats: list[bpy.types.Material]) -> bpy.types.Object:
                     MAT_STEEL_LIGHT, c_stl_lo, c_stl_hi,
                 )
 
-    # Bold sun-yellow & forged-iron Pylon Number Plaque ("4") mounted on Front (-Y) face (Bay 1)!
+    # Bold sun-yellow & forged-iron Pylon Number Plaque mounted on Front (-Y) face (Bay 1)!
     z_plaque = 6.48
-    add_pylon_number_plaque(bm, uv, col, y_face=-(leg_half_at(z_plaque) + 0.12), z_center=z_plaque)
+    add_pylon_number_plaque(
+        bm, uv, col, y_face=-(leg_half_at(z_plaque) + 0.12), z_center=z_plaque, numeral=plaque_numeral
+    )
 
     # Vertical Maintenance Service Ladder on Front (-Y) face (Z = 2.20 .. 15.25 m)
     # Offset slightly to X = -0.58 m so it sits neatly beside the centered pylon number plaque ("4")!
@@ -1313,12 +1338,13 @@ def build_gondola_pylon(mats: list[bpy.types.Material]) -> bpy.types.Object:
     add_sheave_battery(bm, uv, col, cx=-3.40, z_arm_bot=z_arm_bot)
     z_grip_pos = add_sheave_battery(bm, uv, col, cx=3.40, z_arm_bot=z_arm_bot)
 
-    # Suspended Passing Retro Matte-Red & Sun-Yellow Gondola Cabin on +X arm!
-    add_gondola_cabin(bm, uv, col, cx=3.40, z_grip=z_grip_pos)
+    # Suspended Passing Retro Matte-Red & Sun-Yellow Gondola Cabin on +X arm (optional)!
+    if with_cabin:
+        add_gondola_cabin(bm, uv, col, cx=3.40, z_grip=z_grip_pos)
 
     # CRITICAL: Every face is wound strictly outward per closed shell via add_face.
     # NEVER call global bmesh.ops.recalc_face_normals(bm, faces=bm.faces)!
-    mesh = bpy.data.meshes.new(ASSET_ID)
+    mesh = bpy.data.meshes.new(asset_id)
     bm.to_mesh(mesh)
     bm.free()
 
@@ -1329,7 +1355,7 @@ def build_gondola_pylon(mats: list[bpy.types.Material]) -> bpy.types.Object:
     for m in mats:
         mesh.materials.append(m)
 
-    obj = bpy.data.objects.new(ASSET_ID, mesh)
+    obj = bpy.data.objects.new(asset_id, mesh)
     bpy.context.collection.objects.link(obj)
 
     mod = obj.modifiers.new(name="EdgeSplit", type="EDGE_SPLIT")
@@ -1688,16 +1714,16 @@ def _stitch_2x2(paths: list[str], out_path: str) -> None:
     print(f"stitched {out_path} ({cw}x{ch})")
 
 
-def render_final_preview(obj: bpy.types.Object) -> str:
+def render_final_preview(obj: bpy.types.Object, asset_id: str = ASSET_ID) -> str:
     """Final 4-panel Cycles preview (24 samples, 640x400/panel -> 1280x800).
 
     Panels:
       1 (Top-Left):     Full 3/4 Front-Left on flat alpine snowfield
-      2 (Top-Right):    Full 3/4 Front-Right showcasing +X retro cabin & ski racks
+      2 (Top-Right):    Full 3/4 Front-Right showcasing +X retro cabin & ski racks (or bare sheaves)
       3 (Bottom-Left):  Hero close-up of 12-sided grooved sheaves, cable stubs, catwalk & cabin
       4 (Bottom-Right): 35-deg snowy alpine slope grounding check verifying zero floating edges!
     """
-    out_path = os.path.join(PREVIEW_DIR, f"{ASSET_ID}.png")
+    out_path = os.path.join(PREVIEW_DIR, f"{asset_id}.png")
     os.makedirs(PREVIEW_DIR, exist_ok=True)
 
     for o in list(bpy.data.objects):
@@ -1780,7 +1806,7 @@ def render_final_preview(obj: bpy.types.Object) -> str:
     pw, ph = 640, 400
     scene.render.resolution_x = pw
     scene.render.resolution_y = ph
-    tmps = [os.path.join(PREVIEW_DIR, f"_tmp_{ASSET_ID}_p2_{i}.png") for i in range(4)]
+    tmps = [os.path.join(PREVIEW_DIR, f"_tmp_{asset_id}_p2_{i}.png") for i in range(4)]
 
     # Panel 1 (Top-Left): Full 3/4 Front-Left on flat snow
     snow_ground.hide_render = False
@@ -1827,31 +1853,38 @@ def clear_scene() -> None:
 
 
 def main() -> int:
-    clear_scene()
-    tex_paths = load_shared_textures()
-    mats = make_materials(tex_paths)
-    obj = build_gondola_pylon(mats)
-    gltf_path = export_gltf(obj, ASSET_ID)
-    stats = verify_gltf(gltf_path)
-    preview_path = render_final_preview(obj)
+    variants = [
+        (ASSET_ID, True, "4"),
+        ("pp_gondola_pylon_bare", False, "2"),
+    ]
+    for asset_id, with_cabin, numeral in variants:
+        clear_scene()
+        tex_paths = load_shared_textures()
+        mats = make_materials(tex_paths)
+        obj = build_gondola_pylon(
+            mats, asset_id=asset_id, with_cabin=with_cabin, plaque_numeral=numeral
+        )
+        gltf_path = export_gltf(obj, asset_id)
+        stats = verify_gltf(gltf_path)
+        preview_path = render_final_preview(obj, asset_id=asset_id)
 
-    mn = stats["aabb_min"]
-    mx = stats["aabb_max"]
-    sz = stats["size"]
-    print(f"=== {ASSET_ID} Pass 2 (High-Detail Polish) Summary ===")
-    print(f"glTF:                   {gltf_path}")
-    print(f"Preview:                {preview_path}")
-    print(f"Textures ({len(stats['textures'])}):          {', '.join(stats['textures'])}")
-    print(f"Cable axis:             Blender Y -> glTF Z (crossarm along X)")
-    print(f"AABB min (glTF Y-up):   X={mn[0]:.3f} m, Y={mn[1]:.3f} m, Z={mn[2]:.3f} m")
-    print(f"AABB max (glTF Y-up):   X={mx[0]:.3f} m, Y={mx[1]:.3f} m, Z={mx[2]:.3f} m")
-    print(f"Size (glTF Y-up):       W(X)={sz[0]:.3f} m, H_total(Y)={sz[1]:.3f} m (above ground={mx[1]:.3f} m), D(Z)={sz[2]:.3f} m")
-    print(f"Buried depth:           glTF Y = {mn[1]:.3f} m (target -2.500 m)")
-    print(f"Footprint radius:       base={stats['footprint_radius_base_m']:.3f} m, full_overhead={stats['footprint_radius_full_m']:.3f} m")
-    print(f"Triangles:              {stats['tris']} (Pass 2 target ~2,400-3,200)")
-    print(f"Closed shells:          {stats['closed_shells']} (open={stats['open_shells']}, inverted={stats['inverted_shells']}, non_oriented={stats['non_oriented_shells']})")
-    print(f"Materials:              {stats['materials']} (OPAQUE, doubleSided=false, rough=0.96, metal=0.0, spec=0.0)")
-    print(f"COLOR_0 linear range:   [{stats['min_color0_lin']:.4f}, {stats['max_color0_lin']:.4f}] (floor >= 0.27)")
+        mn = stats["aabb_min"]
+        mx = stats["aabb_max"]
+        sz = stats["size"]
+        print(f"=== {asset_id} Pass 2 (High-Detail Polish) Summary ===")
+        print(f"glTF:                   {gltf_path}")
+        print(f"Preview:                {preview_path}")
+        print(f"Textures ({len(stats['textures'])}):          {', '.join(stats['textures'])}")
+        print(f"Cable axis:             Blender Y -> glTF Z (crossarm along X)")
+        print(f"AABB min (glTF Y-up):   X={mn[0]:.3f} m, Y={mn[1]:.3f} m, Z={mn[2]:.3f} m")
+        print(f"AABB max (glTF Y-up):   X={mx[0]:.3f} m, Y={mx[1]:.3f} m, Z={mx[2]:.3f} m")
+        print(f"Size (glTF Y-up):       W(X)={sz[0]:.3f} m, H_total(Y)={sz[1]:.3f} m (above ground={mx[1]:.3f} m), D(Z)={sz[2]:.3f} m")
+        print(f"Buried depth:           glTF Y = {mn[1]:.3f} m (target -2.500 m)")
+        print(f"Footprint radius:       base={stats['footprint_radius_base_m']:.3f} m, full_overhead={stats['footprint_radius_full_m']:.3f} m")
+        print(f"Triangles:              {stats['tris']}")
+        print(f"Closed shells:          {stats['closed_shells']} (open={stats['open_shells']}, inverted={stats['inverted_shells']}, non_oriented={stats['non_oriented_shells']})")
+        print(f"Materials:              {stats['materials']} (OPAQUE, doubleSided=false, rough=0.96, metal=0.0, spec=0.0)")
+        print(f"COLOR_0 linear range:   [{stats['min_color0_lin']:.4f}, {stats['max_color0_lin']:.4f}] (floor >= 0.27)")
     return 0
 
 

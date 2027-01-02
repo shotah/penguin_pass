@@ -41,7 +41,7 @@ When `named_segments` is empty or omitted, `detect` keeps the automatic climb an
 
 ## Climb micro-goals and cheer pockets
 
-Long sustained climbs (`>= 800 m`) receive deterministic roadside micro-goals planned by [`pp_world::plan_climb_cues`](../../crates/pp-world/src/climb_cues.rs) and rendered by [`pp_godot/src/banners.rs`](../../crates/pp-godot/src/banners.rs) and [`pp_godot/src/world/crowds.rs`](../../crates/pp-godot/src/world/crowds.rs):
+Long sustained climbs (`>= 800 m`) receive deterministic roadside micro-goals planned by [`pp_world::plan_climb_cues`](../crates/pp-world/src/climb_cues.rs) and rendered by [`pp_godot/src/banners.rs`](../crates/pp-godot/src/banners.rs) and [`pp_godot/src/world/crowds.rs`](../crates/pp-godot/src/world/crowds.rs):
 
 - **Numbered hairpin signs** (`ClimbCueKind::Hairpin`): sharp bends with at least 85° of integrated heading change over a 150 m window (separated by at least 180 m) are numbered sequentially (`1..=total`) with the apex elevation (`HAIRPIN 1/2` / `447 M`). Each `pp_milestone` sign stands 25 m ahead of the apex on the outside shoulder of the bend, facing back along the approach tangent, and is skipped within 15 m of any bridge crossing.
 - **Summit distance countdowns** (`ClimbCueKind::SummitCountdown`): climbs at least 1,200 m long place uppercase markers at 2 km, 1 km, and 500 m remaining (`2 KM TO SUMMIT`, `1 KM TO SUMMIT`, `500 M TO SUMMIT`) whenever strictly inside `(start_m + 200 m)..(end_m - 150 m)`.
@@ -75,7 +75,7 @@ The published generated routes, at the seeds in `docs/route-generator.md` and th
 
 ## What is stored
 
-One TOML file holds the records and the ghost. The session writes it as `records.toml` next to the settings file. They share a file so a crash cannot save a record without its ghost, or the other way around. [`Records::stored`](../../crates/pp-segments/src/records.rs) lists every course in the file for the metrics screen.
+One TOML file holds the records and the ghost. The session writes it as `records.toml` next to the settings file. They share a file so a crash cannot save a record without its ghost, or the other way around. [`Records::stored`](../crates/pp-segments/src/records.rs) lists every course in the file for the metrics screen.
 
 The write goes to a temporary name in the same directory and is renamed over the destination. A missing file loads as empty records and is not created. A blank file is empty. A file that does not parse is moved to `<name>.bad` and replaced with an empty file. An unreadable path loads as empty records and is left in place.
 
